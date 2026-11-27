@@ -4,3 +4,4 @@ out/
 .git/
 *.log
 npm-debug.log*
+.env*

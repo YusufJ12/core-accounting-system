@@ -32,10 +32,23 @@ gen_secret() {
 
 load_env() {
   [[ -f "$ENV_FILE" ]] || fail "Berkas $ENV_FILE tidak ditemukan. Jalankan: $0 init --domain https://accounting.domain-anda.id"
-  set -a
-  # shellcheck disable=SC1090
-  source "$ENV_FILE"
-  set +a
+  local line key val
+  while IFS= read -r line || [[ -n "$line" ]]; do
+    line="${line%$'\r'}"
+    [[ -z "$line" || "$line" == \#* ]] && continue
+    if [[ "$line" == *=* ]]; then
+      key="${line%%=*}"
+      val="${line#*=}"
+      key="${key#"${key%%[![:space:]]*}"}"
+      key="${key%"${key##*[![:space:]]}"}"
+      if [[ "$val" =~ ^\"(.*)\"$ ]]; then
+        val="${BASH_REMATCH[1]}"
+      elif [[ "$val" =~ ^\'(.*)\'$ ]]; then
+        val="${BASH_REMATCH[1]}"
+      fi
+      export "$key=$val"
+    fi
+  done < "$ENV_FILE"
 }
 
 validate_env() {
@@ -112,7 +125,7 @@ EOF
 }
 
 wait_for_services() {
-  local attempts=30
+  local attempts=45
   local i=1
   while [[ $i -le $attempts ]]; do
     if curl -fsS http://127.0.0.1:5180/api/health >/dev/null 2>&1 \
@@ -123,7 +136,7 @@ wait_for_services() {
     i=$((i + 1))
   done
 
-  log "Healthcheck melewati batas waktu 60 detik. Log kontainer terakhir:"
+  log "Healthcheck melewati batas waktu 90 detik. Log kontainer terakhir:"
   "${COMPOSE[@]}" logs --tail=50 || true
   fail "Layanan tidak merespons pada 127.0.0.1:5180/api/health dan 127.0.0.1:3180/"
 }
