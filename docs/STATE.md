@@ -1,6 +1,6 @@
 # PROJECT STATE — CoreAccountingSystem
 
-- **Current Phase:** Fase 1–12 Completed (`66 / 66` Items Verified, Standardized AlertBanner/Toast UX, New PT Onboarding Checklist, & Review Queue Badges Ready)
+- **Current Phase:** Fase 1–13 Completed (`70 / 70` Items Verified, VPS Docker Deploy/Backup/Restore Automation Ready)
 - **Stack:** `.NET 10 LTS` (`backend/`) + `Next.js 16 Static SPA` (`frontend/`) + `PostgreSQL 18.7` (`docker-compose.yml` / `docker-compose.prod.yml`)
 - **Local Ports:** PostgreSQL `127.0.0.1:5438` | Backend API `http://localhost:5180` | Frontend `http://localhost:3180`
 - **Completed in Fase 1:** Auth JWT, 2D RBAC (`InternalFirm` vs `ExternalClient`), `coreacc_app` RLS, Companies, Periods, Users, Audit Logs, Docker setup.
@@ -43,3 +43,7 @@
   - Added company readiness & pending-review statistics (`accountsCount`, `hasOpeningBalance`, `postedJournalsCount`, `pendingReviewCount`) to `CompanyDto` (`GET /api/companies` and `PUT /api/companies/{id}`), wired into `WorkspaceNavList.tsx` (`/journals` badge), `CompanySwitcherPopover.tsx`, and `CompanySetupBanner.tsx` (dismissible 3-step checklist for new PTs).
   - Upgraded `/opening-balances` (instant search, "Filled Only" filter preserving global totals, `CompanySetupBanner`, `useToast()` feedback, `264` lines) and `/journals` (`300ms` debounced search, `refreshCompanies()` sync, `CompanySetupBanner`).
   - Verification: `Phase12CompanyStatsAndUxTests` `2/2` passed (full run `40/42` passed against live dev DB; 2 pre-existing live-DB-state failures in `Phase4ReportsAndDashboardTests` on `MJN` CoA count and `Phase7SettingsAndWhiteLabelTests` on user-cleared `FooterTextId`), `npm run lint` & `npm run build` (`23/23` static routes) 0 errors/warnings.
+- **Completed in Fase 13 (VPS Docker Deployment, Healthchecks, Backup/Restore & Clean Bootstrap):**
+  - Added `.gitattributes` enforcing `LF` line endings for Linux VPS compatibility across `.sh`, `Dockerfile`, `.yml`, and `.conf`, and extended `.env.production.example` with `SEED_SAMPLE_DATA` & initial Supervisor admin keys.
+  - Hardened `backend/Dockerfile` (`curl` healthcheck), `frontend/Dockerfile` (Nginx gzip), and `docker-compose.prod.yml` (`api` & `web` healthchecks + `Seed__*` env mapping), plus clean production seeding mode (`Seed:SampleData=false`) in `DatabaseSeeder.cs` & `Program.cs`.
+  - Created `docker/scripts/deploy.sh` (`init|up|update|status|logs|restart|down`), upgraded `docker/scripts/backup.sh`, created `docker/scripts/restore.sh`, and updated `docs/DEPLOY_AAPANEL.md` + `README.md`.

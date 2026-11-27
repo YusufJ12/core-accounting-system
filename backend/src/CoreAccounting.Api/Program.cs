@@ -70,7 +70,7 @@ using (var scope = app.Services.CreateScope())
         try
         {
             await RlsSchemaInitializer.EnsureSchemaAndRlsAsync(db);
-            await DatabaseSeeder.SeedAsync(db, tenantContext, hasher);
+            await DatabaseSeeder.SeedAsync(db, tenantContext, hasher, builder.Configuration);
         }
         finally
         {

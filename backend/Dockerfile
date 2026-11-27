@@ -15,9 +15,9 @@ RUN dotnet publish src/CoreAccounting.Api/CoreAccounting.Api.csproj -c Release -
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
 WORKDIR /app
 
-# Install Noto CJK fonts so Simplified Chinese PDF exports render cleanly
+# Install Noto CJK fonts for Simplified Chinese PDFs and curl for container healthcheck
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends fonts-noto-cjk \
+    && apt-get install -y --no-install-recommends fonts-noto-cjk curl \
     && rm -rf /var/lib/apt/lists/*
 
 ENV TZ=Asia/Jakarta

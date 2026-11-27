@@ -136,3 +136,11 @@ Setiap item `[x]` menandakan selesai diimplementasikan dan terverifikasi; `[ ]` 
 - [x] **12.3 Komponen Standar AlertBanner, ToastProvider Aksesibel, & CompanySetupBanner** (`AlertBanner.tsx` dengan 4 tone `error|warning|success|info`; `ToastContext.tsx` di `bottom-12 right-4` dengan jeda *auto-dismiss* saat hover/fokus, `role="region" aria-label="Notifications"`, *live region* polite, & pemulihan fokus saat ditutup; serta `CompanySetupBanner.tsx` *3-step onboarding checklist* PT baru)
 - [x] **12.4 Peningkatan UX Halaman Utama, CoA, Saldo Awal, Jurnal, & Badge Navigasi** (Pencarian cepat + filter *Terisi Saja* di `/opening-balances` tanpa mengubah total global + toast simpan; pencarian *debounced 300ms* & `refreshCompanies()` di `/journals` & `/coa`; serta badge antrean `PendingReview` di `WorkspaceNavList` dan `CompanySwitcherPopover`)
 - [x] **12.5 Migrasi Serempak 18 Halaman & 21 Komponen ke AlertBanner + Verifikasi Integrasi** (`Phase12CompanyStatsAndUxTests.cs` 2/2 lulus, `npm run lint` + `npm run build` 23/23 rute statis lulus, serta penyegaran server API lokal di port `5180`)
+
+---
+
+## Fase 13: Otomasi Script Deploy VPS Docker, Healthcheck Kontainer, Backup/Restore, & Bootstrap Produksi Bersih
+- [x] **13.1 Line-Ending & Konfigurasi Produksi** (`.gitattributes` EOL `LF` untuk skrip/Dockerfile/YAML/Nginx, pembaruan `.env.production.example` untuk opsi `SEED_SAMPLE_DATA=false` & kredensial admin awal)
+- [x] **13.2 Penguatan Dockerfile, Healthcheck Compose, & Bootstrap Produksi Bersih** (`backend/Dockerfile` + `curl`, `frontend/Dockerfile` gzip, `docker-compose.prod.yml` healthcheck API & Web + `depends_on: service_healthy`, serta `DatabaseSeeder.cs` + `Program.cs` dukungan bootstrap Supervisor bersih saat `Seed:SampleData=false`)
+- [x] **13.3 Skrip Deploy, Backup, & Restore VPS** (`docker/scripts/deploy.sh` subperintah `init|up|update|status|logs|restart|down`, `docker/scripts/backup.sh` auto-source `.env` + validasi non-kosong, `docker/scripts/restore.sh` aman dengan konfirmasi)
+- [x] **13.4 Pembaruan Dokumentasi & Verifikasi** (Pembaruan `docs/DEPLOY_AAPANEL.md` & `README.md`, validasi `docker compose config`, `bash -n`, LF check, dan build/uji backend)

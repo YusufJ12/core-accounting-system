@@ -1,16 +1,37 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+ENV_FILE="$ROOT_DIR/.env"
+if [[ -f "$ENV_FILE" ]]; then
+  set -a
+  # shellcheck disable=SC1090
+  source "$ENV_FILE"
+  set +a
+fi
+
 BACKUP_DIR="${BACKUP_DIR:-/www/backup/core_accounting}"
 RETENTION_DAYS="${RETENTION_DAYS:-14}"
 TIMESTAMP="$(date +%Y%m%d_%H%M%S)"
 FILENAME="core_accounting_${TIMESTAMP}.dump"
+TARGET_PATH="${BACKUP_DIR}/${FILENAME}"
+
+if [[ "$(docker inspect -f '{{.State.Running}}' coreacc-postgres 2>/dev/null || true)" != "true" ]]; then
+  printf '[coreacc][ERROR] Kontainer coreacc-postgres sedang tidak berjalan.\n' >&2
+  exit 1
+fi
 
 mkdir -p "$BACKUP_DIR"
 
-docker exec coreacc-postgres pg_dump -U "${POSTGRES_USER:-coreacc}" -Fc "${POSTGRES_DB:-core_accounting}" > "${BACKUP_DIR}/${FILENAME}"
-gzip -f "${BACKUP_DIR}/${FILENAME}"
+docker exec coreacc-postgres pg_dump -U "${POSTGRES_USER:-coreacc}" -Fc "${POSTGRES_DB:-core_accounting}" > "$TARGET_PATH"
 
+if [[ ! -s "$TARGET_PATH" ]]; then
+  rm -f "$TARGET_PATH"
+  printf '[coreacc][ERROR] File backup kosong: %s\n' "$TARGET_PATH" >&2
+  exit 1
+fi
+
+gzip -f "$TARGET_PATH"
 find "$BACKUP_DIR" -name "core_accounting_*.dump.gz" -type f -mtime +"$RETENTION_DAYS" -delete
 
-echo "Backup created: ${BACKUP_DIR}/${FILENAME}.gz"
+printf '[coreacc] Backup created: %s.gz\n' "$TARGET_PATH"

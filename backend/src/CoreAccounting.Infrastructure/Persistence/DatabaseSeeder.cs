@@ -3,6 +3,7 @@ using CoreAccounting.Domain.Entities;
 using CoreAccounting.Domain.Enums;
 using CoreAccounting.Infrastructure.Persistence.Seeders;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 
 namespace CoreAccounting.Infrastructure.Persistence;
 
@@ -12,31 +13,64 @@ public static class DatabaseSeeder
         CoreAccountingDbContext db,
         ITenantContext tenantContext,
         IPasswordHasher passwordHasher,
+        IConfiguration? configuration = null,
         CancellationToken ct = default)
     {
         tenantContext.SetBypassRls(true);
+
+        var seedSampleData = !string.Equals(configuration?["Seed:SampleData"], "false", StringComparison.OrdinalIgnoreCase);
 
         if (!await db.SystemSettings.AnyAsync(ct))
         {
             db.SystemSettings.Add(new SystemSetting
             {
                 Id = SystemSetting.SingletonId,
+                ShowLoginDemoPanel = seedSampleData,
                 UpdatedAt = DateTimeOffset.UtcNow
             });
             await db.SaveChangesAsync(ct);
         }
 
-        if (!await db.Users.AnyAsync(ct))
-        {
-            await SeedPhase1UsersAndCompaniesAsync(db, passwordHasher, ct);
-        }
-
         await GlobalMasterSeeder.SeedAsync(db, ct);
         await CoaTemplateSeeder.SeedAsync(db, ct);
-        await CompanyCoaAndProjectSeeder.SeedAsync(db, ct);
-        await CompanyJournalAndWorksheetSeeder.SeedAsync(db, ct);
-        await Phase4SampleDataSeeder.SeedAsync(db, ct);
-        await Phase5SampleDataSeeder.SeedAsync(db, ct);
+
+        if (seedSampleData)
+        {
+            if (!await db.Users.AnyAsync(ct))
+            {
+                await SeedPhase1UsersAndCompaniesAsync(db, passwordHasher, ct);
+            }
+
+            await CompanyCoaAndProjectSeeder.SeedAsync(db, ct);
+            await CompanyJournalAndWorksheetSeeder.SeedAsync(db, ct);
+            await Phase4SampleDataSeeder.SeedAsync(db, ct);
+            await Phase5SampleDataSeeder.SeedAsync(db, ct);
+            return;
+        }
+
+        if (!await db.Users.AnyAsync(ct))
+        {
+            var adminEmail = configuration?["Seed:AdminEmail"];
+            if (string.IsNullOrWhiteSpace(adminEmail)) adminEmail = "supervisor@kkp-nusantara.id";
+            var adminName = configuration?["Seed:AdminFullName"];
+            if (string.IsNullOrWhiteSpace(adminName)) adminName = "Administrator Utama KKP";
+            var adminPassword = configuration?["Seed:AdminPassword"];
+            if (string.IsNullOrWhiteSpace(adminPassword)) adminPassword = "Pajak#2026!";
+
+            db.Users.Add(new User
+            {
+                Id = Guid.Parse("22222222-2222-2222-2222-222222222201"),
+                Email = adminEmail.Trim(),
+                FullName = adminName.Trim(),
+                PasswordHash = passwordHasher.Hash(adminPassword),
+                OriginType = UserOriginType.InternalFirm,
+                SystemRole = SystemRole.FirmSupervisor,
+                PreferredLanguage = "id",
+                IsActive = true,
+                CreatedAt = DateTimeOffset.UtcNow
+            });
+            await db.SaveChangesAsync(ct);
+        }
     }
 
     private static async Task SeedPhase1UsersAndCompaniesAsync(

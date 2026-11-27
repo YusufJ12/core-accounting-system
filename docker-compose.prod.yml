@@ -47,10 +47,20 @@ services:
       Jwt__Issuer: CoreAccountingSystem
       Jwt__Audience: CoreAccountingSystemUsers
       Cors__AllowedOrigins__0: ${FRONTEND_ORIGIN:-https://accounting.example.com}
+      Seed__SampleData: ${SEED_SAMPLE_DATA:-false}
+      Seed__AdminEmail: ${SEED_ADMIN_EMAIL:-supervisor@kkp-nusantara.id}
+      Seed__AdminFullName: ${SEED_ADMIN_NAME:-Administrator Utama KKP}
+      Seed__AdminPassword: ${SEED_ADMIN_PASSWORD:-Pajak#2026!}
     ports:
       - "127.0.0.1:5180:8080"
     networks:
       - coreacc_internal
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8080/api/health >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 15s
 
   web:
     build:
@@ -61,10 +71,18 @@ services:
     container_name: coreacc-web
     restart: unless-stopped
     mem_limit: 64m
+    depends_on:
+      api:
+        condition: service_healthy
     ports:
       - "127.0.0.1:3180:80"
     networks:
       - coreacc_internal
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:80/ >/dev/null || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
 
 networks:
   coreacc_internal:

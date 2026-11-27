@@ -12,5 +12,5 @@ RUN npm run build
 
 FROM nginx:alpine AS runtime
 COPY --from=build /app/out /usr/share/nginx/html
-RUN printf 'server {\n  listen 80;\n  root /usr/share/nginx/html;\n  index index.html;\n  location / {\n    try_files $uri $uri.html $uri/ /index.html;\n  }\n}\n' > /etc/nginx/conf.d/default.conf
+RUN printf 'server {\n  listen 80;\n  root /usr/share/nginx/html;\n  index index.html;\n  gzip on;\n  gzip_types text/plain text/css application/json application/javascript image/svg+xml;\n  location / {\n    try_files $uri $uri.html $uri/index.html /index.html;\n  }\n}\n' > /etc/nginx/conf.d/default.conf
 EXPOSE 80

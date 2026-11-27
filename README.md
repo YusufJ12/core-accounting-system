@@ -37,6 +37,20 @@ dotnet test backend/CoreAccounting.slnx
 cd frontend; npm run lint; if ($LASTEXITCODE -eq 0) { npm run build }
 ```
 
+## Deploy ke VPS (Docker Produksi)
+
+Seluruh komponen (`postgres`, `api`, `web`) berjalan terisolasi di dalam Docker tanpa perlu instalasi .NET atau Node.js di server VPS:
+
+```bash
+git clone https://github.com/YusufJ12/core-accounting-system.git core-accounting
+cd core-accounting
+chmod +x docker/scripts/*.sh
+./docker/scripts/deploy.sh init --domain https://accounting.kkp-anda.id --admin-email admin@kkp-anda.id
+./docker/scripts/deploy.sh up
+```
+
+Untuk update berikutnya cukup jalankan `./docker/scripts/deploy.sh update`. Lihat panduan lengkap aaPanel Nginx, backup harian, dan restore di [Panduan Deploy Produksi (aaPanel)](docs/DEPLOY_AAPANEL.md).
+
 ## Dokumentasi Proyek
 
 - [Tutorial Penggunaan Aplikasi](docs/TUTORIAL_PENGGUNAAN.md) - Panduan langkah demi langkah dari pembuatan PT hingga laporan akhir dan kertas kerja pajak.
