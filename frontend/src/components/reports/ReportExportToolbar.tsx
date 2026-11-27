@@ -1,0 +1,215 @@
+"use client";
+
+import React, { useEffect, useRef, useState } from "react";
+import { FileSpreadsheet, FileText, Printer } from "lucide-react";
+import { DocumentPreviewModal } from "@/components/reports/DocumentPreviewModal";
+import { AlertBanner } from "@/components/ui/AlertBanner";
+import { apiDownloadFile } from "@/lib/api";
+import { getDictionary } from "@/i18n";
+import { useWorkspace } from "@/context/WorkspaceContext";
+import type { Language } from "@/types/accounting";
+
+export type ExportLang = "id" | "zh" | "bilingual";
+
+export type ExportReportType =
+  | "income-statement"
+  | "income-statement-12m"
+  | "balance-sheet"
+  | "worksheet-10col"
+  | "tax-reconciliation"
+  | "general-ledger"
+  | "journals"
+  | "coa"
+  | "opening-balances"
+  | "fixed-assets";
+
+interface Props {
+  companyId: string;
+  companyCode?: string;
+  reportType: ExportReportType;
+  year: number;
+  fromMonth?: number;
+  toMonth?: number;
+  asOfMonth?: number;
+  month?: number;
+  status?: string;
+  search?: string;
+  accountId?: string;
+  projectId?: string;
+  language: Language;
+  controlsId?: string;
+}
+
+export function ReportExportToolbar({
+  companyId,
+  companyCode = "RPT",
+  reportType,
+  year,
+  fromMonth = 1,
+  toMonth = 12,
+  asOfMonth = 12,
+  month,
+  status,
+  search,
+  accountId,
+  projectId,
+  language,
+  controlsId,
+}: Props) {
+  const t = getDictionary(language);
+  const { systemSettings } = useWorkspace();
+  const toolbarRef = useRef<HTMLDivElement>(null);
+
+  const defaultChosen: ExportLang =
+    systemSettings.defaultExportLangMode === "bilingual" ? "bilingual" : language;
+  const [langState, setLangState] = useState<{
+    base: Language;
+    baseMode: string;
+    chosen: ExportLang;
+  }>({
+    base: language,
+    baseMode: systemSettings.defaultExportLangMode,
+    chosen: defaultChosen,
+  });
+  const exportLang: ExportLang =
+    langState.base === language && langState.baseMode === systemSettings.defaultExportLangMode
+      ? langState.chosen
+      : defaultChosen;
+  const setExportLang = (chosen: ExportLang) =>
+    setLangState({ base: language, baseMode: systemSettings.defaultExportLangMode, chosen });
+
+  const [busy, setBusy] = useState(false);
+  const [statusMsg, setStatusMsg] = useState("");
+  const [previewOpen, setPreviewOpen] = useState(false);
+
+  useEffect(() => {
+    const bar = toolbarRef.current;
+    if (!bar || "focusGroup" in HTMLElement.prototype) return;
+
+    const items = Array.from(bar.querySelectorAll<HTMLButtonElement>("button"));
+    if (items.length === 0) return;
+    items.forEach((b, i) => {
+      b.tabIndex = i === 0 ? 0 : -1;
+    });
+
+    const onFocusIn = ({ target }: FocusEvent) => {
+      if (target instanceof HTMLButtonElement && items.includes(target)) {
+        items.forEach((b) => {
+          b.tabIndex = b === target ? 0 : -1;
+        });
+      }
+    };
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      const idx = items.indexOf(document.activeElement as HTMLButtonElement);
+      if (idx === -1) return;
+      const rtl = getComputedStyle(bar).direction === "rtl";
+      const nextStep = e.key === "ArrowRight" ? (rtl ? -1 : 1) : e.key === "ArrowLeft" ? (rtl ? 1 : -1) : 0;
+
+      if (nextStep !== 0) {
+        e.preventDefault();
+        items[(idx + nextStep + items.length) % items.length].focus();
+      } else if (e.key === "Home") {
+        e.preventDefault();
+        items[0].focus();
+      } else if (e.key === "End") {
+        e.preventDefault();
+        items[items.length - 1].focus();
+      }
+    };
+
+    bar.addEventListener("focusin", onFocusIn);
+    bar.addEventListener("keydown", onKeyDown);
+    return () => {
+      bar.removeEventListener("focusin", onFocusIn);
+      bar.removeEventListener("keydown", onKeyDown);
+    };
+  }, []);
+
+  const buildExportPath = (format: "pdf" | "xlsx") => {
+    const params = new URLSearchParams({
+      year: String(year),
+      fromMonth: String(fromMonth),
+      toMonth: String(toMonth),
+      asOfMonth: String(asOfMonth),
+      lang: exportLang,
+    });
+    if (month !== undefined) params.set("month", String(month));
+    if (status) params.set("status", status);
+    if (search) params.set("search", search);
+    if (accountId) params.set("accountId", accountId);
+    if (projectId) params.set("projectId", projectId);
+    return `/exports/${reportType}/${format}?${params.toString()}`;
+  };
+
+  const buildFileName = (format: "pdf" | "xlsx") =>
+    `${companyCode}-${reportType}-${year}-${exportLang}.${format}`;
+
+  const triggerDownload = async (format: "pdf" | "xlsx") => {
+    if (busy) return;
+    setBusy(true);
+    setStatusMsg("");
+    try {
+      await apiDownloadFile(buildExportPath(format), buildFileName(format), companyId);
+      setStatusMsg(format === "pdf" ? t.exports.donePdf : t.exports.doneExcel);
+    } catch {
+      setStatusMsg(t.exports.failed);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="no-print flex flex-wrap items-center gap-2">
+      <div
+        ref={toolbarRef}
+        role="toolbar"
+        aria-label={t.exports.toolbarLabel}
+        aria-controls={controlsId}
+        className="export-toolbar"
+        {...({ focusgroup: "toolbar wrap" } as Record<string, string>)}
+      >
+        <div role="group" aria-label={t.exports.langGroup}>
+          <button type="button" aria-pressed={exportLang === "id"} onClick={() => setExportLang("id")}>
+            ID
+          </button>
+          <button type="button" aria-pressed={exportLang === "zh"} onClick={() => setExportLang("zh")}>
+            中文
+          </button>
+          <button type="button" aria-pressed={exportLang === "bilingual"} onClick={() => setExportLang("bilingual")}>
+            {t.exports.bilingual}
+          </button>
+        </div>
+
+        <span role="separator" aria-orientation="vertical" />
+
+        <div role="group" aria-label={t.exports.actionGroup}>
+          <button type="button" aria-disabled={busy ? "true" : undefined} onClick={() => void triggerDownload("pdf")}>
+            <FileText className="w-3.5 h-3.5 text-[#b91c1c]" aria-hidden="true" />
+            <span>{t.exports.pdfBtn}</span>
+          </button>
+          <button type="button" aria-disabled={busy ? "true" : undefined} onClick={() => void triggerDownload("xlsx")}>
+            <FileSpreadsheet className="w-3.5 h-3.5 text-[#0f766e]" aria-hidden="true" />
+            <span>{t.exports.excelBtn}</span>
+          </button>
+          <button type="button" onClick={() => setPreviewOpen(true)}>
+            <Printer className="w-3.5 h-3.5 text-[#1e3a8a]" aria-hidden="true" />
+            <span>{t.doc.previewPrintBtn}</span>
+          </button>
+        </div>
+      </div>
+
+      {statusMsg && <AlertBanner tone="info">{statusMsg}</AlertBanner>}
+
+      <DocumentPreviewModal
+        open={previewOpen}
+        companyId={companyId}
+        pdfPath={buildExportPath("pdf")}
+        fileName={buildFileName("pdf")}
+        title={`${companyCode} - ${reportType} (${exportLang.toUpperCase()})`}
+        language={language}
+        onClose={() => setPreviewOpen(false)}
+      />
+    </div>
+  );
+}

@@ -1,0 +1,145 @@
+using CoreAccounting.Application.Common.Interfaces;
+using CoreAccounting.Application.Common.Models;
+using CoreAccounting.Domain.Entities;
+using CoreAccounting.Domain.Enums;
+using CoreAccounting.Infrastructure.Persistence;
+using CoreAccounting.Infrastructure.Services;
+using Microsoft.EntityFrameworkCore;
+
+namespace CoreAccounting.Api.Endpoints;
+
+public static class FixedAssetEndpoints
+{
+    public static void MapFixedAssetEndpoints(this IEndpointRouteBuilder app)
+    {
+        var group = app.MapGroup("/api/fixed-assets").RequireAuthorization();
+
+        group.MapGet("/", async (
+            ICurrentUserService currentUser,
+            ITenantContext tenantContext,
+            CoreAccountingDbContext db,
+            CancellationToken ct) =>
+        {
+            var companyId = tenantContext.CompanyId!.Value;
+            var role = await JournalAccountingService.GetEffectiveCompanyRoleAsync(
+                db, currentUser.UserId, currentUser.IsInternalSupervisor, companyId, ct);
+            if (role == CompanyRole.ClientInput) return Results.Forbid();
+
+            var list = await db.FixedAssets
+                .Include(a => a.DepreciationGroup)
+                .Include(a => a.AssetAccount)
+                .Include(a => a.AccumDepAccount)
+                .Include(a => a.DepExpenseAccount)
+                .Include(a => a.Project)
+                .Include(a => a.DepreciationEntries).ThenInclude(e => e.JournalEntry)
+                .OrderBy(a => a.AssetCode)
+                .AsNoTracking()
+                .ToListAsync(ct);
+
+            return Results.Ok(list.Select(FixedAssetDepreciationService.ToDto).ToList());
+        });
+
+        group.MapPost("/", async (
+            CreateFixedAssetRequest req,
+            ICurrentUserService currentUser,
+            ITenantContext tenantContext,
+            CoreAccountingDbContext db,
+            CancellationToken ct) =>
+        {
+            if (currentUser.OriginType == UserOriginType.ExternalClient) return Results.Forbid();
+            var companyId = tenantContext.CompanyId!.Value;
+
+            var code = req.AssetCode.Trim().ToUpperInvariant();
+            if (string.IsNullOrWhiteSpace(code) || string.IsNullOrWhiteSpace(req.NameId) || req.AcquisitionCost <= 0m)
+                return Results.BadRequest(new { message = "Kode Aset, Nama Aset, dan Nilai Perolehan > 0 wajib diisi." });
+
+            if (await db.FixedAssets.AnyAsync(a => a.AssetCode == code, ct))
+                return Results.Conflict(new { message = $"Kode aset {code} sudah terdaftar." });
+
+            var grp = await db.FiscalDepreciationGroups.FirstOrDefaultAsync(g => g.Id == req.DepreciationGroupId, ct);
+            if (grp is null) return Results.BadRequest(new { message = "Kelompok penyusutan fiskal tidak valid." });
+
+            if (grp.AssetKind == DepreciationAssetKind.Building && req.DepreciationMethod == DepreciationMethod.DecliningBalance)
+                return Results.BadRequest(new { message = "Sesuai Pasal 11 UU PPh, Bangunan hanya dapat menggunakan metode Garis Lurus." });
+
+            var asset = new FixedAsset
+            {
+                Id = Guid.NewGuid(),
+                CompanyId = companyId,
+                AssetCode = code,
+                NameId = req.NameId.Trim(),
+                NameZh = string.IsNullOrWhiteSpace(req.NameZh) ? req.NameId.Trim() : req.NameZh.Trim(),
+                DepreciationGroupId = grp.Id,
+                DepreciationMethod = req.DepreciationMethod,
+                Allocation = req.Allocation,
+                AcquisitionDate = req.AcquisitionDate,
+                AcquisitionCost = Math.Round(req.AcquisitionCost, 4, MidpointRounding.AwayFromZero),
+                SalvageValue = Math.Round(Math.Max(0m, req.SalvageValue), 4, MidpointRounding.AwayFromZero),
+                AssetAccountId = req.AssetAccountId,
+                AccumDepAccountId = req.AccumDepAccountId,
+                DepExpenseAccountId = req.DepExpenseAccountId,
+                ProjectId = req.ProjectId,
+                Status = FixedAssetStatus.Active,
+                CreatedAt = DateTimeOffset.UtcNow
+            };
+
+            db.FixedAssets.Add(asset);
+            db.AuditLogs.Add(new AuditLog
+            {
+                Id = Guid.NewGuid(),
+                CompanyId = companyId,
+                UserId = currentUser.UserId,
+                ActorName = currentUser.FullName,
+                ActorOrigin = currentUser.OriginType,
+                Action = "FIXED_ASSET_CREATED",
+                EntityName = "FixedAsset",
+                EntityId = asset.Id.ToString(),
+                Summary = $"Tambah aset tetap {asset.AssetCode} - {asset.NameId} (Rp {asset.AcquisitionCost:N2})",
+                CreatedAt = asset.CreatedAt
+            });
+            await db.SaveChangesAsync(ct);
+
+            var loaded = await db.FixedAssets
+                .Include(a => a.DepreciationGroup)
+                .Include(a => a.AssetAccount)
+                .Include(a => a.AccumDepAccount)
+                .Include(a => a.DepExpenseAccount)
+                .Include(a => a.Project)
+                .Include(a => a.DepreciationEntries)
+                .FirstAsync(a => a.Id == asset.Id, ct);
+
+            return Results.Created($"/api/fixed-assets/{asset.Id}", FixedAssetDepreciationService.ToDto(loaded));
+        });
+
+        group.MapPost("/run-depreciation", async (
+            RunMonthlyDepreciationRequest req,
+            ICurrentUserService currentUser,
+            ITenantContext tenantContext,
+            CoreAccountingDbContext db,
+            CancellationToken ct) =>
+        {
+            if (currentUser.OriginType == UserOriginType.ExternalClient) return Results.Forbid();
+            var (err, res) = await FixedAssetDepreciationService.RunMonthlyDepreciationAsync(
+                db, tenantContext.CompanyId!.Value, req.Year, req.Month,
+                currentUser.UserId, currentUser.FullName, currentUser.OriginType, ct);
+
+            return err != null ? Results.BadRequest(new { message = err }) : Results.Ok(res);
+        });
+
+        group.MapPost("/{id:guid}/dispose", async (
+            Guid id,
+            DisposeFixedAssetRequest req,
+            ICurrentUserService currentUser,
+            ITenantContext tenantContext,
+            CoreAccountingDbContext db,
+            CancellationToken ct) =>
+        {
+            if (currentUser.OriginType == UserOriginType.ExternalClient) return Results.Forbid();
+            var (err, asset) = await FixedAssetDepreciationService.DisposeAssetAsync(
+                db, tenantContext.CompanyId!.Value, id, req,
+                currentUser.UserId, currentUser.FullName, currentUser.OriginType, ct);
+
+            return err != null ? Results.BadRequest(new { message = err }) : Results.Ok(asset);
+        });
+    }
+}

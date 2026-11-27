@@ -1,0 +1,25 @@
+export const phase6IdDict = {
+  exports: {
+    toolbarLabel: "Alat Export dan Cetak Laporan",
+    langGroup: "Bahasa Dokumen Export",
+    actionGroup: "Format Unduhan",
+    bilingual: "ID + 中文",
+    pdfBtn: "Export PDF",
+    excelBtn: "Export Excel",
+    printBtn: "Cetak",
+    donePdf: "Berkas PDF selesai diunduh.",
+    doneExcel: "Berkas Excel selesai diunduh.",
+    failed: "Gagal mengunduh berkas.",
+  },
+  annualClosing: {
+    title: "Tutup Buku Tahunan & Kunci Snapshot Regulasi",
+    desc: "Mengunci seluruh 12 periode buku dalam satu tahun pajak serta membekukan snapshot laporan keuangan dan SPT Badan agar kebal perubahan PMK masa depan.",
+    statusLocked: "Terkunci (Snapshot Final)",
+    statusOpen: "Terbuka",
+    frozenProfit: "Laba/Rugi Snapshot",
+    frozenTax: "PPh Badan Snapshot",
+    pendingWarn: "Terdapat jurnal PendingReview yang wajib diselesaikan sebelum tutup buku tahunan.",
+    closeYearBtn: "Tutup Buku Tahunan & Kunci Snapshot",
+    reopenYearBtn: "Buka Kunci Tahunan",
+  },
+} as const;

@@ -1,0 +1,171 @@
+"use client";
+
+import React, { useCallback, useEffect, useState } from "react";
+import { WorkspaceShell } from "@/components/WorkspaceShell";
+import { AddUserDialog } from "@/components/AddUserDialog";
+import { EditUserDialog } from "@/components/EditUserDialog";
+import { UserAvatar } from "@/components/ui/UserAvatar";
+import { AlertBanner } from "@/components/ui/AlertBanner";
+import { apiFetch } from "@/lib/api";
+import { useWorkspace } from "@/context/WorkspaceContext";
+import { getDictionary } from "@/i18n";
+import type { UserSummaryDto } from "@/types/accounting";
+
+export default function UsersPage() {
+  const { user, companies, language, refreshSession } = useWorkspace();
+  const t = getDictionary(language);
+
+  const [users, setUsers] = useState<UserSummaryDto[]>([]);
+  const [loaded, setLoaded] = useState(false);
+  const [error, setError] = useState("");
+
+  const isSupervisor =
+    user?.originType === "InternalFirm" &&
+    (user.systemRole === "FirmOwner" || user.systemRole === "FirmSupervisor");
+
+  const loadUsers = useCallback(async () => {
+    if (!isSupervisor) return;
+    try {
+      const list = await apiFetch<UserSummaryDto[]>("/users");
+      setUsers(list);
+      setError("");
+      setLoaded(true);
+      await refreshSession();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Error");
+    }
+  }, [isSupervisor, refreshSession]);
+
+  useEffect(() => {
+    if (!isSupervisor) return;
+    let active = true;
+    apiFetch<UserSummaryDto[]>("/users")
+      .then((list) => {
+        if (!active) return;
+        setUsers(list);
+        setError("");
+        setLoaded(true);
+      })
+      .catch((err) => {
+        if (!active) return;
+        setError(err instanceof Error ? err.message : "Error");
+      });
+    return () => {
+      active = false;
+    };
+  }, [isSupervisor]);
+
+  const loading = isSupervisor && !loaded && !error;
+
+  return (
+    <WorkspaceShell>
+      <div className="space-y-4">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h1 className="text-lg font-semibold text-[#0f172a]">{t.users.title}</h1>
+            <p className="text-xs text-[#475569] mt-0.5">{t.users.desc}</p>
+          </div>
+          {isSupervisor && (
+            <AddUserDialog language={language} companies={companies} onCreated={loadUsers} />
+          )}
+        </div>
+
+        {!isSupervisor ? (
+          <AlertBanner tone="error">{t.common.forbidden}</AlertBanner>
+        ) : (
+          <>
+            {error && <AlertBanner tone="error">{error}</AlertBanner>}
+
+            <div tabIndex={0} role="region" aria-labelledby="users-table-title" className="table-wrapper">
+              <table className="fin-table fin-table-responsive">
+                <caption id="users-table-title" className="sr-only">
+                  {t.users.title}
+                </caption>
+                <thead>
+                  <tr>
+                    <th scope="col">{t.users.name}</th>
+                    <th scope="col">{t.users.email}</th>
+                    <th scope="col">{t.users.origin}</th>
+                    <th scope="col">{t.users.language}</th>
+                    <th scope="col">{t.users.accessList}</th>
+                    <th scope="col">{t.periods.action}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {loading ? (
+                    <tr>
+                      <td colSpan={6} className="text-center py-6 text-[#475569]">
+                        {t.common.loading}
+                      </td>
+                    </tr>
+                  ) : (
+                    users.map((u) => {
+                      const isSuper = u.systemRole === "FirmOwner" || u.systemRole === "FirmSupervisor";
+                      return (
+                        <tr key={u.id} className={!u.isActive ? "opacity-60" : undefined}>
+                          <td data-label={t.users.name} className="font-medium text-[#0f172a]">
+                            <div className="inline-flex items-center gap-2">
+                              <UserAvatar fullName={u.fullName} avatarDataUrl={u.avatarDataUrl} size="sm" />
+                              <span>{u.fullName}</span>
+                            </div>
+                          </td>
+                          <td data-label={t.users.email} className="font-mono-num text-[#334155]">
+                            {u.email}
+                          </td>
+                          <td data-label={t.users.origin}>
+                            <span
+                              className={`px-2 py-0.5 rounded text-[11px] font-semibold ${
+                                u.originType === "ExternalClient"
+                                  ? "bg-amber-50 text-amber-900 border border-amber-200"
+                                  : "bg-slate-100 text-[#0f172a] border border-[#cbd5e1]"
+                              }`}
+                            >
+                              {t.roles[u.originType]}
+                            </span>
+                          </td>
+                          <td data-label={t.users.language} className="font-mono-num uppercase">
+                            {u.preferredLanguage}
+                          </td>
+                          <td data-label={t.users.accessList}>
+                            {isSuper ? (
+                              <span className="text-[#0f766e] font-medium">{t.users.allCompanies}</span>
+                            ) : (
+                              <div className="flex flex-wrap gap-1">
+                                {u.companyAccesses.map((a) => (
+                                  <span
+                                    key={a.companyId}
+                                    className="px-1.5 py-0.5 rounded bg-[#f8fafc] border border-[#e2e8f0] text-[11px]"
+                                  >
+                                    <span className="font-mono-num font-semibold text-[#1e3a8a]">
+                                      {a.companyCode}
+                                    </span>{" "}
+                                    ({t.roles[a.companyRole]})
+                                  </span>
+                                ))}
+                              </div>
+                            )}
+                          </td>
+                          <td data-label={t.periods.action}>
+                            {user && (
+                              <EditUserDialog
+                                targetUser={u}
+                                currentUserId={user.id}
+                                companies={companies}
+                                language={language}
+                                onUpdated={loadUsers}
+                              />
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </>
+        )}
+      </div>
+    </WorkspaceShell>
+  );
+}

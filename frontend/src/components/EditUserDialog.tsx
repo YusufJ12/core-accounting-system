@@ -1,0 +1,220 @@
+"use client";
+
+import React, { useRef, useState } from "react";
+import { ImagePlus, Pencil, Trash2 } from "lucide-react";
+import { ModalShell } from "@/components/ui/ModalShell";
+import { UserAvatar } from "@/components/ui/UserAvatar";
+import { AlertBanner } from "@/components/ui/AlertBanner";
+import { apiFetch } from "@/lib/api";
+import { resizeImageToAvatarDataUrl } from "@/lib/avatar";
+import { getDictionary } from "@/i18n";
+import type { CompanyDto, CompanyRole, Language, UserSummaryDto } from "@/types/accounting";
+
+interface Props {
+  targetUser: UserSummaryDto;
+  currentUserId: string;
+  companies: CompanyDto[];
+  language: Language;
+  onUpdated: () => Promise<void>;
+}
+
+export function EditUserDialog({ targetUser, currentUserId, companies, language, onUpdated }: Props) {
+  const t = getDictionary(language);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [open, setOpen] = useState(false);
+
+  const isSuper = targetUser.systemRole === "FirmOwner" || targetUser.systemRole === "FirmSupervisor";
+  const isSelf = targetUser.id === currentUserId;
+
+  const [fullName, setFullName] = useState(targetUser.fullName);
+  const [email, setEmail] = useState(targetUser.email);
+  const [preferredLanguage, setPreferredLanguage] = useState<Language>(targetUser.preferredLanguage);
+  const [isActive, setIsActive] = useState(targetUser.isActive);
+  const [newPassword, setNewPassword] = useState("");
+  const [avatarDataUrl, setAvatarDataUrl] = useState<string | null>(targetUser.avatarDataUrl ?? null);
+  const [assignments, setAssignments] = useState<Record<string, CompanyRole | "">>(() => {
+    const map: Record<string, CompanyRole | ""> = {};
+    for (const a of targetUser.companyAccesses) map[a.companyId] = a.companyRole;
+    return map;
+  });
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  const openModal = () => {
+    setFullName(targetUser.fullName);
+    setEmail(targetUser.email);
+    setPreferredLanguage(targetUser.preferredLanguage);
+    setIsActive(targetUser.isActive);
+    setNewPassword("");
+    setAvatarDataUrl(targetUser.avatarDataUrl ?? null);
+    const map: Record<string, CompanyRole | ""> = {};
+    for (const a of targetUser.companyAccesses) map[a.companyId] = a.companyRole;
+    setAssignments(map);
+    setError("");
+    setOpen(true);
+  };
+
+  const handlePhotoPick = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    try {
+      setAvatarDataUrl(await resizeImageToAvatarDataUrl(file));
+      setError("");
+    } catch {
+      setError(t.avatar.photoInvalidErr);
+    }
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    setError("");
+
+    const companyAccesses = Object.entries(assignments)
+      .filter(([, role]) => role !== "")
+      .map(([companyId, role]) => ({ companyId, companyRole: role as CompanyRole }));
+
+    try {
+      await apiFetch(`/users/${targetUser.id}`, {
+        method: "PUT",
+        body: JSON.stringify({
+          fullName,
+          email,
+          preferredLanguage,
+          isActive,
+          newPassword: newPassword.trim() || null,
+          companyAccesses,
+          avatarDataUrl,
+          updateAvatar: true,
+        }),
+      });
+      await onUpdated();
+      setOpen(false);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Error");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const formId = `edit-u-form-${targetUser.id}`;
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={openModal}
+        className="inline-flex items-center gap-1 px-2 py-1 rounded text-[11px] font-medium border border-[#cbd5e1] bg-white text-[#334155] hover:bg-[#f1f5f9]"
+      >
+        <Pencil className="w-3 h-3" aria-hidden="true" />
+        <span>{t.settings.editUser}</span>
+      </button>
+
+      <ModalShell
+        open={open}
+        onClose={() => setOpen(false)}
+        size="lg"
+        closeLabel={t.companies.cancel}
+        title={`${t.settings.editUser}: ${targetUser.fullName}`}
+        footer={
+          <>
+            <button type="button" onClick={() => setOpen(false)} className="h-9 px-3 rounded-md border border-[#cbd5e1] text-[#334155]">
+              {t.companies.cancel}
+            </button>
+            <button type="submit" form={formId} disabled={saving} className="h-9 px-4 rounded-md bg-[#1e3a8a] hover:bg-[#172554] text-white font-semibold disabled:opacity-60">
+              {saving ? t.settings.savingBtn : t.users.saveUser}
+            </button>
+          </>
+        }
+      >
+        <form id={formId} method="post" onSubmit={handleSubmit} className="space-y-3 text-left">
+          {error && <AlertBanner tone="error">{error}</AlertBanner>}
+
+          <div className="flex flex-wrap items-center gap-3 p-2.5 rounded-md bg-[#f8fafc] border border-[#e2e8f0]">
+            <UserAvatar fullName={fullName || targetUser.fullName} avatarDataUrl={avatarDataUrl} size="lg" />
+            <div className="flex flex-wrap items-center gap-2">
+              <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp" onChange={(e) => void handlePhotoPick(e)} className="sr-only" />
+              <button type="button" onClick={() => fileRef.current?.click()} className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-md border border-[#cbd5e1] bg-white hover:bg-[#f1f5f9] text-[#0f172a] font-medium">
+                <ImagePlus className="w-3.5 h-3.5 text-[#1e3a8a]" aria-hidden="true" />
+                <span>{t.avatar.uploadPhotoBtn}</span>
+              </button>
+              {avatarDataUrl && (
+                <button type="button" onClick={() => setAvatarDataUrl(null)} className="inline-flex items-center gap-1 h-8 px-2.5 rounded-md border border-red-200 bg-white text-[#b91c1c]">
+                  <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>{t.avatar.removePhotoBtn}</span>
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label htmlFor={`eu-name-${targetUser.id}`} className="block font-medium text-[#334155] mb-1">{t.users.name} *</label>
+              <input id={`eu-name-${targetUser.id}`} name="fullName" required autoComplete="name" value={fullName} onChange={(e) => setFullName(e.target.value)} className="w-full h-9 px-2.5 border border-[#cbd5e1] rounded-md" />
+            </div>
+            <div>
+              <label htmlFor={`eu-email-${targetUser.id}`} className="block font-medium text-[#334155] mb-1">{t.users.email} *</label>
+              <input id={`eu-email-${targetUser.id}`} name="email" type="email" required spellCheck={false} autoCorrect="off" autoCapitalize="none" value={email} onChange={(e) => setEmail(e.target.value)} className="w-full h-9 px-2.5 border border-[#cbd5e1] rounded-md font-mono-num" />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label htmlFor={`eu-lang-${targetUser.id}`} className="block font-medium text-[#334155] mb-1">{t.users.language}</label>
+              <select id={`eu-lang-${targetUser.id}`} name="preferredLanguage" value={preferredLanguage} onChange={(e) => setPreferredLanguage(e.target.value as Language)} className="w-full h-9 px-2 border border-[#cbd5e1] rounded-md bg-white">
+                <option value="id">Indonesia</option>
+                <option value="zh">简体中文</option>
+              </select>
+            </div>
+            <div>
+              <label htmlFor={`eu-pass-${targetUser.id}`} className="block font-medium text-[#334155] mb-1">{t.settings.newPasswordOptional}</label>
+              <input id={`eu-pass-${targetUser.id}`} name="newPassword" type="password" minLength={6} autoComplete="new-password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} className="w-full h-9 px-2.5 border border-[#cbd5e1] rounded-md" />
+            </div>
+          </div>
+
+          {!isSelf && (
+            <div className="flex items-center gap-2">
+              <input id={`eu-active-${targetUser.id}`} name="isActive" type="checkbox" checked={isActive} onChange={(e) => setIsActive(e.target.checked)} />
+              <label htmlFor={`eu-active-${targetUser.id}`} className="text-[#0f172a] font-medium">{t.settings.activeStatus}</label>
+            </div>
+          )}
+
+          {!isSuper && (
+            <fieldset className="border border-[#e2e8f0] rounded-md p-2.5 space-y-1.5 max-h-48 overflow-y-auto">
+              <legend className="px-1 font-semibold text-[#334155]">{t.users.accessList}</legend>
+              {companies.map((c) => {
+                const val = assignments[c.id] ?? "";
+                return (
+                  <div key={c.id} className="flex items-center justify-between gap-2 py-0.5">
+                    <label htmlFor={`eu-acc-${targetUser.id}-${c.id}`} className="text-[#0f172a] truncate">
+                      <span className="font-mono-num font-semibold text-[#1e3a8a] mr-1">{c.code}</span>
+                      {c.name}
+                    </label>
+                    <select
+                      id={`eu-acc-${targetUser.id}-${c.id}`}
+                      name={`companyRole_${c.id}`}
+                      value={val}
+                      onChange={(e) => setAssignments((prev) => ({ ...prev, [c.id]: e.target.value as CompanyRole | "" }))}
+                      className="h-7 px-2 border border-[#cbd5e1] rounded bg-white text-[11px]"
+                    >
+                      <option value="">-</option>
+                      {targetUser.originType === "ExternalClient" ? (
+                        <>
+                          <option value="ClientInput">{t.roles.ClientInput}</option>
+                          <option value="ClientViewer">{t.roles.ClientViewer}</option>
+                        </>
+                      ) : (
+                        <option value="FirmAccountant">{t.roles.FirmAccountant}</option>
+                      )}
+                    </select>
+                  </div>
+                );
+              })}
+            </fieldset>
+          )}
+        </form>
+      </ModalShell>
+    </>
+  );
+}

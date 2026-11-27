@@ -1,0 +1,26 @@
+export const phase12ZhDict = {
+  alerts: {
+    dismissLabel: "关闭通知",
+    notificationsRegion: "系统通知",
+  },
+  onboarding: {
+    title: "新企业账套初始化向导",
+    subtitle: "请按以下 3 个步骤完成初始建账，即可开始日常记账与报表统计。",
+    dismissBtn: "隐藏向导",
+    step1Title: "1. 会计科目表 (CoA)",
+    step1Desc: "应用行业标准模板、复制已有企业科目，或通过 Excel 导入。",
+    step1Btn: "打开科目表",
+    step2Title: "2. 期初余额",
+    step2Desc: "录入借贷平衡的期初余额或执行上年余额结转。",
+    step2Btn: "录入期初余额",
+    step3Title: "3. 记账凭证",
+    step3Desc: "录入日常会计凭证或批量导入 Excel 账务数据。",
+    step3Btn: "打开记账凭证",
+    emptyCoaWarning: "当前企业尚未建立会计科目表 (CoA)。请先完善科目表，再录入期初余额或记账凭证。",
+    openCoaBtn: "立即设置科目表",
+    toastOpeningSaved: "期初余额已保存并生成凭证。",
+    searchAccountPlaceholder: "搜索期初科目代码或名称 (ID / 中文)...",
+    filterFilledOnly: "仅显示有余额科目",
+    pendingBadgeTitle: "待事务所审核凭证数",
+  },
+} as const;

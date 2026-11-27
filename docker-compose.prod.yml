@@ -1,0 +1,74 @@
+services:
+  postgres:
+    image: postgres:18-alpine
+    container_name: coreacc-postgres
+    restart: unless-stopped
+    mem_limit: 1536m
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-coreacc}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-core_accounting}
+      TZ: Asia/Jakarta
+    command:
+      - "postgres"
+      - "-c"
+      - "shared_buffers=384MB"
+      - "-c"
+      - "effective_cache_size=1GB"
+      - "-c"
+      - "max_connections=80"
+    ports:
+      - "127.0.0.1:5438:5432"
+    volumes:
+      - coreacc_pgdata:/var/lib/postgresql
+    networks:
+      - coreacc_internal
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-coreacc} -d ${POSTGRES_DB:-core_accounting}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: coreacc-api
+    restart: unless-stopped
+    mem_limit: 512m
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_URLS: http://+:8080
+      ConnectionStrings__DefaultConnection: "Host=postgres;Port=5432;Database=${POSTGRES_DB:-core_accounting};Username=${POSTGRES_USER:-coreacc};Password=${POSTGRES_PASSWORD}"
+      Jwt__Secret: ${JWT_SECRET:?Set JWT_SECRET (min 32 chars) in .env}
+      Jwt__Issuer: CoreAccountingSystem
+      Jwt__Audience: CoreAccountingSystemUsers
+      Cors__AllowedOrigins__0: ${FRONTEND_ORIGIN:-https://accounting.example.com}
+    ports:
+      - "127.0.0.1:5180:8080"
+    networks:
+      - coreacc_internal
+
+  web:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: /api
+    container_name: coreacc-web
+    restart: unless-stopped
+    mem_limit: 64m
+    ports:
+      - "127.0.0.1:3180:80"
+    networks:
+      - coreacc_internal
+
+networks:
+  coreacc_internal:
+    driver: bridge
+
+volumes:
+  coreacc_pgdata:

@@ -1,0 +1,26 @@
+export const phase12IdDict = {
+  alerts: {
+    dismissLabel: "Tutup notifikasi",
+    notificationsRegion: "Notifikasi Sistem",
+  },
+  onboarding: {
+    title: "Checklist Penyiapan Awal Perusahaan",
+    subtitle: "Ikuti urutan 3 langkah ini agar PT baru siap digunakan untuk pembukuan dan pelaporan.",
+    dismissBtn: "Sembunyikan Panduan",
+    step1Title: "1. Daftar Akun (CoA)",
+    step1Desc: "Terapkan template industri, salin dari PT lain, atau impor Excel CoA.",
+    step1Btn: "Buka Daftar Akun",
+    step2Title: "2. Neraca Saldo Awal",
+    step2Desc: "Masukkan saldo awal seimbang atau tarik rollover tahun lalu.",
+    step2Btn: "Isi Saldo Awal",
+    step3Title: "3. Jurnal Umum",
+    step3Desc: "Catat transaksi harian atau impor jurnal Excel.",
+    step3Btn: "Buka Jurnal Umum",
+    emptyCoaWarning: "Perusahaan ini belum memiliki Daftar Akun (CoA). Lengkapi CoA terlebih dahulu sebelum mengisi saldo atau jurnal.",
+    openCoaBtn: "Susun CoA Sekarang",
+    toastOpeningSaved: "Saldo awal pembukuan berhasil disimpan dan dijurnal.",
+    searchAccountPlaceholder: "Cari kode atau nama akun saldo awal (ID / 中文)...",
+    filterFilledOnly: "Hanya akun berisi saldo",
+    pendingBadgeTitle: "Jurnal menunggu persetujuan KKP",
+  },
+} as const;

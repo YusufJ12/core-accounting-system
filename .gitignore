@@ -1,0 +1,31 @@
+# .NET
+**/bin/
+**/obj/
+**/*.user
+**/*.suo
+*.sln.docstates
+TestResults/
+
+# Node / Next.js
+frontend/node_modules/
+frontend/.next/
+frontend/out/
+frontend/.env.local
+frontend/npm-debug.log*
+
+# Docker / Local Data / Env
+.env
+.env.*
+!.env.example
+!.env.*.example
+pgdata/
+*.log
+
+# IDE
+.vs/
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.swp
+Thumbs.db
+.DS_Store

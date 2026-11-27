@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/CoreAccounting.Api/CoreAccounting.Api.csproj" />
+    <Project Path="src/CoreAccounting.Application/CoreAccounting.Application.csproj" />
+    <Project Path="src/CoreAccounting.Domain/CoreAccounting.Domain.csproj" />
+    <Project Path="src/CoreAccounting.Infrastructure/CoreAccounting.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/CoreAccounting.Tests/CoreAccounting.Tests.csproj" />
+  </Folder>
+</Solution>

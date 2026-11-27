@@ -1,0 +1,25 @@
+export const phase6ZhDict = {
+  exports: {
+    toolbarLabel: "报表导出与打印工具栏",
+    langGroup: "导出文档语言",
+    actionGroup: "导出格式与打印",
+    bilingual: "ID + 中文",
+    pdfBtn: "导出 PDF",
+    excelBtn: "导出 Excel",
+    printBtn: "直接打印",
+    donePdf: "PDF 文件导出成功。",
+    doneExcel: "Excel 文件导出成功。",
+    failed: "文件导出失败。",
+  },
+  annualClosing: {
+    title: "年度总结账与法规快照冻结",
+    desc: "一次性锁定该会计年度全部 12 个会计期间，并冻结资产负债表、利润表及企业所得税底稿历史快照，防止未来新税法追溯变动。",
+    statusLocked: "已冻结（历史快照）",
+    statusOpen: "未结账",
+    frozenProfit: "冻结年度净利润",
+    frozenTax: "冻结应纳所得税",
+    pendingWarn: "尚有待顾问审核 (PendingReview) 的凭证，处理完成后才可年度结账。",
+    closeYearBtn: "执行年度结账并冻结快照",
+    reopenYearBtn: "解除年度冻结",
+  },
+} as const;

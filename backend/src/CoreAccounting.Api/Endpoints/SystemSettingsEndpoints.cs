@@ -1,0 +1,227 @@
+using CoreAccounting.Application.Common.Interfaces;
+using CoreAccounting.Application.Common.Models;
+using CoreAccounting.Domain.Entities;
+using CoreAccounting.Domain.Enums;
+using CoreAccounting.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+
+namespace CoreAccounting.Api.Endpoints;
+
+public static class SystemSettingsEndpoints
+{
+    public static void MapSystemSettingsEndpoints(this IEndpointRouteBuilder app)
+    {
+        var group = app.MapGroup("/api/system-settings");
+
+        group.MapGet("/public", async (
+            CoreAccountingDbContext db,
+            ITenantContext tenantContext,
+            IPasswordHasher hasher,
+            CancellationToken ct) =>
+        {
+            tenantContext.SetBypassRls(true);
+            var s = await GetOrCreateSingletonAsync(db, ct);
+
+            IReadOnlyList<DemoAccountHintDto> demoAccounts = [];
+            if (s.ShowLoginDemoPanel)
+            {
+                var activeUsers = await db.Users
+                    .AsNoTracking()
+                    .Include(u => u.CompanyAccesses)
+                    .ThenInclude(a => a.Company)
+                    .Where(u => u.IsActive)
+                    .OrderBy(u => u.OriginType)
+                    .ThenBy(u => u.CreatedAt)
+                    .Take(6)
+                    .ToListAsync(ct);
+
+                demoAccounts = activeUsers.Select(u =>
+                {
+                    var isDefaultFirmPass = hasher.Verify("Pajak#2026!", u.PasswordHash);
+                    var isDefaultClientPass = !isDefaultFirmPass && hasher.Verify("Klien#2026!", u.PasswordHash);
+                    var hintPass = isDefaultFirmPass ? "Pajak#2026!" : isDefaultClientPass ? "Klien#2026!" : string.Empty;
+
+                    var (labelId, labelZh) = BuildRoleSummary(u);
+                    return new DemoAccountHintDto(u.FullName, u.Email, labelId, labelZh, hintPass);
+                }).ToList();
+            }
+
+            return Results.Ok(new PublicSystemSettingsDto(
+                s.AppNameId,
+                s.AppNameZh,
+                s.AppSubtitleId,
+                s.AppSubtitleZh,
+                s.BrandShortCode,
+                s.FirmNameId,
+                s.FirmNameZh,
+                s.FirmLicenseNo,
+                s.FooterTextId,
+                s.FooterTextZh,
+                s.SupportContact,
+                s.DefaultCurrencyCode,
+                s.DefaultFiscalYear,
+                s.FiscalYearMin,
+                s.FiscalYearMax,
+                s.ShowLoginDemoPanel,
+                s.SystemAnnouncementId,
+                s.SystemAnnouncementZh,
+                demoAccounts,
+                s.DefaultExportLangMode,
+                s.IdleTimeoutMinutes));
+        });
+
+        group.MapGet("/", async (
+            ICurrentUserService currentUser,
+            CoreAccountingDbContext db,
+            ITenantContext tenantContext,
+            CancellationToken ct) =>
+        {
+            if (!currentUser.IsAuthenticated) return Results.Unauthorized();
+            tenantContext.SetBypassRls(true);
+            var s = await GetOrCreateSingletonAsync(db, ct);
+            return Results.Ok(ToDto(s));
+        }).RequireAuthorization();
+
+        group.MapPut("/", async (
+            UpdateSystemSettingsRequest req,
+            ICurrentUserService currentUser,
+            CoreAccountingDbContext db,
+            ITenantContext tenantContext,
+            CancellationToken ct) =>
+        {
+            if (!currentUser.IsInternalSupervisor) return Results.Forbid();
+            if (string.IsNullOrWhiteSpace(req.AppNameId) || string.IsNullOrWhiteSpace(req.FirmNameId))
+            {
+                return Results.BadRequest(new { message = "Nama aplikasi dan nama kantor konsultan wajib diisi." });
+            }
+
+            tenantContext.SetBypassRls(true);
+            var s = await GetOrCreateSingletonAsync(db, ct);
+
+            var shortCode = string.IsNullOrWhiteSpace(req.BrandShortCode)
+                ? "CA"
+                : req.BrandShortCode.Trim().ToUpperInvariant();
+            if (shortCode.Length > 4) shortCode = shortCode[..4];
+
+            var fyMin = Math.Clamp(req.FiscalYearMin, 2000, 2100);
+            var fyMax = Math.Clamp(Math.Max(fyMin, req.FiscalYearMax), fyMin, 2100);
+            var fyDefault = Math.Clamp(req.DefaultFiscalYear, fyMin, fyMax);
+
+            s.AppNameId = req.AppNameId.Trim();
+            s.AppNameZh = string.IsNullOrWhiteSpace(req.AppNameZh) ? s.AppNameId : req.AppNameZh.Trim();
+            s.AppSubtitleId = req.AppSubtitleId.Trim();
+            s.AppSubtitleZh = string.IsNullOrWhiteSpace(req.AppSubtitleZh) ? s.AppSubtitleId : req.AppSubtitleZh.Trim();
+            s.BrandShortCode = shortCode;
+            s.FirmNameId = req.FirmNameId.Trim();
+            s.FirmNameZh = string.IsNullOrWhiteSpace(req.FirmNameZh) ? s.FirmNameId : req.FirmNameZh.Trim();
+            s.FirmLicenseNo = req.FirmLicenseNo.Trim();
+            s.FirmNpwp = req.FirmNpwp.Trim();
+            s.FirmAddress = req.FirmAddress.Trim();
+            s.FirmEmail = req.FirmEmail.Trim();
+            s.FirmPhone = req.FirmPhone.Trim();
+            s.FooterTextId = req.FooterTextId.Trim();
+            s.FooterTextZh = string.IsNullOrWhiteSpace(req.FooterTextZh) ? s.FooterTextId : req.FooterTextZh.Trim();
+            s.SupportContact = req.SupportContact.Trim();
+            s.PdfFooterNoteId = req.PdfFooterNoteId.Trim();
+            s.PdfFooterNoteZh = string.IsNullOrWhiteSpace(req.PdfFooterNoteZh) ? s.PdfFooterNoteId : req.PdfFooterNoteZh.Trim();
+            s.DefaultSignatoryName = req.DefaultSignatoryName.Trim();
+            s.DefaultSignatoryTitleId = req.DefaultSignatoryTitleId.Trim();
+            s.DefaultSignatoryTitleZh = string.IsNullOrWhiteSpace(req.DefaultSignatoryTitleZh) ? s.DefaultSignatoryTitleId : req.DefaultSignatoryTitleZh.Trim();
+            s.DefaultCurrencyCode = string.IsNullOrWhiteSpace(req.DefaultCurrencyCode) ? "IDR" : req.DefaultCurrencyCode.Trim().ToUpperInvariant();
+            s.DefaultFiscalYear = fyDefault;
+            s.FiscalYearMin = fyMin;
+            s.FiscalYearMax = fyMax;
+            s.ShowLoginDemoPanel = req.ShowLoginDemoPanel;
+            s.SystemAnnouncementId = string.IsNullOrWhiteSpace(req.SystemAnnouncementId) ? null : req.SystemAnnouncementId.Trim();
+            s.SystemAnnouncementZh = string.IsNullOrWhiteSpace(req.SystemAnnouncementZh) ? null : req.SystemAnnouncementZh.Trim();
+            s.DefaultExportLangMode = string.Equals(req.DefaultExportLangMode, "bilingual", StringComparison.OrdinalIgnoreCase)
+                ? "bilingual"
+                : "auto";
+            s.ShowPdfAddresses = req.ShowPdfAddresses;
+            s.ShowPdfSignatureBlock = req.ShowPdfSignatureBlock;
+            s.IdleTimeoutMinutes = req.IdleTimeoutMinutes <= 0 ? 0 : Math.Clamp(req.IdleTimeoutMinutes, 5, 480);
+            s.UpdatedAt = DateTimeOffset.UtcNow;
+            s.UpdatedByUserId = currentUser.UserId;
+
+            db.AuditLogs.Add(new AuditLog
+            {
+                Id = Guid.NewGuid(),
+                CompanyId = null,
+                UserId = currentUser.UserId,
+                ActorName = currentUser.FullName,
+                ActorOrigin = currentUser.OriginType,
+                Action = "SYSTEM_SETTINGS_UPDATED",
+                EntityName = "SystemSetting",
+                EntityId = s.Id.ToString(),
+                Summary = $"Memperbarui identitas aplikasi ({s.AppNameId}) & profil kantor ({s.FirmNameId})",
+                CreatedAt = s.UpdatedAt
+            });
+
+            await db.SaveChangesAsync(ct);
+            return Results.Ok(ToDto(s));
+        }).RequireAuthorization();
+    }
+
+    public static async Task<SystemSetting> GetOrCreateSingletonAsync(CoreAccountingDbContext db, CancellationToken ct)
+    {
+        var existing = await db.SystemSettings.FirstOrDefaultAsync(x => x.Id == SystemSetting.SingletonId, ct)
+            ?? await db.SystemSettings.FirstOrDefaultAsync(ct);
+
+        if (existing is not null) return existing;
+
+        var created = new SystemSetting { Id = SystemSetting.SingletonId, UpdatedAt = DateTimeOffset.UtcNow };
+        db.SystemSettings.Add(created);
+        await db.SaveChangesAsync(ct);
+        return created;
+    }
+
+    private static (string LabelId, string LabelZh) BuildRoleSummary(User u)
+    {
+        if (u.OriginType == UserOriginType.InternalFirm && u.SystemRole is SystemRole.FirmOwner or SystemRole.FirmSupervisor)
+            return ($"{u.FullName} (Supervisor - Akses Semua PT)", $"{u.FullName} (主管 - 全部企业账套)");
+
+        var codes = string.Join(", ", u.CompanyAccesses.Where(a => a.Company != null).Select(a => a.Company!.Code));
+        if (u.OriginType == UserOriginType.InternalFirm)
+            return ($"{u.FullName} (Staf Akuntan: {codes})", $"{u.FullName} (事务所会计: {codes})");
+
+        var firstRole = u.CompanyAccesses.FirstOrDefault()?.CompanyRole;
+        return firstRole == CompanyRole.ClientViewer
+            ? ($"{u.FullName} (Viewer Klien: {codes})", $"{u.FullName} (客户只读: {codes})")
+            : ($"{u.FullName} (Input Klien: {codes})", $"{u.FullName} (客户录入: {codes})");
+    }
+
+    private static SystemSettingsDto ToDto(SystemSetting s) => new(
+        s.Id,
+        s.AppNameId,
+        s.AppNameZh,
+        s.AppSubtitleId,
+        s.AppSubtitleZh,
+        s.BrandShortCode,
+        s.FirmNameId,
+        s.FirmNameZh,
+        s.FirmLicenseNo,
+        s.FirmNpwp,
+        s.FirmAddress,
+        s.FirmEmail,
+        s.FirmPhone,
+        s.FooterTextId,
+        s.FooterTextZh,
+        s.SupportContact,
+        s.PdfFooterNoteId,
+        s.PdfFooterNoteZh,
+        s.DefaultSignatoryName,
+        s.DefaultSignatoryTitleId,
+        s.DefaultSignatoryTitleZh,
+        s.DefaultCurrencyCode,
+        s.DefaultFiscalYear,
+        s.FiscalYearMin,
+        s.FiscalYearMax,
+        s.ShowLoginDemoPanel,
+        s.SystemAnnouncementId,
+        s.SystemAnnouncementZh,
+        s.UpdatedAt,
+        s.DefaultExportLangMode,
+        s.ShowPdfAddresses,
+        s.ShowPdfSignatureBlock,
+        s.IdleTimeoutMinutes);
+}
