@@ -188,3 +188,8 @@ Setiap item `[x]` menandakan selesai diimplementasikan dan terverifikasi; `[ ]` 
 - [x] **19.1 Reorganisasi Sidebar 7 Tahap Siklus Kerja (`WorkspaceNavList.tsx`)** (urutan dari atas ke bawah: `Utama` -> `Master & Persiapan` [Master Pajak & Tipe Akun, CoA, Proyek, Saldo Awal] -> `Transaksi & Jurnal` -> `Aset & Penyesuaian` -> `Laporan Keuangan` -> `Pajak & Tutup Buku` -> `Administrasi`)
 - [x] **19.2 Sinkronisasi `?tab=` `/tax-masters` & Pintasan Kontekstual** (`useSyncExternalStore` query `?tab=` di `tax-masters/page.tsx` serta tautan pintas langsung dari `coa/page.tsx`, `AccountFormDialog.tsx`, dan `fixed-assets/page.tsx`)
 - [x] **19.3 Pembatalan Penyusutan Bulanan (`DELETE /api/fixed-assets/depreciation`)** (default bulan `Januari` & tombol *Batalkan Penyusutan Bulan Ini* di `fixed-assets/page.tsx` dengan validasi kronologis nilai buku + `AuditLog`)
+
+---
+
+## Fase 20: Perbaikan Simpan, Pratinjau Langsung, & Sinkron Kredit Rekonsiliasi Pajak (`/tax-worksheets`)
+- [x] **20.1 Validasi Baris Koreksi Manual & Ringkasan SPT 1771 Real-Time** (`TaxSummaryWaterfallCard.tsx` + `ManualAdjustmentsAndCreditsForm.tsx`, perbaikan bug baris tanpa keterangan terhapus diam-diam, tombol *Ambil dari Buku Besar (116-x)*, toast sukses, serta uji integrasi `Phase20TaxWorksheetSaveTests.cs`)

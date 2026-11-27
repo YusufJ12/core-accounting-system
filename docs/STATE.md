@@ -68,3 +68,5 @@
   - Reordered `WorkspaceNavList.tsx` into 7 sequential accounting workflow stages (`Utama` -> `Master & Persiapan` -> `Transaksi & Jurnal` -> `Aset & Penyesuaian` -> `Laporan Keuangan` -> `Pajak & Tutup Buku` -> `Administrasi`).
   - Added `?tab=` URL sync in `tax-masters/page.tsx` and direct shortcuts from `/coa`, `AccountFormDialog.tsx`, and `/fixed-assets`.
   - Defaulted Fixed Assets depreciation month to January and added `DELETE /api/fixed-assets/depreciation` + `Batalkan Penyusutan Bulan Ini` button with chronological validation.
+- **Completed in Fase 20 (Tax Reconciliation Save, Live SPT Waterfall & Ledger Credit Sync):**
+  - Modularized `/tax-worksheets` with `TaxSummaryWaterfallCard.tsx` and `ManualAdjustmentsAndCreditsForm.tsx` (`< 260` lines each), fixed silent discarding of manual rows missing descriptions, added live Pasal 31E / SPT Induk calculation preview, 1-click ledger credit sync (`116-x`), toast feedback, and `Phase20TaxWorksheetSaveTests`.
