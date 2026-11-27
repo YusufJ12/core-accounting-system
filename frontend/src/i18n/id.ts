@@ -8,6 +8,7 @@ import { phase9IdDict } from "./phase9Id";
 import { phase10IdDict } from "./phase10Id";
 import { phase11IdDict } from "./phase11Id";
 import { phase12IdDict } from "./phase12Id";
+import { phase14IdDict } from "./phase14Id";
 
 export const idDict = {
   appName: "CoreAccounting",
@@ -228,6 +229,7 @@ export const idDict = {
   ...phase10IdDict,
   ...phase11IdDict,
   ...phase12IdDict,
+  ...phase14IdDict,
   common: {
     loading: "Memuat data...",
     forbidden: "Anda tidak memiliki izin untuk mengakses halaman ini.",

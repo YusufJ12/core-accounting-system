@@ -5,10 +5,11 @@ import { ImagePlus, Pencil, Trash2 } from "lucide-react";
 import { ModalShell } from "@/components/ui/ModalShell";
 import { UserAvatar } from "@/components/ui/UserAvatar";
 import { AlertBanner } from "@/components/ui/AlertBanner";
+import { CompanyAccessMultiSelect, type CompanyAccessItem } from "@/components/users/CompanyAccessMultiSelect";
 import { apiFetch } from "@/lib/api";
 import { resizeImageToAvatarDataUrl } from "@/lib/avatar";
 import { getDictionary } from "@/i18n";
-import type { CompanyDto, CompanyRole, Language, UserSummaryDto } from "@/types/accounting";
+import type { CompanyDto, Language, UserSummaryDto } from "@/types/accounting";
 
 interface Props {
   targetUser: UserSummaryDto;
@@ -32,11 +33,9 @@ export function EditUserDialog({ targetUser, currentUserId, companies, language,
   const [isActive, setIsActive] = useState(targetUser.isActive);
   const [newPassword, setNewPassword] = useState("");
   const [avatarDataUrl, setAvatarDataUrl] = useState<string | null>(targetUser.avatarDataUrl ?? null);
-  const [assignments, setAssignments] = useState<Record<string, CompanyRole | "">>(() => {
-    const map: Record<string, CompanyRole | ""> = {};
-    for (const a of targetUser.companyAccesses) map[a.companyId] = a.companyRole;
-    return map;
-  });
+  const [companyAccesses, setCompanyAccesses] = useState<CompanyAccessItem[]>(() =>
+    targetUser.companyAccesses.map((a) => ({ companyId: a.companyId, companyRole: a.companyRole }))
+  );
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
 
@@ -47,9 +46,7 @@ export function EditUserDialog({ targetUser, currentUserId, companies, language,
     setIsActive(targetUser.isActive);
     setNewPassword("");
     setAvatarDataUrl(targetUser.avatarDataUrl ?? null);
-    const map: Record<string, CompanyRole | ""> = {};
-    for (const a of targetUser.companyAccesses) map[a.companyId] = a.companyRole;
-    setAssignments(map);
+    setCompanyAccesses(targetUser.companyAccesses.map((a) => ({ companyId: a.companyId, companyRole: a.companyRole })));
     setError("");
     setOpen(true);
   };
@@ -70,11 +67,6 @@ export function EditUserDialog({ targetUser, currentUserId, companies, language,
     e.preventDefault();
     setSaving(true);
     setError("");
-
-    const companyAccesses = Object.entries(assignments)
-      .filter(([, role]) => role !== "")
-      .map(([companyId, role]) => ({ companyId, companyRole: role as CompanyRole }));
-
     try {
       await apiFetch(`/users/${targetUser.id}`, {
         method: "PUT",
@@ -155,7 +147,7 @@ export function EditUserDialog({ targetUser, currentUserId, companies, language,
             </div>
             <div>
               <label htmlFor={`eu-email-${targetUser.id}`} className="block font-medium text-[#334155] mb-1">{t.users.email} *</label>
-              <input id={`eu-email-${targetUser.id}`} name="email" type="email" required spellCheck={false} autoCorrect="off" autoCapitalize="none" value={email} onChange={(e) => setEmail(e.target.value)} className="w-full h-9 px-2.5 border border-[#cbd5e1] rounded-md font-mono-num" />
+              <input id={`eu-email-${targetUser.id}`} name="email" type="email" required autoComplete="email" spellCheck={false} autoCorrect="off" autoCapitalize="none" value={email} onChange={(e) => setEmail(e.target.value)} className="w-full h-9 px-2.5 border border-[#cbd5e1] rounded-md font-mono-num" />
             </div>
           </div>
 
@@ -181,37 +173,14 @@ export function EditUserDialog({ targetUser, currentUserId, companies, language,
           )}
 
           {!isSuper && (
-            <fieldset className="border border-[#e2e8f0] rounded-md p-2.5 space-y-1.5 max-h-48 overflow-y-auto">
-              <legend className="px-1 font-semibold text-[#334155]">{t.users.accessList}</legend>
-              {companies.map((c) => {
-                const val = assignments[c.id] ?? "";
-                return (
-                  <div key={c.id} className="flex items-center justify-between gap-2 py-0.5">
-                    <label htmlFor={`eu-acc-${targetUser.id}-${c.id}`} className="text-[#0f172a] truncate">
-                      <span className="font-mono-num font-semibold text-[#1e3a8a] mr-1">{c.code}</span>
-                      {c.name}
-                    </label>
-                    <select
-                      id={`eu-acc-${targetUser.id}-${c.id}`}
-                      name={`companyRole_${c.id}`}
-                      value={val}
-                      onChange={(e) => setAssignments((prev) => ({ ...prev, [c.id]: e.target.value as CompanyRole | "" }))}
-                      className="h-7 px-2 border border-[#cbd5e1] rounded bg-white text-[11px]"
-                    >
-                      <option value="">-</option>
-                      {targetUser.originType === "ExternalClient" ? (
-                        <>
-                          <option value="ClientInput">{t.roles.ClientInput}</option>
-                          <option value="ClientViewer">{t.roles.ClientViewer}</option>
-                        </>
-                      ) : (
-                        <option value="FirmAccountant">{t.roles.FirmAccountant}</option>
-                      )}
-                    </select>
-                  </div>
-                );
-              })}
-            </fieldset>
+            <CompanyAccessMultiSelect
+              companies={companies}
+              originType={targetUser.originType}
+              value={companyAccesses}
+              onChange={setCompanyAccesses}
+              language={language}
+              idPrefix={`eu-${targetUser.id}`}
+            />
           )}
         </form>
       </ModalShell>

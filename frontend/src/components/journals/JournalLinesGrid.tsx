@@ -1,9 +1,10 @@
 "use client";
 
-import React from "react";
+import React, { useMemo } from "react";
 import { Trash2 } from "lucide-react";
 import { AccountCombobox } from "@/components/ui/AccountCombobox";
 import { AmountInput } from "@/components/ui/AmountInput";
+import { SearchableSelect } from "@/components/ui/SearchableSelect";
 import { getDictionary } from "@/i18n";
 import type { AccountDto, CompanyProjectDto, Language } from "@/types/accounting";
 
@@ -34,6 +35,16 @@ export function JournalLinesGrid({
   onChangeLines,
 }: Props) {
   const t = getDictionary(language);
+  const projectOptions = useMemo(
+    () =>
+      projects.map((p) => ({
+        value: p.id,
+        code: p.code,
+        label: language === "zh" && p.nameZh ? p.nameZh : p.nameId,
+        searchText: `${p.nameId} ${p.nameZh ?? ""}`,
+      })),
+    [projects, language]
+  );
 
   return (
     <div className="table-wrapper max-h-72 overflow-visible">
@@ -64,23 +75,21 @@ export function JournalLinesGrid({
                 />
               </td>
               <td>
-                <select
-                  aria-label={`${t.journals.lineProject} ${idx + 1}`}
+                <SearchableSelect
+                  size="sm"
+                  allowEmpty
+                  emptyLabel="-"
+                  placeholder="-"
+                  options={projectOptions}
                   value={line.projectId}
-                  onChange={(e) =>
-                    onChangeLines((prev) =>
-                      prev.map((x, i) => (i === idx ? { ...x, projectId: e.target.value } : x))
-                    )
+                  onChange={(val) =>
+                    onChangeLines((prev) => prev.map((x, i) => (i === idx ? { ...x, projectId: val } : x)))
                   }
-                  className="w-28 h-8 px-1.5 border border-[#cbd5e1] rounded bg-white"
-                >
-                  <option value="">-</option>
-                  {projects.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.code}
-                    </option>
-                  ))}
-                </select>
+                  language={language}
+                  ariaLabel={`${t.journals.lineProject} ${idx + 1}`}
+                  className="w-32"
+                  dropdownMinWidth={220}
+                />
               </td>
               <td>
                 <input

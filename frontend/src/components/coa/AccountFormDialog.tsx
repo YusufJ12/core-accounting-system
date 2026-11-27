@@ -1,8 +1,9 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import { ModalShell } from "@/components/ui/ModalShell";
 import { AlertBanner } from "@/components/ui/AlertBanner";
+import { SearchableSelect } from "@/components/ui/SearchableSelect";
 import { apiFetch } from "@/lib/api";
 import { getDictionary } from "@/i18n";
 import type {
@@ -56,6 +57,19 @@ export function AccountFormDialog({
   const [isActive, setIsActive] = useState(editing?.isActive ?? true);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
+
+  const typeOptions = useMemo(
+    () => accountTypes.map((at) => ({ value: at.id, code: at.code, label: language === "zh" ? at.nameZh : at.nameId, searchText: `${at.nameId} ${at.nameZh}` })),
+    [accountTypes, language]
+  );
+  const parentOptions = useMemo(
+    () => accounts.filter((a) => a.id !== editing?.id).map((a) => ({ value: a.id, code: a.code, label: language === "zh" ? a.nameZh : a.nameId, searchText: `${a.nameId} ${a.nameZh}` })),
+    [accounts, editing?.id, language]
+  );
+  const sptOptions = useMemo(
+    () => sptMappings.map((s) => ({ value: s.id, label: language === "zh" ? s.nameZh : s.nameId, searchText: `${s.nameId} ${s.nameZh}` })),
+    [sptMappings, language]
+  );
 
   const handleTypeChange = (nextTypeId: string) => {
     setAccountTypeId(nextTypeId);
@@ -145,98 +159,34 @@ export function AccountFormDialog({
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div>
-            <label htmlFor="acc-code" className="block font-medium text-[#334155] mb-1">
-              {t.coa.code} *
-            </label>
-            <input
-              id="acc-code"
-              required
-              disabled={Boolean(editing)}
-              spellCheck={false}
-              value={code}
-              onChange={(e) => setCode(e.target.value)}
-              placeholder="512-4"
-              className="w-full h-9 px-2.5 border border-[#cbd5e1] rounded-md font-mono-num disabled:bg-[#f1f5f9]"
-            />
+            <label htmlFor="acc-code" className="block font-medium text-[#334155] mb-1">{t.coa.code} *</label>
+            <input id="acc-code" required disabled={Boolean(editing)} autoCorrect="off" autoCapitalize="none" spellCheck={false} value={code} onChange={(e) => setCode(e.target.value)} placeholder="512-4" className="w-full h-9 px-2.5 border border-[#cbd5e1] rounded-md font-mono-num disabled:bg-[#f1f5f9]" />
           </div>
           <div className="sm:col-span-2">
-            <label htmlFor="acc-type" className="block font-medium text-[#334155] mb-1">
-              {t.coa.accountType} *
-            </label>
-            <select
-              id="acc-type"
-              required
-              value={accountTypeId}
-              onChange={(e) => handleTypeChange(e.target.value)}
-              className="w-full h-9 px-2 border border-[#cbd5e1] rounded-md bg-white"
-            >
-              {accountTypes.map((at) => (
-                <option key={at.id} value={at.id}>
-                  {language === "zh" ? at.nameZh : at.nameId} ({at.code})
-                </option>
-              ))}
-            </select>
+            <label htmlFor="acc-type" className="block font-medium text-[#334155] mb-1">{t.coa.accountType} *</label>
+            <SearchableSelect id="acc-type" required size="md" options={typeOptions} value={accountTypeId} onChange={handleTypeChange} language={language} dropdownMinWidth={300} />
           </div>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label htmlFor="acc-name-id" className="block font-medium text-[#334155] mb-1">
-              {t.coa.nameId} *
-            </label>
-            <input
-              id="acc-name-id"
-              required
-              value={nameId}
-              onChange={(e) => setNameId(e.target.value)}
-              className="w-full h-9 px-2.5 border border-[#cbd5e1] rounded-md"
-            />
+            <label htmlFor="acc-name-id" className="block font-medium text-[#334155] mb-1">{t.coa.nameId} *</label>
+            <input id="acc-name-id" required value={nameId} onChange={(e) => setNameId(e.target.value)} className="w-full h-9 px-2.5 border border-[#cbd5e1] rounded-md" />
           </div>
           <div>
-            <label htmlFor="acc-name-zh" className="block font-medium text-[#334155] mb-1">
-              {t.coa.nameZh} *
-            </label>
-            <input
-              id="acc-name-zh"
-              required
-              value={nameZh}
-              onChange={(e) => setNameZh(e.target.value)}
-              className="w-full h-9 px-2.5 border border-[#cbd5e1] rounded-md"
-            />
+            <label htmlFor="acc-name-zh" className="block font-medium text-[#334155] mb-1">{t.coa.nameZh} *</label>
+            <input id="acc-name-zh" required value={nameZh} onChange={(e) => setNameZh(e.target.value)} className="w-full h-9 px-2.5 border border-[#cbd5e1] rounded-md" />
           </div>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label htmlFor="acc-parent" className="block font-medium text-[#334155] mb-1">
-              {t.coa.parentAccount}
-            </label>
-            <select
-              id="acc-parent"
-              value={parentId}
-              onChange={(e) => setParentId(e.target.value)}
-              className="w-full h-9 px-2 border border-[#cbd5e1] rounded-md bg-white"
-            >
-              <option value="">-</option>
-              {accounts
-                .filter((a) => a.id !== editing?.id)
-                .map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.code} - {language === "zh" ? a.nameZh : a.nameId}
-                  </option>
-                ))}
-            </select>
+            <label htmlFor="acc-parent" className="block font-medium text-[#334155] mb-1">{t.coa.parentAccount}</label>
+            <SearchableSelect id="acc-parent" size="md" allowEmpty emptyLabel="-" placeholder="-" options={parentOptions} value={parentId} onChange={setParentId} language={language} dropdownMinWidth={280} />
           </div>
           <div>
-            <label htmlFor="acc-nb" className="block font-medium text-[#334155] mb-1">
-              {t.coa.normalBalance}
-            </label>
-            <select
-              id="acc-nb"
-              value={normalBalance}
-              onChange={(e) => setNormalBalance(e.target.value as NormalBalance)}
-              className="w-full h-9 px-2 border border-[#cbd5e1] rounded-md bg-white"
-            >
+            <label htmlFor="acc-nb" className="block font-medium text-[#334155] mb-1">{t.coa.normalBalance}</label>
+            <select id="acc-nb" value={normalBalance} onChange={(e) => setNormalBalance(e.target.value as NormalBalance)} className="w-full h-9 px-2 border border-[#cbd5e1] rounded-md bg-white">
               <option value="Debit">{t.coa.debit}</option>
               <option value="Credit">{t.coa.credit}</option>
             </select>
@@ -245,15 +195,8 @@ export function AccountFormDialog({
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label htmlFor="acc-fiscal" className="block font-medium text-[#334155] mb-1">
-              {t.coa.fiscalCategory}
-            </label>
-            <select
-              id="acc-fiscal"
-              value={fiscalCategory}
-              onChange={(e) => setFiscalCategory(e.target.value as FiscalCategory)}
-              className="w-full h-9 px-2 border border-[#cbd5e1] rounded-md bg-white"
-            >
+            <label htmlFor="acc-fiscal" className="block font-medium text-[#334155] mb-1">{t.coa.fiscalCategory}</label>
+            <select id="acc-fiscal" value={fiscalCategory} onChange={(e) => setFiscalCategory(e.target.value as FiscalCategory)} className="w-full h-9 px-2 border border-[#cbd5e1] rounded-md bg-white">
               <option value="DeductibleNormal">{t.coa.fiscalLabels.DeductibleNormal}</option>
               <option value="NonDeductible100">{t.coa.fiscalLabels.NonDeductible100}</option>
               <option value="NonDeductible50">{t.coa.fiscalLabels.NonDeductible50}</option>
@@ -262,22 +205,8 @@ export function AccountFormDialog({
             </select>
           </div>
           <div>
-            <label htmlFor="acc-spt" className="block font-medium text-[#334155] mb-1">
-              {t.coa.sptMapping}
-            </label>
-            <select
-              id="acc-spt"
-              value={sptMappingId}
-              onChange={(e) => setSptMappingId(e.target.value)}
-              className="w-full h-9 px-2 border border-[#cbd5e1] rounded-md bg-white"
-            >
-              <option value="">-</option>
-              {sptMappings.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {language === "zh" ? s.nameZh : s.nameId}
-                </option>
-              ))}
-            </select>
+            <label htmlFor="acc-spt" className="block font-medium text-[#334155] mb-1">{t.coa.sptMapping}</label>
+            <SearchableSelect id="acc-spt" size="md" allowEmpty emptyLabel="-" placeholder="-" options={sptOptions} value={sptMappingId} onChange={setSptMappingId} language={language} dropdownMinWidth={280} />
           </div>
         </div>
 

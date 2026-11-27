@@ -7,6 +7,7 @@ import { WorksheetGridTable, type WorksheetGridRow } from "@/components/workshee
 import { WorksheetPasteDialog, type ParsedPasteRow } from "@/components/worksheets/WorksheetPasteDialog";
 import { WorksheetTemplateDialog } from "@/components/worksheets/WorksheetTemplateDialog";
 import { AlertBanner } from "@/components/ui/AlertBanner";
+import { SearchableSelect } from "@/components/ui/SearchableSelect";
 import { useToast } from "@/context/ToastContext";
 import { apiFetch } from "@/lib/api";
 import { defaultDateForFiscalYear, formatIdr, parseAmountInput } from "@/lib/format";
@@ -183,13 +184,21 @@ export default function WorksheetsPage() {
         <div className="bg-white border border-[#e2e8f0] rounded-md p-3 flex flex-wrap items-center justify-between gap-3 text-xs">
           <div className="flex flex-wrap items-center gap-3">
             <label htmlFor="ws-tpl-select" className="font-medium text-[#334155]">{t.worksheets.selectTemplate}:</label>
-            <select id="ws-tpl-select" value={selectedId} onChange={(e) => setSelectedId(e.target.value)} className="h-9 px-2.5 border border-[#cbd5e1] rounded-md bg-white font-medium">
-              {templates.map((tpl) => (
-                <option key={tpl.id} value={tpl.id}>
-                  [{tpl.primaryAccountCode}] {language === "zh" ? tpl.nameZh : tpl.nameId}
-                </option>
-              ))}
-            </select>
+            <SearchableSelect
+              id="ws-tpl-select"
+              size="md"
+              options={templates.map((tpl) => ({
+                value: tpl.id,
+                code: tpl.primaryAccountCode,
+                label: language === "zh" ? tpl.nameZh : tpl.nameId,
+                searchText: `${tpl.code} ${tpl.nameId} ${tpl.nameZh}`,
+              }))}
+              value={selectedId}
+              onChange={setSelectedId}
+              language={language}
+              className="w-72"
+              dropdownMinWidth={280}
+            />
           </div>
 
           {activeTpl && (

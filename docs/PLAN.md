@@ -144,3 +144,12 @@ Setiap item `[x]` menandakan selesai diimplementasikan dan terverifikasi; `[ ]` 
 - [x] **13.2 Penguatan Dockerfile, Healthcheck Compose, & Bootstrap Produksi Bersih** (`backend/Dockerfile` + `curl`, `frontend/Dockerfile` gzip, `docker-compose.prod.yml` healthcheck API & Web + `depends_on: service_healthy`, serta `DatabaseSeeder.cs` + `Program.cs` dukungan bootstrap Supervisor bersih saat `Seed:SampleData=false`)
 - [x] **13.3 Skrip Deploy, Backup, & Restore VPS** (`docker/scripts/deploy.sh` subperintah `init|up|update|status|logs|restart|down`, `docker/scripts/backup.sh` auto-source `.env` + validasi non-kosong, `docker/scripts/restore.sh` aman dengan konfirmasi)
 - [x] **13.4 Pembaruan Dokumentasi & Verifikasi** (Pembaruan `docs/DEPLOY_AAPANEL.md` & `README.md`, validasi `docker compose config`, `bash -n`, LF check, dan build/uji backend)
+
+---
+
+## Fase 14: Standarisasi Select2 Multi-Perusahaan, SearchableSelect Bebas-Clipping, & Audit Menyeluruh Input/Modal
+- [x] **14.1 Komponen Inti Select2 & Floating Dropdown Bebas-Clipping** (`useFloatingDropdown.ts` berbasis *viewport-aware fixed positioning* di dalam `<dialog>` top-layer tanpa *portal inert*, `SearchableSelect.tsx`, peningkatan `AccountCombobox.tsx` & `AmountInput.tsx` + kamus `phase14Id.ts`/`phase14Zh.ts`)
+- [x] **14.2 Penugasan Multi-Perusahaan di Pembuatan & Pengeditan Pengguna** (`CompanyAccessMultiSelect.tsx` dengan pencarian kode/nama/NPWP, tombol *Pilih Semua PT*/*Kosongkan*, ubah role per PT, tombol hapus terdisambiguasi per PT; terpasang pada `AddUserDialog.tsx` bersama pilihan role Supervisor/Staf serta `EditUserDialog.tsx`)
+- [x] **14.3 Pembaruan Seluruh Modal & Grid Transaksi** (`AccountFormDialog.tsx`, `CoaImportToolsDialog.tsx`, `WorksheetTemplateDialog.tsx`, `FixedAssetFormDialog.tsx`, `AssetDisposeDialog.tsx`, `JournalLinesGrid.tsx`, dan `WorksheetGridTable.tsx` memakai `SearchableSelect`/`AccountCombobox`)
+- [x] **14.4 Standardisasi Input Nominal & Pencarian Filter Laporan + Atribut Pengenal** (`AmountInput` dengan pemisah ribuan di `/inventory-closings`, `/tax-worksheets`, & `LossCarryforwardPanel`; `SearchableSelect` di `/general-ledger`, `/income-statement`, & `/worksheets`; serta `autoCorrect="off" autoCapitalize="none"` pada seluruh kolom kode/NPWP/email)
+- [x] **14.5 Verifikasi Build Frontend & Modularitas File** (`npm run lint` 0 error/warning, `npm run build` 23/23 rute statis lulus, serta kepatuhan ukuran berkas modular)

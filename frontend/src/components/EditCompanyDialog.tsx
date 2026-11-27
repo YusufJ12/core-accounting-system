@@ -137,7 +137,7 @@ export function EditCompanyDialog({ company, language, onUpdated }: Props) {
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
               <label htmlFor={`ec-npwp-${company.id}`} className="block font-medium text-[#334155] mb-1">{t.companies.npwp} *</label>
-              <input id={`ec-npwp-${company.id}`} name="npwp" required spellCheck={false} autoCorrect="off" value={npwp} onChange={(e) => setNpwp(e.target.value)} className="w-full h-9 px-2.5 border border-[#cbd5e1] rounded-md font-mono-num" />
+              <input id={`ec-npwp-${company.id}`} name="npwp" required spellCheck={false} autoCorrect="off" autoCapitalize="none" value={npwp} onChange={(e) => setNpwp(e.target.value)} className="w-full h-9 px-2.5 border border-[#cbd5e1] rounded-md font-mono-num" />
             </div>
             <div>
               <label htmlFor={`ec-city-${company.id}`} className="block font-medium text-[#334155] mb-1">{t.companySignatory.cityLabel}</label>

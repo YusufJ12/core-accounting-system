@@ -1,7 +1,8 @@
 "use client";
 
-import React from "react";
+import React, { useMemo } from "react";
 import { AmountInput } from "@/components/ui/AmountInput";
+import { SearchableSelect } from "@/components/ui/SearchableSelect";
 import { formatIdr } from "@/lib/format";
 import { getDictionary } from "@/i18n";
 import type { CompanyProjectDto, Language, WorksheetTemplateDto } from "@/types/accounting";
@@ -33,6 +34,16 @@ export function WorksheetGridTable({
   onChangeRows,
 }: Props) {
   const t = getDictionary(language);
+  const projectOptions = useMemo(
+    () =>
+      projects.map((p) => ({
+        value: p.id,
+        code: p.code,
+        label: language === "zh" && p.nameZh ? p.nameZh : p.nameId,
+        searchText: `${p.nameId} ${p.nameZh ?? ""}`,
+      })),
+    [projects, language]
+  );
 
   return (
     <div className="table-wrapper">
@@ -90,21 +101,21 @@ export function WorksheetGridTable({
                 />
               </td>
               <td>
-                <select
-                  aria-label={`${t.journals.lineProject} ${idx + 1}`}
+                <SearchableSelect
+                  size="sm"
+                  allowEmpty
+                  emptyLabel="-"
+                  placeholder="-"
+                  options={projectOptions}
                   value={r.projectId}
-                  onChange={(e) =>
-                    onChangeRows((p) => p.map((x, i) => (i === idx ? { ...x, projectId: e.target.value } : x)))
+                  onChange={(val) =>
+                    onChangeRows((p) => p.map((x, i) => (i === idx ? { ...x, projectId: val } : x)))
                   }
-                  className="w-28 h-8 px-1 border border-[#cbd5e1] rounded bg-white"
-                >
-                  <option value="">-</option>
-                  {projects.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.code}
-                    </option>
-                  ))}
-                </select>
+                  language={language}
+                  ariaLabel={`${t.journals.lineProject} ${idx + 1}`}
+                  className="w-32"
+                  dropdownMinWidth={220}
+                />
               </td>
               {template.columns.map((c) => (
                 <td key={c.id} className="text-right">

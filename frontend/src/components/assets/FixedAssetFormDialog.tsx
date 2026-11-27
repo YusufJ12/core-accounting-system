@@ -5,6 +5,7 @@ import { AccountCombobox } from "@/components/ui/AccountCombobox";
 import { AmountInput } from "@/components/ui/AmountInput";
 import { AlertBanner } from "@/components/ui/AlertBanner";
 import { ModalShell } from "@/components/ui/ModalShell";
+import { SearchableSelect } from "@/components/ui/SearchableSelect";
 import { apiFetch } from "@/lib/api";
 import { parseAmountInput } from "@/lib/format";
 import { getDictionary } from "@/i18n";
@@ -37,6 +38,14 @@ export function FixedAssetFormDialog({ open, companyId, language, groups, accoun
   const expAccs = useMemo(
     () => accounts.filter((a) => !a.isHeader && a.isActive && (a.reportSection === "GeneralAdminExpense" || a.reportSection === "CogsOverhead")),
     [accounts]
+  );
+  const groupOptions = useMemo(
+    () => groups.map((g) => ({ value: g.id, code: g.code, label: language === "zh" ? g.nameZh : g.nameId, searchText: `${g.nameId} ${g.nameZh}` })),
+    [groups, language]
+  );
+  const projectOptions = useMemo(
+    () => projects.map((p) => ({ value: p.id, code: p.code, label: language === "zh" && p.nameZh ? p.nameZh : p.nameId, searchText: `${p.nameId} ${p.nameZh ?? ""}` })),
+    [projects, language]
   );
 
   const [assetCode, setAssetCode] = useState("");
@@ -153,6 +162,9 @@ export function FixedAssetFormDialog({ open, companyId, language, groups, accoun
               aria-describedby="fa-code-hint"
               data-hint="fa-code-hint"
               data-error="fa-code-err"
+              autoCorrect="off"
+              autoCapitalize="none"
+              spellCheck={false}
               value={assetCode}
               onChange={(e) => {
                 setAssetCode(e.target.value);
@@ -171,13 +183,13 @@ export function FixedAssetFormDialog({ open, companyId, language, groups, accoun
           </div>
 
           <div>
-            <label className="block font-medium mb-0.5">{t.fixedAssets.acqCost} (IDR)</label>
+            <label htmlFor="fa-cost" className="block font-medium mb-0.5">{t.fixedAssets.acqCost} (IDR)</label>
             <span className="block text-[11px] text-[#475569] mb-1">&nbsp;</span>
             <AmountInput
+              id="fa-cost"
               value={acqCost}
               onChange={setAcqCost}
               placeholder="240.000.000"
-              ariaLabel={`${t.fixedAssets.acqCost} (IDR)`}
               className="w-full h-9 px-2 border border-[#cbd5e1] rounded-md text-right font-mono-num bg-white"
             />
           </div>
@@ -207,13 +219,7 @@ export function FixedAssetFormDialog({ open, companyId, language, groups, accoun
 
           <div>
             <label htmlFor="fa-group" className="block font-medium mb-1">{t.fixedAssets.depGroup}</label>
-            <select id="fa-group" required value={groupId} onChange={(e) => setGroupId(e.target.value)} className="w-full h-9 px-2 border border-[#cbd5e1] rounded-md bg-white">
-              {groups.map((g) => (
-                <option key={g.id} value={g.id}>
-                  {g.code} - {language === "zh" ? g.nameZh : g.nameId}
-                </option>
-              ))}
-            </select>
+            <SearchableSelect id="fa-group" required size="md" options={groupOptions} value={groupId} onChange={setGroupId} language={language} dropdownMinWidth={260} />
           </div>
 
           <div>
@@ -240,26 +246,23 @@ export function FixedAssetFormDialog({ open, companyId, language, groups, accoun
           </div>
 
           <div>
-            <label className="block font-medium mb-1">{t.fixedAssets.assetAcc}</label>
-            <AccountCombobox accounts={assetAccs} value={assetAccountId} onChange={setAssetAccountId} language={language} ariaLabel={t.fixedAssets.assetAcc} className="w-full" />
+            <label htmlFor="fa-asset-acc" className="block font-medium mb-1">{t.fixedAssets.assetAcc}</label>
+            <AccountCombobox id="fa-asset-acc" size="md" accounts={assetAccs} value={assetAccountId} onChange={setAssetAccountId} language={language} className="w-full" />
           </div>
 
           <div>
-            <label className="block font-medium mb-1">{t.fixedAssets.accumAcc}</label>
-            <AccountCombobox accounts={accumAccs} value={accumDepAccountId} onChange={setAccumDepAccountId} language={language} ariaLabel={t.fixedAssets.accumAcc} className="w-full" />
+            <label htmlFor="fa-accum-acc" className="block font-medium mb-1">{t.fixedAssets.accumAcc}</label>
+            <AccountCombobox id="fa-accum-acc" size="md" accounts={accumAccs} value={accumDepAccountId} onChange={setAccumDepAccountId} language={language} className="w-full" />
           </div>
 
           <div>
-            <label className="block font-medium mb-1">{t.fixedAssets.expAcc}</label>
-            <AccountCombobox accounts={expAccs} value={depExpenseAccountId} onChange={setDepExpenseAccountId} language={language} ariaLabel={t.fixedAssets.expAcc} className="w-full" />
+            <label htmlFor="fa-exp-acc" className="block font-medium mb-1">{t.fixedAssets.expAcc}</label>
+            <AccountCombobox id="fa-exp-acc" size="md" accounts={expAccs} value={depExpenseAccountId} onChange={setDepExpenseAccountId} language={language} className="w-full" />
           </div>
 
           <div>
             <label htmlFor="fa-proj" className="block font-medium mb-1">{t.journals.lineProject}</label>
-            <select id="fa-proj" value={projectId} onChange={(e) => setProjectId(e.target.value)} className="w-full h-9 px-2 border border-[#cbd5e1] rounded-md bg-white">
-              <option value="">-</option>
-              {projects.map((p) => <option key={p.id} value={p.id}>{p.code}</option>)}
-            </select>
+            <SearchableSelect id="fa-proj" size="md" allowEmpty emptyLabel="-" placeholder="-" options={projectOptions} value={projectId} onChange={setProjectId} language={language} dropdownMinWidth={240} />
           </div>
         </div>
       </form>

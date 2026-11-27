@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import { WorkspaceShell } from "@/components/WorkspaceShell";
 import { ReportExportToolbar } from "@/components/reports/ReportExportToolbar";
 import { AlertBanner } from "@/components/ui/AlertBanner";
+import { SearchableSelect } from "@/components/ui/SearchableSelect";
 import { apiFetch } from "@/lib/api";
 import { formatIdr } from "@/lib/format";
 import { useWorkspace } from "@/context/WorkspaceContext";
@@ -137,10 +138,24 @@ export default function IncomeStatementPage() {
               <select aria-label={t.reports.toMonth} value={toMonth} onChange={(e) => setToMonth(Number(e.target.value))} className="h-8 px-2 border border-[#cbd5e1] rounded-md bg-white">
                 {t.periods.months.map((m, i) => <option key={m} value={i + 1}>{m}</option>)}
               </select>
-              <select aria-label={t.journals.lineProject} value={projectId} onChange={(e) => setProjectId(e.target.value)} className="h-8 px-2 border border-[#cbd5e1] rounded-md bg-white">
-                <option value="">{t.reports.allProjects}</option>
-                {projects.map((p) => <option key={p.id} value={p.id}>{p.code}</option>)}
-              </select>
+              <SearchableSelect
+                size="sm"
+                allowEmpty
+                emptyLabel={t.reports.allProjects}
+                placeholder={t.reports.allProjects}
+                options={projects.map((p) => ({
+                  value: p.id,
+                  code: p.code,
+                  label: language === "zh" && p.nameZh ? p.nameZh : p.nameId,
+                  searchText: `${p.nameId} ${p.nameZh ?? ""}`,
+                }))}
+                value={projectId}
+                onChange={setProjectId}
+                language={language}
+                ariaLabel={t.journals.lineProject}
+                className="w-44"
+                dropdownMinWidth={220}
+              />
             </div>
           )}
         </div>

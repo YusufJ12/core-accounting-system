@@ -4,6 +4,7 @@ import React, { useMemo, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { ModalShell } from "@/components/ui/ModalShell";
 import { AlertBanner } from "@/components/ui/AlertBanner";
+import { AccountCombobox } from "@/components/ui/AccountCombobox";
 import { apiFetch } from "@/lib/api";
 import { getDictionary } from "@/i18n";
 import type { AccountDto, Language, WorksheetDirection, WorksheetTemplateDto } from "@/types/accounting";
@@ -102,15 +103,19 @@ export function WorksheetTemplateDialog({ open, editing, companyId, language, ac
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label htmlFor="ws-code" className="block font-medium mb-1">{t.companies.code}</label>
-            <input id="ws-code" required disabled={Boolean(editing)} value={code} onChange={(e) => setCode(e.target.value)} className="w-full h-9 px-2 border border-[#cbd5e1] rounded-md font-mono-num" />
+            <input id="ws-code" required disabled={Boolean(editing)} autoCorrect="off" autoCapitalize="none" spellCheck={false} value={code} onChange={(e) => setCode(e.target.value)} className="w-full h-9 px-2 border border-[#cbd5e1] rounded-md font-mono-num" />
           </div>
           <div>
             <label htmlFor="ws-primary" className="block font-medium mb-1">{t.worksheets.primaryAccount}</label>
-            <select id="ws-primary" required value={primaryAccountId} onChange={(e) => setPrimaryAccountId(e.target.value)} className="w-full h-9 px-2 border border-[#cbd5e1] rounded-md bg-white">
-              {leafAccounts.map((a) => (
-                <option key={a.id} value={a.id}>{a.code} - {language === "zh" ? a.nameZh : a.nameId}</option>
-              ))}
-            </select>
+            <AccountCombobox
+              id="ws-primary"
+              size="md"
+              accounts={leafAccounts}
+              value={primaryAccountId}
+              onChange={setPrimaryAccountId}
+              language={language}
+              className="w-full"
+            />
           </div>
           <div>
             <label htmlFor="ws-name-id" className="block font-medium mb-1">{t.coa.nameId}</label>
@@ -139,17 +144,17 @@ export function WorksheetTemplateDialog({ open, editing, companyId, language, ac
                 onChange={(e) => setColumns((p) => p.map((x, i) => (i === idx ? { ...x, headerZh: e.target.value } : x)))}
                 className="col-span-3 h-8 px-2 border border-[#cbd5e1] rounded"
               />
-              <select
-                aria-label={`Account ${idx + 1}`}
+              <AccountCombobox
+                ariaLabel={`Account ${idx + 1}`}
+                size="sm"
+                accounts={leafAccounts}
                 value={col.contraAccountId}
-                onChange={(e) => setColumns((p) => p.map((x, i) => (i === idx ? { ...x, contraAccountId: e.target.value } : x)))}
-                className="col-span-3 h-8 px-1.5 border border-[#cbd5e1] rounded bg-white"
-              >
-                <option value="">-- Akun Lawan --</option>
-                {leafAccounts.map((a) => (
-                  <option key={a.id} value={a.id}>{a.code} - {a.nameId}</option>
-                ))}
-              </select>
+                onChange={(val) => setColumns((p) => p.map((x, i) => (i === idx ? { ...x, contraAccountId: val } : x)))}
+                language={language}
+                allowEmpty
+                emptyLabel="-- Akun Lawan --"
+                className="col-span-3 w-full"
+              />
               <select
                 aria-label={`Direction ${idx + 1}`}
                 value={col.direction}

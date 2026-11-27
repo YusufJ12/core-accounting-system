@@ -104,7 +104,7 @@ export function AddTaxRuleDialog({ language, onCreated }: Props) {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label htmlFor="tr-code" className="block font-medium text-[#334155] mb-1">{t.masters.ruleCode} *</label>
-              <input id="tr-code" required spellCheck={false} value={ruleCode} onChange={(e) => setRuleCode(e.target.value.toUpperCase())} className="w-full h-9 px-2.5 border border-[#cbd5e1] rounded-md font-mono-num" />
+              <input id="tr-code" required autoCorrect="off" autoCapitalize="none" spellCheck={false} value={ruleCode} onChange={(e) => setRuleCode(e.target.value.toUpperCase())} className="w-full h-9 px-2.5 border border-[#cbd5e1] rounded-md font-mono-num" />
             </div>
             <div>
               <label htmlFor="tr-eff" className="block font-medium text-[#334155] mb-1">{t.masters.effectiveFrom} *</label>

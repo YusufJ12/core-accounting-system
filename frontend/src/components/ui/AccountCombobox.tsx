@@ -2,23 +2,28 @@
 
 import React, { useEffect, useId, useMemo, useRef, useState } from "react";
 import { ChevronDown, X } from "lucide-react";
+import { useFloatingDropdown } from "@/components/ui/useFloatingDropdown";
 import { isImeComposingKey } from "@/lib/format";
 import { getDictionary } from "@/i18n";
 import type { AccountDto, Language } from "@/types/accounting";
 
 interface Props {
+  id?: string;
   accounts: AccountDto[];
   value: string;
   onChange: (accountId: string) => void;
   language: Language;
   placeholder?: string;
-  ariaLabel: string;
+  ariaLabel?: string;
   allowEmpty?: boolean;
   emptyLabel?: string;
+  disabled?: boolean;
+  size?: "sm" | "md";
   className?: string;
 }
 
 export function AccountCombobox({
+  id,
   accounts,
   value,
   onChange,
@@ -27,6 +32,8 @@ export function AccountCombobox({
   ariaLabel,
   allowEmpty = false,
   emptyLabel,
+  disabled = false,
+  size = "sm",
   className = "w-56",
 }: Props) {
   const t = getDictionary(language);
@@ -50,6 +57,7 @@ export function AccountCombobox({
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [activeIdx, setActiveIdx] = useState(0);
+  const floatingStyle = useFloatingDropdown(open, wrapRef, 288);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -85,7 +93,7 @@ export function AccountCombobox({
     if (e.key === "ArrowDown") {
       e.preventDefault();
       if (!open) setOpen(true);
-      setActiveIdx((i) => Math.min(filtered.length - 1, i + 1));
+      setActiveIdx((i) => Math.min(Math.max(filtered.length - 1, 0), i + 1));
     } else if (e.key === "ArrowUp") {
       e.preventDefault();
       setActiveIdx((i) => Math.max(0, i - 1));
@@ -110,10 +118,13 @@ export function AccountCombobox({
     ? emptyLabel
     : "";
 
+  const heightCls = size === "md" ? "h-9 rounded-md" : "h-8 rounded";
+
   return (
     <div ref={wrapRef} className={`relative ${className}`}>
       <div className="relative flex items-center">
         <input
+          id={id}
           ref={inputRef}
           type="text"
           role="combobox"
@@ -121,9 +132,14 @@ export function AccountCombobox({
           aria-expanded={open}
           aria-autocomplete="list"
           aria-label={ariaLabel}
+          disabled={disabled}
+          autoCorrect="off"
+          autoCapitalize="none"
+          spellCheck={false}
           value={displayValue}
           placeholder={placeholder ?? t.ux.searchAccountPlaceholder}
           onFocus={() => {
+            if (disabled) return;
             setOpen(true);
             setQuery("");
             setActiveIdx(0);
@@ -134,10 +150,10 @@ export function AccountCombobox({
             setActiveIdx(0);
           }}
           onKeyDown={handleKeyDown}
-          className="w-full h-8 pl-2 pr-11 text-xs border border-[#cbd5e1] rounded bg-white text-[#0f172a] truncate"
+          className={`w-full ${heightCls} pl-2 pr-11 text-xs border border-[#cbd5e1] bg-white text-[#0f172a] truncate disabled:bg-[#f8fafc] disabled:text-[#64748b]`}
         />
         <div className="absolute right-1 flex items-center gap-0.5">
-          {value && (
+          {value && !disabled && (
             <button
               type="button"
               tabIndex={-1}
@@ -152,7 +168,9 @@ export function AccountCombobox({
             type="button"
             tabIndex={-1}
             aria-hidden="true"
+            disabled={disabled}
             onClick={() => {
+              if (disabled) return;
               setOpen((v) => !v);
               inputRef.current?.focus();
             }}
@@ -167,7 +185,8 @@ export function AccountCombobox({
         <ul
           id={listboxId}
           role="listbox"
-          className="absolute left-0 z-40 mt-1 max-h-52 w-72 overflow-y-auto rounded-md border border-[#cbd5e1] bg-white py-1 shadow-md text-xs"
+          style={floatingStyle}
+          className="max-h-52 overflow-y-auto rounded-md border border-[#cbd5e1] bg-white py-1 shadow-md text-xs"
         >
           {allowEmpty && emptyLabel && (
             <li

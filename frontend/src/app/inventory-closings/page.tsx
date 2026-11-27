@@ -4,6 +4,9 @@ import React, { useEffect, useMemo, useState } from "react";
 import { Save, Trash2 } from "lucide-react";
 import { WorkspaceShell } from "@/components/WorkspaceShell";
 import { AlertBanner } from "@/components/ui/AlertBanner";
+import { AccountCombobox } from "@/components/ui/AccountCombobox";
+import { AmountInput } from "@/components/ui/AmountInput";
+import { SearchableSelect } from "@/components/ui/SearchableSelect";
 import { apiFetch } from "@/lib/api";
 import { formatIdr, parseAmountInput } from "@/lib/format";
 import { useWorkspace } from "@/context/WorkspaceContext";
@@ -78,6 +81,16 @@ export default function InventoryClosingsPage() {
     () => overview?.inventoryAccounts.find((a) => a.accountId === inventoryAccountId)?.currentBookBalance ?? 0,
     [overview, inventoryAccountId]
   );
+  const invOptions = useMemo(
+    () =>
+      (overview?.inventoryAccounts ?? []).map((a) => ({
+        value: a.accountId,
+        code: a.accountCode,
+        label: language === "zh" ? a.nameZh : a.nameId,
+        searchText: `${a.nameId} ${a.nameZh}`,
+      })),
+    [overview, language]
+  );
 
   const previewDelta = parseAmountInput(endingStock) - selectedBook;
 
@@ -147,27 +160,39 @@ export default function InventoryClosingsPage() {
             </div>
             <div>
               <label htmlFor="ic-inv" className="block font-medium mb-1">{t.inventoryClosing.invAccount}</label>
-              <select id="ic-inv" required value={inventoryAccountId} onChange={(e) => setInventoryAccountId(e.target.value)} className="w-full h-9 px-2 border border-[#cbd5e1] rounded-md bg-white">
-                {(overview?.inventoryAccounts ?? []).map((a) => (
-                  <option key={a.accountId} value={a.accountId}>
-                    {a.accountCode} - {language === "zh" ? a.nameZh : a.nameId}
-                  </option>
-                ))}
-              </select>
+              <SearchableSelect
+                id="ic-inv"
+                required
+                size="md"
+                options={invOptions}
+                value={inventoryAccountId}
+                onChange={setInventoryAccountId}
+                language={language}
+                dropdownMinWidth={260}
+              />
             </div>
             <div>
               <label htmlFor="ic-cogs" className="block font-medium mb-1">{t.inventoryClosing.cogsAccount}</label>
-              <select id="ic-cogs" required value={cogsAccountId} onChange={(e) => setCogsAccountId(e.target.value)} className="w-full h-9 px-2 border border-[#cbd5e1] rounded-md bg-white">
-                {cogsAccounts.map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.code} - {language === "zh" ? a.nameZh : a.nameId}
-                  </option>
-                ))}
-              </select>
+              <AccountCombobox
+                id="ic-cogs"
+                size="md"
+                accounts={cogsAccounts}
+                value={cogsAccountId}
+                onChange={setCogsAccountId}
+                language={language}
+                className="w-full"
+              />
             </div>
             <div>
               <label htmlFor="ic-end" className="block font-medium mb-1">{t.inventoryClosing.endingVal}</label>
-              <input id="ic-end" type="text" inputMode="decimal" required value={endingStock} onChange={(e) => setEndingStock(e.target.value)} placeholder="880000000" className="w-full h-9 px-2 border border-[#cbd5e1] rounded-md text-right font-mono-num" />
+              <AmountInput
+                id="ic-end"
+                required
+                value={endingStock}
+                onChange={setEndingStock}
+                placeholder="880.000.000"
+                className="w-full h-9 px-2 border border-[#cbd5e1] rounded-md text-right font-mono-num bg-white"
+              />
             </div>
           </div>
 

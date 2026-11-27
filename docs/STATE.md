@@ -1,6 +1,6 @@
 # PROJECT STATE — CoreAccountingSystem
 
-- **Current Phase:** Fase 1–13 Completed (`70 / 70` Items Verified, VPS Docker Deploy/Backup/Restore Automation Ready)
+- **Current Phase:** Fase 1–14 Completed (`75 / 75` Items Verified, Select2 Multi-Company Assignment & Viewport-Aware Combobox Standardization Ready)
 - **Stack:** `.NET 10 LTS` (`backend/`) + `Next.js 16 Static SPA` (`frontend/`) + `PostgreSQL 18.7` (`docker-compose.yml` / `docker-compose.prod.yml`)
 - **Local Ports:** PostgreSQL `127.0.0.1:5438` | Backend API `http://localhost:5180` | Frontend `http://localhost:3180`
 - **Completed in Fase 1:** Auth JWT, 2D RBAC (`InternalFirm` vs `ExternalClient`), `coreacc_app` RLS, Companies, Periods, Users, Audit Logs, Docker setup.
@@ -47,3 +47,8 @@
   - Added `.gitattributes` enforcing `LF` line endings for Linux VPS compatibility across `.sh`, `Dockerfile`, `.yml`, and `.conf`, and extended `.env.production.example` with `SEED_SAMPLE_DATA` & initial Supervisor admin keys.
   - Hardened `backend/Dockerfile` (`curl` healthcheck), `frontend/Dockerfile` (Nginx gzip), and `docker-compose.prod.yml` (`api` & `web` healthchecks + `Seed__*` env mapping), plus clean production seeding mode (`Seed:SampleData=false`) in `DatabaseSeeder.cs` & `Program.cs`.
   - Created `docker/scripts/deploy.sh` (`init|up|update|status|logs|restart|down`), upgraded `docker/scripts/backup.sh`, created `docker/scripts/restore.sh`, and updated `docs/DEPLOY_AAPANEL.md` + `README.md`.
+- **Completed in Fase 14 (Select2 Multi-Company Assignment & Input/Modal Audit):**
+  - Built `useFloatingDropdown.ts` (`position: fixed` viewport-clamped & bottom-flip inside top-layer `<dialog>`), `SearchableSelect.tsx`, and `CompanyAccessMultiSelect.tsx`, plus upgraded `AccountCombobox.tsx` and `AmountInput.tsx` with `id`/`size`/`disabled` and IME-safe `Enter` handling.
+  - Upgraded `AddUserDialog.tsx` and `EditUserDialog.tsx` so Supervisors can assign 1 or multiple companies with per-company roles immediately at creation (or select `FirmSupervisor` for automatic all-company access), search by code/name/NPWP, or bulk assign/clear PTs.
+  - Audited and upgraded all remaining modals, grids, and report pages (`AccountFormDialog`, `CoaImportToolsDialog`, `WorksheetTemplateDialog`, `FixedAssetFormDialog`, `AssetDisposeDialog`, `JournalLinesGrid`, `WorksheetGridTable`, `/inventory-closings`, `/tax-worksheets`, `LossCarryforwardPanel`, `/general-ledger`, `/income-statement`, `/worksheets`) to searchable comboboxes, live IDR `AmountInput`, explicit `<label htmlFor>`, and `autoCorrect="off" autoCapitalize="none"` on code/NPWP/email fields.
+  - Verification: `npm run lint` (0 warnings/errors) & `npm run build` (`23/23` static routes) passed cleanly.

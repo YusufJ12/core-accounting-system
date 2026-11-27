@@ -5,6 +5,7 @@ import { ImagePlus, Plus, Trash2 } from "lucide-react";
 import { ModalShell } from "@/components/ui/ModalShell";
 import { UserAvatar } from "@/components/ui/UserAvatar";
 import { AlertBanner } from "@/components/ui/AlertBanner";
+import { CompanyAccessMultiSelect, type CompanyAccessItem } from "@/components/users/CompanyAccessMultiSelect";
 import { apiFetch } from "@/lib/api";
 import { resizeImageToAvatarDataUrl } from "@/lib/avatar";
 import { getDictionary } from "@/i18n";
@@ -32,22 +33,32 @@ export function AddUserDialog({ language, companies, onCreated }: Props) {
   const [fullName, setFullName] = useState("");
   const [password, setPassword] = useState("");
   const [originType, setOriginType] = useState<UserOriginType>("ExternalClient");
+  const [internalRole, setInternalRole] = useState<"FirmStaff" | "FirmSupervisor">("FirmStaff");
   const [preferredLanguage, setPreferredLanguage] = useState<Language>("id");
-  const [selectedCompanyId, setSelectedCompanyId] = useState(companies[0]?.id ?? "");
-  const [companyRole, setCompanyRole] = useState<CompanyRole>("ClientInput");
+  const [companyAccesses, setCompanyAccesses] = useState<CompanyAccessItem[]>(() =>
+    companies[0] ? [{ companyId: companies[0].id, companyRole: "ClientInput" }] : []
+  );
   const [avatarDataUrl, setAvatarDataUrl] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
 
   const openModal = () => {
     setError("");
-    if (!selectedCompanyId && companies.length > 0) setSelectedCompanyId(companies[0].id);
+    if (companyAccesses.length === 0 && companies[0]) {
+      const defRole: CompanyRole = originType === "ExternalClient" ? "ClientInput" : "FirmAccountant";
+      setCompanyAccesses([{ companyId: companies[0].id, companyRole: defRole }]);
+    }
     setOpen(true);
   };
 
   const handleOriginChange = (nextOrigin: UserOriginType) => {
     setOriginType(nextOrigin);
-    setCompanyRole(nextOrigin === "ExternalClient" ? "ClientInput" : "FirmAccountant");
+    if (nextOrigin === "ExternalClient") {
+      setInternalRole("FirmStaff");
+      setCompanyAccesses((prev) => prev.map((x) => ({ ...x, companyRole: "ClientInput" })));
+    } else {
+      setCompanyAccesses((prev) => prev.map((x) => ({ ...x, companyRole: "FirmAccountant" })));
+    }
   };
 
   const handlePhotoPick = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -62,12 +73,14 @@ export function AddUserDialog({ language, companies, onCreated }: Props) {
     }
   };
 
+  const isSupervisorAssign = originType === "InternalFirm" && internalRole === "FirmSupervisor";
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
     setError("");
 
-    const systemRole: SystemRole = originType === "ExternalClient" ? "ClientUser" : "FirmStaff";
+    const systemRole: SystemRole = originType === "ExternalClient" ? "ClientUser" : internalRole;
     const payload: CreateUserRequest = {
       email,
       fullName,
@@ -75,7 +88,7 @@ export function AddUserDialog({ language, companies, onCreated }: Props) {
       originType,
       systemRole,
       preferredLanguage,
-      companyAccesses: selectedCompanyId ? [{ companyId: selectedCompanyId, companyRole }] : [],
+      companyAccesses: isSupervisorAssign ? [] : companyAccesses,
       avatarDataUrl,
     };
 
@@ -86,6 +99,9 @@ export function AddUserDialog({ language, companies, onCreated }: Props) {
       setFullName("");
       setPassword("");
       setAvatarDataUrl(null);
+      setOriginType("ExternalClient");
+      setInternalRole("FirmStaff");
+      setCompanyAccesses(companies[0] ? [{ companyId: companies[0].id, companyRole: "ClientInput" }] : []);
       setOpen(false);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Error");
@@ -116,7 +132,7 @@ export function AddUserDialog({ language, companies, onCreated }: Props) {
             <button type="button" onClick={() => setOpen(false)} className="h-9 px-3 rounded-md border border-[#cbd5e1] text-[#334155]">
               {t.companies.cancel}
             </button>
-            <button type="submit" form="add-user-form" disabled={saving} className="h-9 px-4 rounded-md bg-[#1e3a8a] hover:bg-[#172554] text-white font-semibold">
+            <button type="submit" form="add-user-form" disabled={saving} className="h-9 px-4 rounded-md bg-[#1e3a8a] hover:bg-[#172554] text-white font-semibold disabled:opacity-60">
               {t.users.saveUser}
             </button>
           </>
@@ -145,20 +161,19 @@ export function AddUserDialog({ language, companies, onCreated }: Props) {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label htmlFor="u-name" className="block font-medium text-[#334155] mb-1">{t.users.name} *</label>
-              <input id="u-name" required value={fullName} onChange={(e) => setFullName(e.target.value)} className="w-full h-9 px-2.5 border border-[#cbd5e1] rounded-md" />
+              <input id="u-name" name="fullName" required autoComplete="name" value={fullName} onChange={(e) => setFullName(e.target.value)} className="w-full h-9 px-2.5 border border-[#cbd5e1] rounded-md" />
             </div>
             <div>
               <label htmlFor="u-email" className="block font-medium text-[#334155] mb-1">{t.users.email} *</label>
-              <input id="u-email" type="email" required spellCheck={false} value={email} onChange={(e) => setEmail(e.target.value)} className="w-full h-9 px-2.5 border border-[#cbd5e1] rounded-md font-mono-num" />
+              <input id="u-email" name="email" type="email" required autoComplete="email" spellCheck={false} autoCorrect="off" autoCapitalize="none" value={email} onChange={(e) => setEmail(e.target.value)} className="w-full h-9 px-2.5 border border-[#cbd5e1] rounded-md font-mono-num" />
             </div>
           </div>
 
-          <div>
-            <label htmlFor="u-pass" className="block font-medium text-[#334155] mb-1">{t.users.password} *</label>
-            <input id="u-pass" type="password" required minLength={6} value={password} onChange={(e) => setPassword(e.target.value)} className="w-full h-9 px-2.5 border border-[#cbd5e1] rounded-md" />
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label htmlFor="u-pass" className="block font-medium text-[#334155] mb-1">{t.users.password} *</label>
+              <input id="u-pass" name="password" type="password" required minLength={6} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} className="w-full h-9 px-2.5 border border-[#cbd5e1] rounded-md" />
+            </div>
             <div>
               <label htmlFor="u-origin" className="block font-medium text-[#334155] mb-1">{t.users.origin}</label>
               <select id="u-origin" value={originType} onChange={(e) => handleOriginChange(e.target.value as UserOriginType)} className="w-full h-9 px-2 border border-[#cbd5e1] rounded-md bg-white">
@@ -175,29 +190,28 @@ export function AddUserDialog({ language, companies, onCreated }: Props) {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          {originType === "InternalFirm" && (
             <div>
-              <label htmlFor="u-comp" className="block font-medium text-[#334155] mb-1">{t.users.assignCompany}</label>
-              <select id="u-comp" value={selectedCompanyId} onChange={(e) => setSelectedCompanyId(e.target.value)} className="w-full h-9 px-2 border border-[#cbd5e1] rounded-md bg-white">
-                {companies.map((c) => (
-                  <option key={c.id} value={c.id}>{c.code} - {c.name}</option>
-                ))}
+              <label htmlFor="u-sysrole" className="block font-medium text-[#334155] mb-1">{t.picker.internalRoleLabel}</label>
+              <select id="u-sysrole" value={internalRole} onChange={(e) => setInternalRole(e.target.value as "FirmStaff" | "FirmSupervisor")} className="w-full h-9 px-2 border border-[#cbd5e1] rounded-md bg-white">
+                <option value="FirmStaff">{t.roles.FirmAccountant}</option>
+                <option value="FirmSupervisor">{t.roles.FirmSupervisor}</option>
               </select>
             </div>
-            <div>
-              <label htmlFor="u-role" className="block font-medium text-[#334155] mb-1">{t.users.companyRole}</label>
-              <select id="u-role" value={companyRole} onChange={(e) => setCompanyRole(e.target.value as CompanyRole)} className="w-full h-9 px-2 border border-[#cbd5e1] rounded-md bg-white">
-                {originType === "ExternalClient" ? (
-                  <>
-                    <option value="ClientInput">{t.roles.ClientInput}</option>
-                    <option value="ClientViewer">{t.roles.ClientViewer}</option>
-                  </>
-                ) : (
-                  <option value="FirmAccountant">{t.roles.FirmAccountant}</option>
-                )}
-              </select>
-            </div>
-          </div>
+          )}
+
+          {isSupervisorAssign ? (
+            <AlertBanner tone="info">{t.picker.supervisorAutoAllNote}</AlertBanner>
+          ) : (
+            <CompanyAccessMultiSelect
+              companies={companies}
+              originType={originType}
+              value={companyAccesses}
+              onChange={setCompanyAccesses}
+              language={language}
+              idPrefix="u-add-comp"
+            />
+          )}
         </form>
       </ModalShell>
     </>

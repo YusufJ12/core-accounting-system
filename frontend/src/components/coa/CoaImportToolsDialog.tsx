@@ -1,8 +1,9 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import { ModalShell } from "@/components/ui/ModalShell";
 import { AlertBanner } from "@/components/ui/AlertBanner";
+import { SearchableSelect } from "@/components/ui/SearchableSelect";
 import { apiFetch } from "@/lib/api";
 import { getDictionary } from "@/i18n";
 import type { CoaTemplateSummaryDto, CompanyDto, Language } from "@/types/accounting";
@@ -28,7 +29,7 @@ export function CoaImportToolsDialog({
 }: Props) {
   const t = getDictionary(language);
 
-  const otherCompanies = companies.filter((c) => c.id !== companyId);
+  const otherCompanies = useMemo(() => companies.filter((c) => c.id !== companyId), [companies, companyId]);
   const [templateId, setTemplateId] = useState("");
   const [sourceCompanyId, setSourceCompanyId] = useState("");
   const [error, setError] = useState("");
@@ -40,6 +41,27 @@ export function CoaImportToolsDialog({
   const activeSourceCompanyId = otherCompanies.some((c) => c.id === sourceCompanyId)
     ? sourceCompanyId
     : (otherCompanies[0]?.id ?? "");
+
+  const templateOptions = useMemo(
+    () =>
+      templates.map((tpl) => ({
+        value: tpl.id,
+        label: `${language === "zh" ? tpl.nameZh : tpl.nameId} (${tpl.itemsCount})`,
+        searchText: `${tpl.nameId} ${tpl.nameZh}`,
+      })),
+    [templates, language]
+  );
+
+  const companyOptions = useMemo(
+    () =>
+      otherCompanies.map((c) => ({
+        value: c.id,
+        code: c.code,
+        label: language === "zh" && c.nameZh ? c.nameZh : c.name,
+        searchText: `${c.name} ${c.nameZh ?? ""} ${c.npwp}`,
+      })),
+    [otherCompanies, language]
+  );
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -103,19 +125,16 @@ export function CoaImportToolsDialog({
             <label htmlFor="tpl-select" className="block font-medium text-[#334155] mb-1">
               {t.coa.selectTemplate}
             </label>
-            <select
+            <SearchableSelect
               id="tpl-select"
               required
+              size="md"
+              options={templateOptions}
               value={activeTemplateId}
-              onChange={(e) => setTemplateId(e.target.value)}
-              className="w-full h-9 px-2 border border-[#cbd5e1] rounded-md bg-white"
-            >
-              {templates.map((tpl) => (
-                <option key={tpl.id} value={tpl.id}>
-                  {language === "zh" ? tpl.nameZh : tpl.nameId} ({tpl.itemsCount})
-                </option>
-              ))}
-            </select>
+              onChange={setTemplateId}
+              language={language}
+              dropdownMinWidth={320}
+            />
             {templates.find((x) => x.id === activeTemplateId) && (
               <p className="mt-2 text-[11px] text-[#475569]">
                 {language === "zh"
@@ -129,19 +148,16 @@ export function CoaImportToolsDialog({
             <label htmlFor="src-co-select" className="block font-medium text-[#334155] mb-1">
               {t.coa.selectSourceCompany}
             </label>
-            <select
+            <SearchableSelect
               id="src-co-select"
               required
+              size="md"
+              options={companyOptions}
               value={activeSourceCompanyId}
-              onChange={(e) => setSourceCompanyId(e.target.value)}
-              className="w-full h-9 px-2 border border-[#cbd5e1] rounded-md bg-white"
-            >
-              {otherCompanies.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.code} - {language === "zh" && c.nameZh ? c.nameZh : c.name}
-                </option>
-              ))}
-            </select>
+              onChange={setSourceCompanyId}
+              language={language}
+              dropdownMinWidth={320}
+            />
           </div>
         )}
       </form>

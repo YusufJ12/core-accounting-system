@@ -6,8 +6,9 @@ import { WorkspaceShell } from "@/components/WorkspaceShell";
 import { LossCarryforwardPanel } from "@/components/tax/LossCarryforwardPanel";
 import { ReportExportToolbar } from "@/components/reports/ReportExportToolbar";
 import { AlertBanner } from "@/components/ui/AlertBanner";
+import { AmountInput } from "@/components/ui/AmountInput";
 import { apiFetch } from "@/lib/api";
-import { formatIdr, parseAmountInput } from "@/lib/format";
+import { formatIdr, numberToIdrInput, parseAmountInput } from "@/lib/format";
 import { useWorkspace } from "@/context/WorkspaceContext";
 import { getDictionary } from "@/i18n";
 import type { CorporateTaxComputationDto, ManualFiscalAdjustmentDto, TaxLossCarryforwardDto } from "@/types/accounting";
@@ -33,10 +34,10 @@ export default function TaxWorksheetsPage() {
   const hydrate = (ws: CorporateTaxComputationDto) => {
     setData(ws);
     setManualRows(ws.manualAdjustments);
-    setC22(String(ws.creditPph22));
-    setC23(String(ws.creditPph23));
-    setC24(String(ws.creditPph24));
-    setC25(String(ws.creditPph25));
+    setC22(ws.creditPph22 > 0 ? numberToIdrInput(ws.creditPph22) : "0");
+    setC23(ws.creditPph23 > 0 ? numberToIdrInput(ws.creditPph23) : "0");
+    setC24(ws.creditPph24 > 0 ? numberToIdrInput(ws.creditPph24) : "0");
+    setC25(ws.creditPph25 > 0 ? numberToIdrInput(ws.creditPph25) : "0");
     setNotes(ws.notes ?? "");
   };
 
@@ -225,25 +226,25 @@ export default function TaxWorksheetsPage() {
                     onChange={(e) => setManualRows((p) => p.map((x, i) => (i === idx ? { ...x, regulationRef: e.target.value } : x)))}
                     className="sm:col-span-2 h-8 px-2 border border-[#cbd5e1] rounded"
                   />
-                  <input
+                  <AmountInput
                     disabled={!isInternal}
-                    inputMode="decimal"
+                    ariaLabel={`+ Positif ${idx + 1}`}
                     placeholder="+ Positif"
-                    value={String(m.positiveCorrection)}
-                    onChange={(e) =>
-                      setManualRows((p) => p.map((x, i) => (i === idx ? { ...x, positiveCorrection: parseAmountInput(e.target.value) } : x)))
+                    value={m.positiveCorrection > 0 ? numberToIdrInput(m.positiveCorrection) : ""}
+                    onChange={(val) =>
+                      setManualRows((p) => p.map((x, i) => (i === idx ? { ...x, positiveCorrection: parseAmountInput(val) } : x)))
                     }
-                    className="sm:col-span-2 h-8 px-2 border border-[#cbd5e1] rounded text-right font-mono-num"
+                    className="sm:col-span-2 h-8 px-2 border border-[#cbd5e1] rounded text-right font-mono-num bg-white disabled:bg-[#f8fafc]"
                   />
-                  <input
+                  <AmountInput
                     disabled={!isInternal}
-                    inputMode="decimal"
+                    ariaLabel={`- Negatif ${idx + 1}`}
                     placeholder="- Negatif"
-                    value={String(m.negativeCorrection)}
-                    onChange={(e) =>
-                      setManualRows((p) => p.map((x, i) => (i === idx ? { ...x, negativeCorrection: parseAmountInput(e.target.value) } : x)))
+                    value={m.negativeCorrection > 0 ? numberToIdrInput(m.negativeCorrection) : ""}
+                    onChange={(val) =>
+                      setManualRows((p) => p.map((x, i) => (i === idx ? { ...x, negativeCorrection: parseAmountInput(val) } : x)))
                     }
-                    className="sm:col-span-2 h-8 px-2 border border-[#cbd5e1] rounded text-right font-mono-num"
+                    className="sm:col-span-2 h-8 px-2 border border-[#cbd5e1] rounded text-right font-mono-num bg-white disabled:bg-[#f8fafc]"
                   />
                   {isInternal && (
                     <button type="button" onClick={() => setManualRows((p) => p.filter((_, i) => i !== idx))} className="sm:col-span-1 p-1 text-[#b91c1c]">
@@ -258,19 +259,19 @@ export default function TaxWorksheetsPage() {
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                   <div>
                     <label htmlFor="cr-22" className="block text-[#475569] mb-1">PPh Pasal 22</label>
-                    <input id="cr-22" disabled={!isInternal} inputMode="decimal" value={c22} onChange={(e) => setC22(e.target.value)} className="w-full h-8 px-2 border border-[#cbd5e1] rounded text-right font-mono-num" />
+                    <AmountInput id="cr-22" disabled={!isInternal} value={c22} onChange={setC22} className="w-full h-8 px-2 border border-[#cbd5e1] rounded text-right font-mono-num bg-white disabled:bg-[#f8fafc]" />
                   </div>
                   <div>
                     <label htmlFor="cr-23" className="block text-[#475569] mb-1">PPh Pasal 23</label>
-                    <input id="cr-23" disabled={!isInternal} inputMode="decimal" value={c23} onChange={(e) => setC23(e.target.value)} className="w-full h-8 px-2 border border-[#cbd5e1] rounded text-right font-mono-num" />
+                    <AmountInput id="cr-23" disabled={!isInternal} value={c23} onChange={setC23} className="w-full h-8 px-2 border border-[#cbd5e1] rounded text-right font-mono-num bg-white disabled:bg-[#f8fafc]" />
                   </div>
                   <div>
                     <label htmlFor="cr-24" className="block text-[#475569] mb-1">PPh Pasal 24 (LN)</label>
-                    <input id="cr-24" disabled={!isInternal} inputMode="decimal" value={c24} onChange={(e) => setC24(e.target.value)} className="w-full h-8 px-2 border border-[#cbd5e1] rounded text-right font-mono-num" />
+                    <AmountInput id="cr-24" disabled={!isInternal} value={c24} onChange={setC24} className="w-full h-8 px-2 border border-[#cbd5e1] rounded text-right font-mono-num bg-white disabled:bg-[#f8fafc]" />
                   </div>
                   <div>
                     <label htmlFor="cr-25" className="block text-[#475569] mb-1">Angsuran PPh 25</label>
-                    <input id="cr-25" disabled={!isInternal} inputMode="decimal" value={c25} onChange={(e) => setC25(e.target.value)} className="w-full h-8 px-2 border border-[#cbd5e1] rounded text-right font-mono-num" />
+                    <AmountInput id="cr-25" disabled={!isInternal} value={c25} onChange={setC25} className="w-full h-8 px-2 border border-[#cbd5e1] rounded text-right font-mono-num bg-white disabled:bg-[#f8fafc]" />
                   </div>
                 </div>
               </div>

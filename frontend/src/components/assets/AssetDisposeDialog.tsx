@@ -109,33 +109,35 @@ export function AssetDisposeDialog({ asset, companyId, language, accounts, onClo
             <input id="disp-date" type="date" required autoFocus value={disposalDate} onChange={(e) => setDisposalDate(e.target.value)} className="w-full h-9 px-2 border border-[#cbd5e1] rounded-md font-mono-num" />
           </div>
           <div>
-            <label className="block font-medium mb-1">{t.fixedAssets.proceedsAmt}</label>
+            <label htmlFor="disp-proceeds" className="block font-medium mb-1">{t.fixedAssets.proceedsAmt}</label>
             <AmountInput
+              id="disp-proceeds"
               value={proceeds}
               onChange={setProceeds}
-              ariaLabel={t.fixedAssets.proceedsAmt}
               className="w-full h-9 px-2 text-right font-mono-num border border-[#cbd5e1] rounded-md bg-white"
             />
           </div>
           <div>
-            <label className="block font-medium mb-1">{t.fixedAssets.proceedsAcc}</label>
+            <label htmlFor="disp-proc-acc" className="block font-medium mb-1">{t.fixedAssets.proceedsAcc}</label>
             <AccountCombobox
+              id="disp-proc-acc"
+              size="md"
               accounts={cashBankAccs}
               value={proceedsAccountId}
               onChange={setProceedsAccountId}
               language={language}
-              ariaLabel={t.fixedAssets.proceedsAcc}
               className="w-full"
             />
           </div>
           <div>
-            <label className="block font-medium mb-1">{t.fixedAssets.gainLossAcc}</label>
+            <label htmlFor="disp-gl-acc" className="block font-medium mb-1">{t.fixedAssets.gainLossAcc}</label>
             <AccountCombobox
+              id="disp-gl-acc"
+              size="md"
               accounts={gainLossAccs}
               value={gainLossAccountId}
               onChange={setGainLossAccountId}
               language={language}
-              ariaLabel={t.fixedAssets.gainLossAcc}
               className="w-full"
             />
           </div>

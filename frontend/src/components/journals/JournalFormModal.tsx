@@ -254,7 +254,7 @@ export function JournalFormModal({
           </div>
           <div>
             <label htmlFor="jv-ref" className="block font-medium text-[#334155] mb-1">{t.journals.refNo}</label>
-            <input id="jv-ref" type="text" value={referenceNo} onChange={(e) => setReferenceNo(e.target.value)} className="w-full h-9 px-2 border border-[#cbd5e1] rounded-md" />
+            <input id="jv-ref" type="text" autoCorrect="off" autoCapitalize="none" spellCheck={false} value={referenceNo} onChange={(e) => setReferenceNo(e.target.value)} className="w-full h-9 px-2 border border-[#cbd5e1] rounded-md" />
           </div>
           <div className="sm:col-span-2">
             <label htmlFor="jv-desc" className="block font-medium text-[#334155] mb-1">{t.journals.description}</label>

@@ -232,6 +232,8 @@ export default function ProjectsPage() {
                   id="pr-code"
                   required
                   disabled={Boolean(editing)}
+                  autoCorrect="off"
+                  autoCapitalize="none"
                   spellCheck={false}
                   value={code}
                   onChange={(e) => setCode(e.target.value.toUpperCase())}

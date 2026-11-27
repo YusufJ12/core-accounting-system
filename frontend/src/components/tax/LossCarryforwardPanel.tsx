@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { AlertBanner } from "@/components/ui/AlertBanner";
+import { AmountInput } from "@/components/ui/AmountInput";
 import { apiFetch } from "@/lib/api";
 import { formatIdr, parseAmountInput } from "@/lib/format";
 import { getDictionary } from "@/i18n";
@@ -62,11 +63,11 @@ export function LossCarryforwardPanel({ companyId, language, isInternal, items, 
           </div>
           <div>
             <label htmlFor="lc-init" className="block font-medium mb-1">{t.taxWorksheets.initialLoss}</label>
-            <input id="lc-init" type="text" inputMode="decimal" required value={initialLoss} onChange={(e) => setInitialLoss(e.target.value)} className="w-full h-9 px-2 border border-[#cbd5e1] rounded-md text-right font-mono-num" />
+            <AmountInput id="lc-init" required value={initialLoss} onChange={setInitialLoss} className="w-full h-9 px-2 border border-[#cbd5e1] rounded-md text-right font-mono-num bg-white" />
           </div>
           <div>
             <label htmlFor="lc-used" className="block font-medium mb-1">{t.taxWorksheets.usedPrior}</label>
-            <input id="lc-used" type="text" inputMode="decimal" value={usedPrior} onChange={(e) => setUsedPrior(e.target.value)} className="w-full h-9 px-2 border border-[#cbd5e1] rounded-md text-right font-mono-num" />
+            <AmountInput id="lc-used" value={usedPrior} onChange={setUsedPrior} className="w-full h-9 px-2 border border-[#cbd5e1] rounded-md text-right font-mono-num bg-white" />
           </div>
           <div>
             <label htmlFor="lc-note" className="block font-medium mb-1">{t.masters.notes}</label>

@@ -111,11 +111,11 @@ export function AddCompanyDialog({ language, onCreated }: Props) {
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
               <label htmlFor="co-code" className="block font-medium text-[#334155] mb-1">{t.companies.code} *</label>
-              <input id="co-code" name="code" required spellCheck={false} value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="CKP" className="w-full h-9 px-2.5 border border-[#cbd5e1] rounded-md font-mono-num" />
+              <input id="co-code" name="code" required autoCorrect="off" autoCapitalize="none" spellCheck={false} value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="CKP" className="w-full h-9 px-2.5 border border-[#cbd5e1] rounded-md font-mono-num" />
             </div>
             <div>
               <label htmlFor="co-npwp" className="block font-medium text-[#334155] mb-1">{t.companies.npwp} *</label>
-              <input id="co-npwp" name="npwp" required spellCheck={false} value={npwp} onChange={(e) => setNpwp(e.target.value)} placeholder="01.234.567.8-508.000" className="w-full h-9 px-2.5 border border-[#cbd5e1] rounded-md font-mono-num" />
+              <input id="co-npwp" name="npwp" required autoCorrect="off" autoCapitalize="none" spellCheck={false} value={npwp} onChange={(e) => setNpwp(e.target.value)} placeholder="01.234.567.8-508.000" className="w-full h-9 px-2.5 border border-[#cbd5e1] rounded-md font-mono-num" />
             </div>
             <div>
               <label htmlFor="co-city" className="block font-medium text-[#334155] mb-1">{t.companySignatory.cityLabel}</label>
