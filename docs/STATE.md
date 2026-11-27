@@ -58,4 +58,4 @@
   - Updated `login/page.tsx` (accepts username or email with `type="text" autoComplete="username"` and demo `@username` quick-fill), `ProfileSettingsPanel`, `AddUserDialog`, `EditUserDialog`, `/users`, and `UserProfileMenu`.
 - **Completed in Fase 16 (Custom App Logo & Browser Favicon Settings):**
   - Added `app_logo_data_url` and `favicon_data_url` to `SystemSetting` (`Phase16SchemaMigrator.cs`), exposed in `GET /api/system-settings/public` & `PUT /api/system-settings` with `AvatarValidation`, and rendered raster app logos in `PdfDocumentLayout.HeaderBlock`.
-  - Built `BrandMark.tsx`, `BrandLogoFields.tsx` (proportional PNG/JPEG resizers in `avatar.ts`), and dynamic `<link rel="icon">` tab updates in `WorkspaceContext.tsx`, wired across `AppAndSessionSettingsPanel`, `WorkspaceShell`, and `login/page.tsx`.
+  - Built `BrandMark.tsx`, `BrandLogoFields.tsx` (proportional PNG/JPEG resizers in `avatar.ts`), `favicon.ts` + `/api/system-settings/favicon`, toast feedback on save, and dynamic `<link rel="icon">` tab updates (without static Next.js `favicon.ico`) across `AppAndSessionSettingsPanel`, `WorkspaceShell`, and `login/page.tsx`.

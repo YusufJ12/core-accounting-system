@@ -22,5 +22,6 @@ export const phase14ZhDict = {
     faviconHint: "64x64 像素方形图标，用于浏览器标签页及折叠侧边栏。",
     uploadFaviconBtn: "上传图标",
     removeFaviconBtn: "移除图标",
+    unsavedLogoHint: "标志/图标更改待保存，请点击右下角“保存主设置”按钮以生效。",
   },
 } as const;

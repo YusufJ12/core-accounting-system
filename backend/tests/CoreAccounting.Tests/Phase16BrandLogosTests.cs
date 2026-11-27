@@ -88,6 +88,18 @@ public class Phase16BrandLogosTests(WebApplicationFactory<Program> factory)
             Assert.Equal(SamplePng, pub!.AppLogoDataUrl);
             Assert.Equal(SamplePng, pub.FaviconDataUrl);
 
+            var favPngRes = await anon.GetAsync("/api/system-settings/favicon");
+            favPngRes.EnsureSuccessStatusCode();
+            Assert.Equal("image/png", favPngRes.Content.Headers.ContentType?.MediaType);
+            Assert.NotEmpty(await favPngRes.Content.ReadAsByteArrayAsync());
+
+            var clearRes = await sup.PutAsJsonAsync("/api/system-settings", ToUpdateReq(initial, null, null, true));
+            clearRes.EnsureSuccessStatusCode();
+            var favSvgRes = await anon.GetAsync("/api/system-settings/favicon");
+            favSvgRes.EnsureSuccessStatusCode();
+            Assert.Equal("image/svg+xml", favSvgRes.Content.Headers.ContentType?.MediaType);
+            Assert.Contains("<svg", await favSvgRes.Content.ReadAsStringAsync());
+
             var pdfReq = new HttpRequestMessage(HttpMethod.Get, "/api/exports/letterhead-preview/pdf?lang=id");
             pdfReq.Headers.Add("X-Company-Id", "11111111-1111-1111-1111-111111111101");
             var pdfRes = await sup.SendAsync(pdfReq);

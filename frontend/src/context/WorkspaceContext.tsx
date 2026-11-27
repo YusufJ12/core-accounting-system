@@ -2,6 +2,7 @@
 
 import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { apiFetch, getStoredToken, setStoredToken } from "@/lib/api";
+import { applyBrowserFavicon, readCachedPublicBranding, writeCachedPublicBranding } from "@/lib/favicon";
 import type { AuthResponse, CompanyDto, Language, PublicSystemSettingsDto, UserProfileDto } from "@/types/accounting";
 
 const FALLBACK_PUBLIC_SETTINGS: PublicSystemSettingsDto = {
@@ -100,20 +101,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       const appTitle = lang === "zh" ? settings.appNameZh || settings.appNameId : settings.appNameId;
       const firmTitle = lang === "zh" ? settings.firmNameZh || settings.firmNameId : settings.firmNameId;
       document.title = firmTitle ? `${appTitle} - ${firmTitle}` : appTitle;
-
-      const iconHref = settings.faviconDataUrl || settings.appLogoDataUrl;
-      let iconEl = document.querySelector<HTMLLinkElement>('link[rel="icon"][data-brand-favicon="1"]');
-      if (iconHref) {
-        if (!iconEl) {
-          iconEl = document.createElement("link");
-          iconEl.rel = "icon";
-          iconEl.setAttribute("data-brand-favicon", "1");
-          document.head.appendChild(iconEl);
-        }
-        iconEl.href = iconHref;
-      } else if (iconEl) {
-        iconEl.remove();
-      }
+      applyBrowserFavicon(settings);
     }
   }, []);
 
@@ -121,6 +109,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
     try {
       const pub = await apiFetch<PublicSystemSettingsDto>("/system-settings/public");
       setSystemSettings(pub);
+      writeCachedPublicBranding(pub);
       return pub;
     } catch {
       return FALLBACK_PUBLIC_SETTINGS;
@@ -172,6 +161,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     let active = true;
+    applyBrowserFavicon(readCachedPublicBranding(FALLBACK_PUBLIC_SETTINGS));
     (async () => {
       const pub = await refreshSystemSettings();
       if (!active) return;

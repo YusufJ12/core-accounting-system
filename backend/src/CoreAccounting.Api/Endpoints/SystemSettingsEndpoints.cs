@@ -72,6 +72,18 @@ public static class SystemSettingsEndpoints
                 s.FaviconDataUrl));
         });
 
+        group.MapGet("/favicon", async (
+            HttpContext http,
+            CoreAccountingDbContext db,
+            ITenantContext tenantContext,
+            CancellationToken ct) =>
+        {
+            tenantContext.SetBypassRls(true);
+            var s = await GetOrCreateSingletonAsync(db, ct);
+            http.Response.Headers.CacheControl = "no-cache, must-revalidate";
+            return BuildFaviconResult(s);
+        });
+
         group.MapGet("/", async (
             ICurrentUserService currentUser,
             CoreAccountingDbContext db,
@@ -203,40 +215,39 @@ public static class SystemSettingsEndpoints
             : ($"{u.FullName} (Input Klien: {codes})", $"{u.FullName} (客户录入: {codes})");
     }
 
+    private static IResult BuildFaviconResult(SystemSetting s)
+    {
+        var dataUrl = !string.IsNullOrWhiteSpace(s.FaviconDataUrl) ? s.FaviconDataUrl : s.AppLogoDataUrl;
+        if (!string.IsNullOrWhiteSpace(dataUrl) && dataUrl.StartsWith("data:", StringComparison.OrdinalIgnoreCase))
+        {
+            var commaIdx = dataUrl.IndexOf(',');
+            if (commaIdx > 5)
+            {
+                var header = dataUrl[5..commaIdx];
+                var semiIdx = header.IndexOf(';');
+                var mime = semiIdx > 0 ? header[..semiIdx] : header;
+                var b64 = dataUrl[(commaIdx + 1)..];
+                var buffer = new byte[b64.Length];
+                if (header.Contains(";base64", StringComparison.OrdinalIgnoreCase) &&
+                    Convert.TryFromBase64String(b64, buffer, out var written) && written > 0)
+                    return Results.File(buffer[..written], mime);
+            }
+        }
+
+        var code = string.IsNullOrWhiteSpace(s.BrandShortCode) ? "CA" : s.BrandShortCode.Trim().ToUpperInvariant();
+        if (code.Length > 4) code = code[..4];
+        var safe = System.Security.SecurityElement.Escape(code) ?? "CA";
+        var fontSize = safe.Length >= 4 ? 19 : safe.Length == 3 ? 22 : 27;
+        var svg = $"<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 64 64\"><rect width=\"64\" height=\"64\" rx=\"12\" fill=\"#1e3a8a\"/><text x=\"32\" y=\"34\" dominant-baseline=\"central\" text-anchor=\"middle\" font-family=\"system-ui, sans-serif\" font-weight=\"700\" font-size=\"{fontSize}\" fill=\"#ffffff\">{safe}</text></svg>";
+        return Results.Content(svg, "image/svg+xml");
+    }
+
     private static SystemSettingsDto ToDto(SystemSetting s) => new(
-        s.Id,
-        s.AppNameId,
-        s.AppNameZh,
-        s.AppSubtitleId,
-        s.AppSubtitleZh,
-        s.BrandShortCode,
-        s.FirmNameId,
-        s.FirmNameZh,
-        s.FirmLicenseNo,
-        s.FirmNpwp,
-        s.FirmAddress,
-        s.FirmEmail,
-        s.FirmPhone,
-        s.FooterTextId,
-        s.FooterTextZh,
-        s.SupportContact,
-        s.PdfFooterNoteId,
-        s.PdfFooterNoteZh,
-        s.DefaultSignatoryName,
-        s.DefaultSignatoryTitleId,
-        s.DefaultSignatoryTitleZh,
-        s.DefaultCurrencyCode,
-        s.DefaultFiscalYear,
-        s.FiscalYearMin,
-        s.FiscalYearMax,
-        s.ShowLoginDemoPanel,
-        s.SystemAnnouncementId,
-        s.SystemAnnouncementZh,
-        s.UpdatedAt,
-        s.DefaultExportLangMode,
-        s.ShowPdfAddresses,
-        s.ShowPdfSignatureBlock,
-        s.IdleTimeoutMinutes,
-        s.AppLogoDataUrl,
-        s.FaviconDataUrl);
+        s.Id, s.AppNameId, s.AppNameZh, s.AppSubtitleId, s.AppSubtitleZh, s.BrandShortCode,
+        s.FirmNameId, s.FirmNameZh, s.FirmLicenseNo, s.FirmNpwp, s.FirmAddress, s.FirmEmail, s.FirmPhone,
+        s.FooterTextId, s.FooterTextZh, s.SupportContact, s.PdfFooterNoteId, s.PdfFooterNoteZh,
+        s.DefaultSignatoryName, s.DefaultSignatoryTitleId, s.DefaultSignatoryTitleZh, s.DefaultCurrencyCode,
+        s.DefaultFiscalYear, s.FiscalYearMin, s.FiscalYearMax, s.ShowLoginDemoPanel,
+        s.SystemAnnouncementId, s.SystemAnnouncementZh, s.UpdatedAt, s.DefaultExportLangMode,
+        s.ShowPdfAddresses, s.ShowPdfSignatureBlock, s.IdleTimeoutMinutes, s.AppLogoDataUrl, s.FaviconDataUrl);
 }

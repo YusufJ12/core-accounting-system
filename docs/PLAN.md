@@ -166,6 +166,6 @@ Setiap item `[x]` menandakan selesai diimplementasikan dan terverifikasi; `[ ]` 
 
 ## Fase 16: Pengaturan Unggah Logo Utama Aplikasi & Favicon Dinamis
 - [x] **16.1 Skema & Endpoint Logo Aplikasi (`app_logo_data_url` & `favicon_data_url`)** (`SystemSetting`, `Phase7EntityConfigurations`, `Phase16SchemaMigrator.cs`, `AvatarValidation` 260 KB, `SystemSettingModels`, `SystemSettingsEndpoints`, serta rendering logo PNG/JPG pada kop laporan PDF di `PdfDocumentLayout.cs`)
-- [x] **16.2 Komponen `BrandMark`, Resizer Logo/Favicon, & Sinkronisasi Tab Browser** (`resizeImageToLogoDataUrl` & `resizeImageToFaviconDataUrl` di `avatar.ts`, `BrandMark.tsx`, serta sinkronisasi `<link rel="icon">` di `WorkspaceContext.tsx`)
+- [x] **16.2 Komponen `BrandMark`, Resizer Logo/Favicon, & Sinkronisasi Tab Browser** (`resizeImageToLogoDataUrl` & `resizeImageToFaviconDataUrl` di `avatar.ts`, `BrandMark.tsx`, `favicon.ts` tanpa `favicon.ico` statis bawaan Next.js, endpoint publik `/api/system-settings/favicon`, serta sinkronisasi `<link rel="icon">` + cache branding di `WorkspaceContext.tsx`)
 - [x] **16.3 UI Pengaturan Logo & Penerapan di Login / Sidebar** (`BrandLogoFields.tsx` pada `AppAndSessionSettingsPanel.tsx`, `WorkspaceShell.tsx` mode diperluas/diminimalkan/mobile, & `login/page.tsx`)
 - [x] **16.4 Verifikasi Integrasi, Build Frontend, & Sinkronisasi ke GitHub** (`Phase16BrandLogosTests` lulus, `npm run lint` + `npm run build` 23/23 rute statis lulus, API lokal diperbarui, dan push Fase 15–16 ke `origin/main`)

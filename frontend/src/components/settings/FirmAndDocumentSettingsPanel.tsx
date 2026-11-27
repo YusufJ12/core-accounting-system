@@ -6,6 +6,7 @@ import { apiFetch } from "@/lib/api";
 import { getDictionary } from "@/i18n";
 import { DocumentPreviewModal } from "@/components/reports/DocumentPreviewModal";
 import { AlertBanner } from "@/components/ui/AlertBanner";
+import { useToast } from "@/context/ToastContext";
 import { toUpdateSettingsPayload } from "@/components/settings/AppAndSessionSettingsPanel";
 import type { Language, SystemSettingsDto, UpdateSystemSettingsRequest } from "@/types/accounting";
 
@@ -25,6 +26,7 @@ export function FirmAndDocumentSettingsPanel({
   onSaved,
 }: Props) {
   const t = getDictionary(language);
+  const { showToast } = useToast();
   const [form, setForm] = useState<UpdateSystemSettingsRequest>(() => toUpdateSettingsPayload(initial));
   const [saving, setSaving] = useState(false);
   const [statusMsg, setStatusMsg] = useState("");
@@ -53,6 +55,7 @@ export function FirmAndDocumentSettingsPanel({
       });
       await onSaved(updated);
       setStatusMsg(t.settings.masterSaved);
+      showToast(t.settings.masterSaved, "success");
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Error");
     } finally {

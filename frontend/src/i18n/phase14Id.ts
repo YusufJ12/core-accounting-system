@@ -22,5 +22,6 @@ export const phase14IdDict = {
     faviconHint: "Ikon persegi 64x64 px untuk tab browser & sidebar saat diminimalkan.",
     uploadFaviconBtn: "Unggah Favicon",
     removeFaviconBtn: "Hapus Favicon",
+    unsavedLogoHint: "Perubahan logo/favicon siap disimpan. Klik tombol \"Simpan Pengaturan Master\" di kanan bawah untuk menerapkan.",
   },
 } as const;

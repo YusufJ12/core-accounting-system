@@ -17,12 +17,17 @@ export function BrandMark({ settings, compact = false, alt = "" }: Props) {
 
   if (src) {
     const isWideMain = !compact && Boolean(settings.appLogoDataUrl);
+    const sizeClass = compact
+      ? "w-7 h-7 rounded-md object-contain shrink-0"
+      : isWideMain
+        ? "h-8 max-w-[132px] w-auto object-contain shrink-0"
+        : "w-8 h-8 rounded-md object-contain shrink-0";
     return (
       /* eslint-disable-next-line @next/next/no-img-element */
       <img
         src={src}
         alt={alt}
-        className={isWideMain ? "h-7 max-w-[116px] w-auto object-contain shrink-0" : "w-7 h-7 rounded-md object-contain shrink-0"}
+        className={sizeClass}
       />
     );
   }

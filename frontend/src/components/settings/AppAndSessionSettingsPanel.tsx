@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { AlertBanner } from "@/components/ui/AlertBanner";
 import { BrandLogoFields } from "@/components/settings/BrandLogoFields";
+import { useToast } from "@/context/ToastContext";
 import { apiFetch } from "@/lib/api";
 import { getDictionary } from "@/i18n";
 import type { Language, SystemSettingsDto, UpdateSystemSettingsRequest } from "@/types/accounting";
@@ -57,10 +58,15 @@ export function toUpdateSettingsPayload(s: SystemSettingsDto): UpdateSystemSetti
 
 export function AppAndSessionSettingsPanel({ initial, isSupervisor, language, onSaved }: Props) {
   const t = getDictionary(language);
+  const { showToast } = useToast();
   const [form, setForm] = useState<UpdateSystemSettingsRequest>(() => toUpdateSettingsPayload(initial));
   const [saving, setSaving] = useState(false);
   const [statusMsg, setStatusMsg] = useState("");
   const [errorMsg, setErrorMsg] = useState("");
+
+  const hasUnsavedLogos =
+    (form.appLogoDataUrl ?? null) !== (initial.appLogoDataUrl ?? null) ||
+    (form.faviconDataUrl ?? null) !== (initial.faviconDataUrl ?? null);
 
   const setField = <K extends keyof UpdateSystemSettingsRequest>(key: K, val: UpdateSystemSettingsRequest[K]) => {
     setForm((prev) => ({ ...prev, [key]: val }));
@@ -84,6 +90,7 @@ export function AppAndSessionSettingsPanel({ initial, isSupervisor, language, on
       });
       await onSaved(updated);
       setStatusMsg(t.settings.masterSaved);
+      showToast(t.settings.masterSaved, "success");
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Error");
     } finally {
@@ -126,6 +133,7 @@ export function AppAndSessionSettingsPanel({ initial, isSupervisor, language, on
           onChangeFavicon={(val) => setField("faviconDataUrl", val)}
           onError={(msg) => setErrorMsg(msg)}
         />
+        {hasUnsavedLogos && <AlertBanner tone="info">{t.picker.unsavedLogoHint}</AlertBanner>}
 
         <div className="grid grid-cols-1 sm:grid-cols-5 gap-3">
           <div className="sm:col-span-2">
