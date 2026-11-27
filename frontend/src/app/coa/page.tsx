@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { Copy, FileSpreadsheet, Layers, Plus } from "lucide-react";
+import Link from "next/link";
+import { Copy, FileSpreadsheet, Landmark, Layers, Plus } from "lucide-react";
 import { WorkspaceShell } from "@/components/WorkspaceShell";
 import { AccountFormDialog } from "@/components/coa/AccountFormDialog";
 import { CoaAccountsTable } from "@/components/coa/CoaAccountsTable";
@@ -117,6 +118,10 @@ export default function CoaPage() {
             )}
             {isInternal && activeCompanyId && (
               <>
+                <Link href="/tax-masters?tab=accountTypes" className="inline-flex items-center gap-1.5 h-9 px-3 rounded-md border border-[#cbd5e1] bg-white hover:bg-[#f1f5f9] text-[#0f172a] text-xs font-medium">
+                  <Landmark className="w-3.5 h-3.5 text-[#1e3a8a]" aria-hidden="true" />
+                  <span>{t.masterUx.shortcutAccountTypes}</span>
+                </Link>
                 <button type="button" onClick={() => setExcelImportOpen(true)} className="inline-flex items-center gap-1.5 h-9 px-3 rounded-md border border-[#cbd5e1] bg-white hover:bg-[#f1f5f9] text-[#0f172a] text-xs font-medium">
                   <FileSpreadsheet className="w-3.5 h-3.5 text-[#0f766e]" aria-hidden="true" />
                   <span>{t.doc.importExcelBtn}</span>

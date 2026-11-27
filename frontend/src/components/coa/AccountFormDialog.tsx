@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
+import Link from "next/link";
 import { ModalShell } from "@/components/ui/ModalShell";
 import { AlertBanner } from "@/components/ui/AlertBanner";
 import { SearchableSelect } from "@/components/ui/SearchableSelect";
@@ -163,7 +164,12 @@ export function AccountFormDialog({
             <input id="acc-code" required disabled={Boolean(editing)} autoCorrect="off" autoCapitalize="none" spellCheck={false} value={code} onChange={(e) => setCode(e.target.value)} placeholder="512-4" className="w-full h-9 px-2.5 border border-[#cbd5e1] rounded-md font-mono-num disabled:bg-[#f1f5f9]" />
           </div>
           <div className="sm:col-span-2">
-            <label htmlFor="acc-type" className="block font-medium text-[#334155] mb-1">{t.coa.accountType} *</label>
+            <div className="flex items-center justify-between gap-2 mb-1">
+              <label htmlFor="acc-type" className="font-medium text-[#334155]">{t.coa.accountType} *</label>
+              <Link href="/tax-masters?tab=accountTypes" onClick={onClose} className="text-[11px] font-medium text-[#1e3a8a] hover:underline">
+                {t.masterUx.manageInlineLink}
+              </Link>
+            </div>
             <SearchableSelect id="acc-type" required size="md" options={typeOptions} value={accountTypeId} onChange={handleTypeChange} language={language} dropdownMinWidth={300} />
           </div>
         </div>
@@ -205,7 +211,12 @@ export function AccountFormDialog({
             </select>
           </div>
           <div>
-            <label htmlFor="acc-spt" className="block font-medium text-[#334155] mb-1">{t.coa.sptMapping}</label>
+            <div className="flex items-center justify-between gap-2 mb-1">
+              <label htmlFor="acc-spt" className="font-medium text-[#334155]">{t.coa.sptMapping}</label>
+              <Link href="/tax-masters?tab=sptMappings" onClick={onClose} className="text-[11px] font-medium text-[#1e3a8a] hover:underline">
+                {t.masterUx.manageInlineLink}
+              </Link>
+            </div>
             <SearchableSelect id="acc-spt" size="md" allowEmpty emptyLabel="-" placeholder="-" options={sptOptions} value={sptMappingId} onChange={setSptMappingId} language={language} dropdownMinWidth={280} />
           </div>
         </div>

@@ -55,12 +55,27 @@ export function WorkspaceNavList({
       items: [{ href: "/", label: t.navLabels.workspace, icon: Building2, visible: true }],
     },
     {
+      title: t.navGroups.masters,
+      items: [
+        { href: "/tax-masters", label: t.navLabels.taxMasters, icon: Landmark, visible: !isExternalClient },
+        { href: "/coa", label: t.navLabels.coa, icon: FolderTree, visible: true },
+        { href: "/projects", label: t.navLabels.projects, icon: Layers, visible: true },
+        { href: "/opening-balances", label: t.navLabels.openingBalances, icon: ListOrdered, visible: true },
+      ],
+    },
+    {
       title: t.navGroups.input,
       items: [
-        { href: "/opening-balances", label: t.navLabels.openingBalances, icon: ListOrdered, visible: true },
         { href: "/journals", label: t.navLabels.journals, icon: BookText, visible: true },
         { href: "/worksheets", label: t.navLabels.worksheets, icon: FileSpreadsheet, visible: !isExternalClient || !isViewer },
         { href: "/imports", label: t.navLabels.imports, icon: UploadCloud, visible: !isViewer },
+      ],
+    },
+    {
+      title: t.navGroups.adjustments,
+      items: [
+        { href: "/fixed-assets", label: t.navLabels.fixedAssets, icon: Boxes, visible: !isExternalClient || isViewer },
+        { href: "/inventory-closings", label: t.navLabels.inventoryClosings, icon: PackageCheck, visible: !isExternalClient },
       ],
     },
     {
@@ -75,17 +90,7 @@ export function WorkspaceNavList({
     {
       title: t.navGroups.taxAssets,
       items: [
-        { href: "/inventory-closings", label: t.navLabels.inventoryClosings, icon: PackageCheck, visible: !isExternalClient },
-        { href: "/fixed-assets", label: t.navLabels.fixedAssets, icon: Boxes, visible: !isExternalClient || isViewer },
         { href: "/tax-worksheets", label: t.navLabels.taxWorksheets, icon: Calculator, visible: !isExternalClient || isViewer },
-        { href: "/tax-masters", label: t.navLabels.taxMasters, icon: Landmark, visible: !isExternalClient },
-      ],
-    },
-    {
-      title: t.navGroups.masters,
-      items: [
-        { href: "/coa", label: t.navLabels.coa, icon: FolderTree, visible: true },
-        { href: "/projects", label: t.navLabels.projects, icon: Layers, visible: true },
         { href: "/periods", label: t.navLabels.periods, icon: CalendarClock, visible: true },
       ],
     },

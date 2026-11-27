@@ -181,3 +181,9 @@ Setiap item `[x]` menandakan selesai diimplementasikan dan terverifikasi; `[ ]` 
 ## Fase 18: Fleksibilitas Penuh Master Pajak & Standar Akun (`/tax-masters` Tambah & Edit di 4 Tab)
 - [x] **18.1 Endpoint & Validasi Master Pajak, Penyusutan, Tipe Akun, & Mapping SPT** (`MasterDataEndpoints.cs` + `TaxAndSptMasterEndpoints.cs` mendukung Create & Edit di seluruh 4 tab, aturan `Building` wajib Garis Lurus, kesesuaian `ReportSection` vs `ReportPosition`, proteksi akun/grup standar sistem, & pencatatan `AuditLog`)
 - [x] **18.2 Komponen Dialog & Tabel 4 Tab + Uji Integrasi** (`TaxRuleFormDialog.tsx`, `DepreciationGroupDialog.tsx`, `AccountTypeDialog.tsx`, `SptMappingDialog.tsx`, `TaxMastersTables.tsx`, `tax-masters/page.tsx`, serta `Phase18FlexibleTaxMastersTests.cs`)
+
+---
+
+## Fase 19: Penataan Sidebar Urut Alur Kerja Akuntansi & Pintasan Tab Master
+- [x] **19.1 Reorganisasi Sidebar 7 Tahap Siklus Kerja (`WorkspaceNavList.tsx`)** (urutan dari atas ke bawah: `Utama` -> `Master & Persiapan` [Master Pajak & Tipe Akun, CoA, Proyek, Saldo Awal] -> `Transaksi & Jurnal` -> `Aset & Penyesuaian` -> `Laporan Keuangan` -> `Pajak & Tutup Buku` -> `Administrasi`)
+- [x] **19.2 Sinkronisasi `?tab=` `/tax-masters` & Pintasan Kontekstual** (`useSyncExternalStore` query `?tab=` di `tax-masters/page.tsx` serta tautan pintas langsung dari `coa/page.tsx`, `AccountFormDialog.tsx`, dan `fixed-assets/page.tsx`)

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { Plus } from "lucide-react";
 import { WorkspaceShell } from "@/components/WorkspaceShell";
 import { TaxRuleFormDialog } from "@/components/masters/TaxRuleFormDialog";
@@ -27,6 +27,21 @@ import type {
 
 type MasterTab = "regulations" | "depreciation" | "accountTypes" | "sptMappings";
 
+function readMasterTabFromUrl(): MasterTab {
+  if (typeof window === "undefined") return "regulations";
+  const raw = new URLSearchParams(window.location.search).get("tab");
+  return raw === "depreciation" || raw === "accountTypes" || raw === "sptMappings" ? raw : "regulations";
+}
+
+function subscribeMasterTab(cb: () => void) {
+  window.addEventListener("popstate", cb);
+  window.addEventListener("coreacc:master-tab", cb);
+  return () => {
+    window.removeEventListener("popstate", cb);
+    window.removeEventListener("coreacc:master-tab", cb);
+  };
+}
+
 export default function TaxMastersPage() {
   const { user, language } = useWorkspace();
   const { showToast } = useToast();
@@ -35,7 +50,13 @@ export default function TaxMastersPage() {
   const isInternal = user?.originType === "InternalFirm";
   const isSupervisor = isInternal && (user?.systemRole === "FirmOwner" || user?.systemRole === "FirmSupervisor");
 
-  const [activeTab, setActiveTab] = useState<MasterTab>("regulations");
+  const activeTab = useSyncExternalStore<MasterTab>(subscribeMasterTab, readMasterTabFromUrl, () => "regulations");
+  const selectTab = useCallback((next: MasterTab) => {
+    if (typeof window !== "undefined") {
+      window.history.replaceState(null, "", next === "regulations" ? "/tax-masters" : `/tax-masters?tab=${next}`);
+      window.dispatchEvent(new Event("coreacc:master-tab"));
+    }
+  }, []);
   const [asOfDate, setAsOfDate] = useState("");
   const [regulations, setRegulations] = useState<TaxRegulationDto[]>([]);
   const [depGroups, setDepGroups] = useState<FiscalDepreciationGroupDto[]>([]);
@@ -102,7 +123,7 @@ export default function TaxMastersPage() {
       e.preventDefault();
       const delta = e.key === "ArrowRight" ? 1 : -1;
       const next = tabOrder[(idx + delta + tabOrder.length) % tabOrder.length];
-      setActiveTab(next);
+      selectTab(next);
       document.getElementById(`tab-${next}`)?.focus();
     }
   };
@@ -160,7 +181,7 @@ export default function TaxMastersPage() {
                     role="tab"
                     aria-selected={selected}
                     tabIndex={selected ? 0 : -1}
-                    onClick={() => setActiveTab(tab)}
+                    onClick={() => selectTab(tab)}
                     onKeyDown={(e) => handleTabKeyDown(e, idx)}
                     className={`relative shrink-0 px-4 py-2.5 text-xs font-medium whitespace-nowrap ${
                       selected

@@ -1,10 +1,11 @@
 export const phase8IdDict = {
   navGroups: {
     overview: "Utama",
-    input: "Input & Transaksi",
+    masters: "Master & Persiapan",
+    input: "Transaksi & Jurnal",
+    adjustments: "Aset & Penyesuaian",
     reports: "Laporan Keuangan",
-    taxAssets: "Pajak & Aset",
-    masters: "Data Master",
+    taxAssets: "Pajak & Tutup Buku",
     admin: "Administrasi",
   },
   navLabels: {
@@ -23,7 +24,7 @@ export const phase8IdDict = {
     coa: "Daftar Akun (CoA)",
     projects: "Proyek & Unit",
     periods: "Periode & Tutup Buku",
-    taxMasters: "Master Pajak & Akun",
+    taxMasters: "Master Pajak & Tipe Akun",
     users: "Pengguna & Akses",
     auditLogs: "Jejak Audit",
     settings: "Pengaturan Sistem",

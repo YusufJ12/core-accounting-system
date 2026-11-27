@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
-import { Play, Plus } from "lucide-react";
+import Link from "next/link";
+import { Landmark, Play, Plus } from "lucide-react";
 import { WorkspaceShell } from "@/components/WorkspaceShell";
 import { FixedAssetFormDialog } from "@/components/assets/FixedAssetFormDialog";
 import { AssetDisposeDialog } from "@/components/assets/AssetDisposeDialog";
@@ -119,14 +120,20 @@ export default function FixedAssetsPage() {
               />
             )}
             {isInternal && activeCompanyId && (
-              <button
-                type="button"
-                onClick={() => setFormOpen(true)}
-                className="inline-flex items-center gap-1.5 h-9 px-3 rounded-md bg-[#1e3a8a] text-white text-xs font-semibold"
-              >
-                <Plus className="w-4 h-4" aria-hidden="true" />
-                <span>{t.fixedAssets.addAsset}</span>
-              </button>
+              <>
+                <Link href="/tax-masters?tab=depreciation" className="inline-flex items-center gap-1.5 h-9 px-3 rounded-md border border-[#cbd5e1] bg-white hover:bg-[#f1f5f9] text-[#0f172a] text-xs font-medium">
+                  <Landmark className="w-3.5 h-3.5 text-[#1e3a8a]" aria-hidden="true" />
+                  <span>{t.masterUx.shortcutDepGroups}</span>
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => setFormOpen(true)}
+                  className="inline-flex items-center gap-1.5 h-9 px-3 rounded-md bg-[#1e3a8a] text-white text-xs font-semibold"
+                >
+                  <Plus className="w-4 h-4" aria-hidden="true" />
+                  <span>{t.fixedAssets.addAsset}</span>
+                </button>
+              </>
             )}
           </div>
         </div>

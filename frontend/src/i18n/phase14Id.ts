@@ -49,6 +49,9 @@ export const phase14IdDict = {
     facilityCap: "Plafon Omzet Fasilitas (IDR)",
     facilityDiscount: "Diskon Tarif (%)",
     savedToast: "Master pajak dan standar akun berhasil diperbarui.",
+    shortcutAccountTypes: "Master Tipe Akun",
+    shortcutDepGroups: "Master Kelompok Penyusutan",
+    manageInlineLink: "Kelola Master",
     sections: {
       CurrentAsset: "Aset Lancar",
       FixedAsset: "Aset Tetap / Tak Berwujud",

@@ -1,10 +1,11 @@
 export const phase8ZhDict = {
   navGroups: {
     overview: "工作台",
-    input: "凭证与录入",
+    masters: "建账与基础资料",
+    input: "日常凭证录入",
+    adjustments: "固定资产与期末结转",
     reports: "财务报表",
-    taxAssets: "税务与资产",
-    masters: "基础资料",
+    taxAssets: "税务申报与结账",
     admin: "系统管理",
   },
   navLabels: {

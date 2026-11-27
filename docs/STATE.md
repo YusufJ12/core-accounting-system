@@ -64,3 +64,6 @@
 - **Completed in Fase 18 (Full Flexible Tax & Account Masters CRUD):**
   - Added full Create & Edit endpoints + `AuditLog` across all 4 `/tax-masters` tabs (`MasterDataEndpoints.cs` & `TaxAndSptMasterEndpoints.cs`) with safety guards (`Building` forces Straight-Line, `ReportSection` matched against `ReportPosition`, system types/groups structural protection).
   - Built `TaxRuleFormDialog.tsx`, `DepreciationGroupDialog.tsx`, `AccountTypeDialog.tsx`, `SptMappingDialog.tsx`, and `TaxMastersTables.tsx` (`Phase18FlexibleTaxMastersTests` verified).
+- **Completed in Fase 19 (Workflow-Ordered Sidebar & Master Tab Deep-Links):**
+  - Reordered `WorkspaceNavList.tsx` into 7 sequential accounting workflow stages (`Utama` -> `Master & Persiapan` -> `Transaksi & Jurnal` -> `Aset & Penyesuaian` -> `Laporan Keuangan` -> `Pajak & Tutup Buku` -> `Administrasi`).
+  - Added `?tab=` URL sync in `tax-masters/page.tsx` and direct shortcuts from `/coa`, `AccountFormDialog.tsx`, and `/fixed-assets`.

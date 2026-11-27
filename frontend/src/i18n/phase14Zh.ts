@@ -49,6 +49,9 @@ export const phase14ZhDict = {
     facilityCap: "优惠适用营业额封顶 (IDR)",
     facilityDiscount: "优惠减免比例 (%)",
     savedToast: "税法规则及会计标准主数据已保存。",
+    shortcutAccountTypes: "管理科目类别",
+    shortcutDepGroups: "管理折旧分组",
+    manageInlineLink: "管理主数据",
     sections: {
       CurrentAsset: "流动资产",
       FixedAsset: "固定资产与无形资产",
