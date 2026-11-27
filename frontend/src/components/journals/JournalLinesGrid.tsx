@@ -5,6 +5,7 @@ import { Trash2 } from "lucide-react";
 import { AccountCombobox } from "@/components/ui/AccountCombobox";
 import { AmountInput } from "@/components/ui/AmountInput";
 import { SearchableSelect } from "@/components/ui/SearchableSelect";
+import { parseAmountInput } from "@/lib/format";
 import { getDictionary } from "@/i18n";
 import type { AccountDto, CompanyProjectDto, Language } from "@/types/accounting";
 
@@ -112,9 +113,12 @@ export function JournalLinesGrid({
                   onKeyDown={(e) => onLineEnter(e, idx)}
                   onChange={(val) =>
                     onChangeLines((prev) =>
-                      prev.map((x, i) =>
-                        i === idx ? { ...x, debit: val, credit: val ? "" : x.credit } : x
-                      )
+                      prev.map((x, i) => {
+                        if (i !== idx) return x;
+                        const num = parseAmountInput(val);
+                        const nextDebit = val === "0" && parseAmountInput(x.credit) > 0 ? "" : val;
+                        return { ...x, debit: nextDebit, credit: num > 0 ? "" : x.credit };
+                      })
                     )
                   }
                 />
@@ -126,9 +130,12 @@ export function JournalLinesGrid({
                   onKeyDown={(e) => onLineEnter(e, idx)}
                   onChange={(val) =>
                     onChangeLines((prev) =>
-                      prev.map((x, i) =>
-                        i === idx ? { ...x, debit: val ? "" : x.debit, credit: val } : x
-                      )
+                      prev.map((x, i) => {
+                        if (i !== idx) return x;
+                        const num = parseAmountInput(val);
+                        const nextCredit = val === "0" && parseAmountInput(x.debit) > 0 ? "" : val;
+                        return { ...x, debit: num > 0 ? "" : x.debit, credit: nextCredit };
+                      })
                     )
                   }
                 />

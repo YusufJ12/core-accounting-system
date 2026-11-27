@@ -33,7 +33,9 @@ public static class OpeningBalanceEndpoints
                 .Include(j => j.Lines)
                 .FirstOrDefaultAsync(j => j.SourceType == JournalSourceType.OpeningBalance && j.Status != JournalStatus.Rejected, ct);
 
-            var lineByAcc = obEntry?.Lines.ToDictionary(l => l.AccountId) ?? new Dictionary<Guid, JournalLine>();
+            var lineByAcc = obEntry?.Lines
+                .GroupBy(l => l.AccountId)
+                .ToDictionary(g => g.Key, g => g.First()) ?? new Dictionary<Guid, JournalLine>();
             var rows = bsAccounts.Select(a =>
             {
                 lineByAcc.TryGetValue(a.Id, out var l);
@@ -78,8 +80,15 @@ public static class OpeningBalanceEndpoints
                 .ToHashSetAsync(ct);
 
             var nonZeroInputs = req.Lines
+                .GroupBy(x => x.AccountId)
+                .Select(g => new SaveJournalLineInput(
+                    g.Key,
+                    null,
+                    "Saldo Awal / 期初余额",
+                    g.Sum(x => x.Debit),
+                    g.Sum(x => x.Credit),
+                    null))
                 .Where(x => x.Debit > 0m || x.Credit > 0m)
-                .Select(x => new SaveJournalLineInput(x.AccountId, null, "Saldo Awal / 期初余额", x.Debit, x.Credit, null))
                 .ToList();
 
             if (nonZeroInputs.Any(x => !bsAccountIds.Contains(x.AccountId)))
@@ -92,11 +101,13 @@ public static class OpeningBalanceEndpoints
             var isNew = entry is null;
             var entryId = entry?.Id ?? Guid.NewGuid();
             var (err, lines, totalDebit, totalCredit) = await JournalAccountingService.BuildValidatedLinesAsync(
-                db, companyId, entryId, nonZeroInputs, requireBalanced: true, ct);
+                db, companyId, entryId, nonZeroInputs, requireBalanced: req.SubmitForPosting, ct);
             if (err != null) return Results.BadRequest(new { message = err });
 
             var now = DateTimeOffset.UtcNow;
-            var targetStatus = JournalAccountingService.ResolveSubmittedStatus(currentUser.OriginType, company.RequireClientReview);
+            var targetStatus = req.SubmitForPosting
+                ? JournalAccountingService.ResolveSubmittedStatus(currentUser.OriginType, company.RequireClientReview)
+                : JournalStatus.Draft;
 
             if (isNew)
             {
@@ -131,6 +142,9 @@ public static class OpeningBalanceEndpoints
             else
             {
                 db.JournalLines.RemoveRange(entry!.Lines);
+                entry.EntryDate = company.OpeningBalanceDate;
+                entry.Year = company.OpeningBalanceDate.Year;
+                entry.Month = company.OpeningBalanceDate.Month;
                 entry.Status = targetStatus;
                 entry.TotalDebit = totalDebit;
                 entry.TotalCredit = totalCredit;

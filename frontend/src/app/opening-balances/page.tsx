@@ -1,13 +1,13 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { FileSpreadsheet, Save, Search } from "lucide-react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { FileSpreadsheet } from "lucide-react";
 import { WorkspaceShell } from "@/components/WorkspaceShell";
+import { OpeningBalanceGridSection } from "@/components/journals/OpeningBalanceGridSection";
 import { OpeningRolloverPanel } from "@/components/journals/OpeningRolloverPanel";
 import { ReportExportToolbar } from "@/components/reports/ReportExportToolbar";
 import { CompanySetupBanner } from "@/components/shell/CompanySetupBanner";
 import { AlertBanner } from "@/components/ui/AlertBanner";
-import { AmountInput } from "@/components/ui/AmountInput";
 import { ExcelMasterImportDialog } from "@/components/ui/ExcelMasterImportDialog";
 import { useToast } from "@/context/ToastContext";
 import { apiFetch } from "@/lib/api";
@@ -21,6 +21,7 @@ export default function OpeningBalancesPage() {
   const { showToast } = useToast();
   const t = getDictionary(language);
   const canEdit = activeCompany?.effectiveRole !== "ClientViewer";
+  const errorRef = useRef<HTMLDivElement>(null);
 
   const [tab, setTab] = useState<"input" | "rollover">("input");
   const [sheet, setSheet] = useState<OpeningBalanceSheetDto | null>(null);
@@ -31,20 +32,24 @@ export default function OpeningBalancesPage() {
   const [targetYear, setTargetYear] = useState<number>(fiscalYear + 1);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
-  const [savedBanner, setSavedBanner] = useState(false);
+  const [savedBannerMsg, setSavedBannerMsg] = useState("");
   const [excelImportOpen, setExcelImportOpen] = useState(false);
 
-  const loadOpening = useCallback(async () => {
-    if (!activeCompanyId) return;
-    const data = await apiFetch<OpeningBalanceSheetDto>("/opening-balances", { companyId: activeCompanyId });
+  const applySheetData = useCallback((data: OpeningBalanceSheetDto) => {
     setSheet(data);
     const nextEdits: Record<string, { debit: string; credit: string }> = {};
     for (const r of data.rows) {
       nextEdits[r.accountId] = { debit: numberToIdrInput(r.debit), credit: numberToIdrInput(r.credit) };
     }
     setEdits(nextEdits);
+  }, []);
+
+  const loadOpening = useCallback(async () => {
+    if (!activeCompanyId) return;
+    const data = await apiFetch<OpeningBalanceSheetDto>("/opening-balances", { companyId: activeCompanyId });
+    applySheetData(data);
     await refreshCompanies();
-  }, [activeCompanyId, refreshCompanies]);
+  }, [activeCompanyId, applySheetData, refreshCompanies]);
 
   useEffect(() => {
     if (!activeCompanyId) return;
@@ -52,17 +57,12 @@ export default function OpeningBalancesPage() {
     apiFetch<OpeningBalanceSheetDto>("/opening-balances", { companyId: activeCompanyId })
       .then((data) => {
         if (!active) return;
-        setSheet(data);
-        const nextEdits: Record<string, { debit: string; credit: string }> = {};
-        for (const r of data.rows) {
-          nextEdits[r.accountId] = { debit: numberToIdrInput(r.debit), credit: numberToIdrInput(r.credit) };
-        }
-        setEdits(nextEdits);
+        applySheetData(data);
         setError("");
       })
       .catch((err) => active && setError(err instanceof Error ? err.message : "Error"));
     return () => { active = false; };
-  }, [activeCompanyId]);
+  }, [activeCompanyId, applySheetData]);
 
   useEffect(() => {
     if (!activeCompanyId || tab !== "rollover") return;
@@ -96,27 +96,93 @@ export default function OpeningBalancesPage() {
     });
   }, [sheet, edits, searchQuery, filledOnly]);
 
-  const handleSave = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const equityAccount = useMemo(
+    () =>
+      sheet?.rows.find((r) => r.accountCode === "312") ??
+      sheet?.rows.find((r) => r.accountCode === "300") ??
+      sheet?.rows.find((r) => r.accountCode.startsWith("3")),
+    [sheet]
+  );
+
+  const handleChangeEdit = (accountId: string, side: "debit" | "credit", val: string) => {
+    setEdits((prev) => {
+      const cur = prev[accountId] ?? { debit: "", credit: "" };
+      const num = parseAmountInput(val);
+      if (side === "debit") {
+        const nextDebit = val === "0" && parseAmountInput(cur.credit) > 0 ? "" : val;
+        return { ...prev, [accountId]: { debit: nextDebit, credit: num > 0 ? "" : cur.credit } };
+      }
+      const nextCredit = val === "0" && parseAmountInput(cur.debit) > 0 ? "" : val;
+      return { ...prev, [accountId]: { debit: num > 0 ? "" : cur.debit, credit: nextCredit } };
+    });
+  };
+
+  const handleAutoBalanceEquity = () => {
+    if (!sheet || !equityAccount) return;
+    let otherDebit = 0;
+    let otherCredit = 0;
+    for (const r of sheet.rows) {
+      if (r.accountId === equityAccount.accountId) continue;
+      const cur = edits[r.accountId];
+      if (!cur) continue;
+      otherDebit += parseAmountInput(cur.debit);
+      otherCredit += parseAmountInput(cur.credit);
+    }
+    const needed = Math.round((otherDebit - otherCredit) * 10000) / 10000;
+    setEdits((prev) => ({
+      ...prev,
+      [equityAccount.accountId]:
+        needed > 0
+          ? { debit: "", credit: numberToIdrInput(needed) }
+          : needed < 0
+            ? { debit: numberToIdrInput(Math.abs(needed)), credit: "" }
+            : { debit: "", credit: "" },
+    }));
+    setError("");
+  };
+
+  const buildLinesPayload = () =>
+    (sheet?.rows ?? [])
+      .map((r) => ({
+        accountId: r.accountId,
+        debit: parseAmountInput(edits[r.accountId]?.debit ?? ""),
+        credit: parseAmountInput(edits[r.accountId]?.credit ?? ""),
+      }))
+      .filter((x) => x.debit > 0 || x.credit > 0);
+
+  const showValidationError = (msg: string) => {
+    setError(msg);
+    showToast(msg, "error");
+    window.setTimeout(() => errorRef.current?.focus(), 0);
+  };
+
+  const persistOpening = async (submitForPosting: boolean) => {
     if (!activeCompanyId || !sheet) return;
+    const lines = buildLinesPayload();
+    if (lines.length === 0) {
+      showValidationError(t.picker.obEmptyErr);
+      return;
+    }
+    if (submitForPosting && totals.diff !== 0) {
+      showValidationError(`${t.picker.obUnbalancedErr} (${t.openingBalances.difference}: ${formatIdr(totals.diff)})`);
+      return;
+    }
+
     setSaving(true);
     setError("");
-    setSavedBanner(false);
+    setSavedBannerMsg("");
     try {
-      const lines = sheet.rows
-        .map((r) => ({
-          accountId: r.accountId,
-          debit: parseAmountInput(edits[r.accountId]?.debit ?? ""),
-          credit: parseAmountInput(edits[r.accountId]?.credit ?? ""),
-        }))
-        .filter((x) => x.debit > 0 || x.credit > 0);
-
-      await apiFetch("/opening-balances", { method: "PUT", companyId: activeCompanyId, body: JSON.stringify({ lines }) });
+      await apiFetch("/opening-balances", {
+        method: "PUT",
+        companyId: activeCompanyId,
+        body: JSON.stringify({ lines, submitForPosting }),
+      });
       await loadOpening();
-      setSavedBanner(true);
-      showToast(t.onboarding.toastOpeningSaved, "success");
+      const okMsg = submitForPosting ? t.onboarding.toastOpeningSaved : t.picker.obDraftSaved;
+      setSavedBannerMsg(okMsg);
+      showToast(okMsg, "success");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Error");
+      showValidationError(err instanceof Error ? err.message : "Error");
     } finally {
       setSaving(false);
     }
@@ -132,13 +198,7 @@ export default function OpeningBalancesPage() {
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {activeCompanyId && (
-              <ReportExportToolbar
-                companyId={activeCompanyId}
-                companyCode={activeCompany?.code}
-                reportType="opening-balances"
-                year={fiscalYear}
-                language={language}
-              />
+              <ReportExportToolbar companyId={activeCompanyId} companyCode={activeCompany?.code} reportType="opening-balances" year={fiscalYear} language={language} />
             )}
             {canEdit && activeCompanyId && (
               <button type="button" onClick={() => setExcelImportOpen(true)} className="inline-flex items-center gap-1.5 h-9 px-3 rounded-md border border-[#cbd5e1] bg-white hover:bg-[#f1f5f9] text-[#0f172a] text-xs font-medium">
@@ -158,99 +218,41 @@ export default function OpeningBalancesPage() {
           </button>
         </div>
 
-        {error && <AlertBanner tone="error">{error}</AlertBanner>}
-        {savedBanner && sheet && (
-          <AlertBanner tone="success" onDismiss={() => setSavedBanner(false)} dismissLabel={t.alerts.dismissLabel}>
-            {t.onboarding.toastOpeningSaved} {sheet.journalNumber ? `(${sheet.journalNumber})` : ""}
+        {error && (
+          <div ref={errorRef} tabIndex={-1} className="outline-none">
+            <AlertBanner tone="error">{error}</AlertBanner>
+          </div>
+        )}
+        {savedBannerMsg && sheet && (
+          <AlertBanner tone="success" onDismiss={() => setSavedBannerMsg("")} dismissLabel={t.alerts.dismissLabel}>
+            {savedBannerMsg} {sheet.journalNumber ? `(${sheet.journalNumber})` : ""}
           </AlertBanner>
         )}
 
-        {tab === "input" && sheet && sheet.rows.length === 0 && (
-          <CompanySetupBanner company={activeCompany} language={language} />
-        )}
+        {tab === "input" && sheet && sheet.rows.length === 0 && <CompanySetupBanner company={activeCompany} language={language} />}
 
         {tab === "input" && sheet && sheet.rows.length > 0 && (
-          <form onSubmit={handleSave} className="space-y-3">
-            <div className="bg-white border border-[#e2e8f0] rounded-md p-3 flex flex-wrap items-center justify-between gap-3 text-xs">
-              <div className="flex flex-wrap items-center gap-4">
-                <div><span className="text-[#475569] mr-1">{t.openingBalances.effectiveDate}:</span><span className="font-mono-num font-semibold text-[#0f172a]">{sheet.openingBalanceDate}</span></div>
-                <div><span className="text-[#475569] mr-1">{t.openingBalances.totalDebit}:</span><span className="font-mono-num font-semibold text-[#0f172a]">{formatIdr(totals.debit)}</span></div>
-                <div><span className="text-[#475569] mr-1">{t.openingBalances.totalCredit}:</span><span className="font-mono-num font-semibold text-[#0f172a]">{formatIdr(totals.credit)}</span></div>
-                <div>
-                  <span className="text-[#475569] mr-1">{t.openingBalances.difference}:</span>
-                  <span className={`font-mono-num font-semibold ${totals.diff === 0 ? "text-[#0f766e]" : "text-[#b91c1c]"}`}>{formatIdr(totals.diff)}</span>
-                </div>
-              </div>
-              {canEdit && (
-                <button type="submit" disabled={saving || totals.diff !== 0 || totals.debit <= 0} className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md bg-[#1e3a8a] hover:bg-[#172554] disabled:opacity-50 text-white text-xs font-semibold">
-                  <Save className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>{t.openingBalances.saveBtn}</span>
-                </button>
-              )}
-            </div>
-
-            <search className="bg-white border border-[#e2e8f0] rounded-md p-2.5 flex flex-wrap items-center justify-between gap-3 text-xs">
-              <div className="relative flex-1 min-w-[220px]">
-                <Search className="w-3.5 h-3.5 text-[#64748b] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
-                <label htmlFor="ob-search" className="sr-only">{t.onboarding.searchAccountPlaceholder}</label>
-                <input
-                  id="ob-search"
-                  type="search"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder={t.onboarding.searchAccountPlaceholder}
-                  className="w-full h-8 pl-8 pr-2.5 border border-[#cbd5e1] rounded-md"
-                />
-              </div>
-              <label className="inline-flex items-center gap-2 text-[#334155] font-medium">
-                <input type="checkbox" checked={filledOnly} onChange={(e) => setFilledOnly(e.target.checked)} />
-                <span>{t.onboarding.filterFilledOnly}</span>
-              </label>
-            </search>
-
-            <div className="table-wrapper">
-              <table className="fin-table">
-                <thead>
-                  <tr>
-                    <th scope="col">{t.coa.code}</th>
-                    <th scope="col">{t.coa.nameId}</th>
-                    <th scope="col">{t.coa.normalBalance}</th>
-                    <th scope="col" className="text-right">{t.journals.debit}</th>
-                    <th scope="col" className="text-right">{t.journals.credit}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {visibleRows.map((r) => {
-                    const rowEdit = edits[r.accountId] ?? { debit: "", credit: "" };
-                    return (
-                      <tr key={r.accountId}>
-                        <td className="font-mono-num font-semibold text-[#1e3a8a]">{r.accountCode}</td>
-                        <td>
-                          <div className="font-medium text-[#0f172a]">{language === "zh" ? r.nameZh : r.nameId}</div>
-                          <div className="text-[11px] text-[#475569]">{language === "zh" ? r.nameId : r.nameZh}</div>
-                        </td>
-                        <td>{r.normalBalance === "Debit" ? t.coa.debit : t.coa.credit}</td>
-                        <td className="text-right">
-                          {canEdit ? (
-                            <AmountInput ariaLabel={`${r.accountCode} Debit`} value={rowEdit.debit} onChange={(val) => setEdits((prev) => ({ ...prev, [r.accountId]: { debit: val, credit: val ? "" : rowEdit.credit } }))} className="w-36 h-8 px-2 text-right font-mono-num border border-[#cbd5e1] rounded bg-white" />
-                          ) : (
-                            <span className="font-mono-num">{r.debit > 0 ? formatIdr(r.debit) : "-"}</span>
-                          )}
-                        </td>
-                        <td className="text-right">
-                          {canEdit ? (
-                            <AmountInput ariaLabel={`${r.accountCode} Credit`} value={rowEdit.credit} onChange={(val) => setEdits((prev) => ({ ...prev, [r.accountId]: { debit: val ? "" : rowEdit.debit, credit: val } }))} className="w-36 h-8 px-2 text-right font-mono-num border border-[#cbd5e1] rounded bg-white" />
-                          ) : (
-                            <span className="font-mono-num">{r.credit > 0 ? formatIdr(r.credit) : "-"}</span>
-                          )}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </form>
+          <OpeningBalanceGridSection
+            sheet={sheet}
+            visibleRows={visibleRows}
+            edits={edits}
+            totals={totals}
+            searchQuery={searchQuery}
+            filledOnly={filledOnly}
+            canEdit={canEdit}
+            canAutoBalance={Boolean(equityAccount)}
+            saving={saving}
+            language={language}
+            onChangeSearch={setSearchQuery}
+            onChangeFilledOnly={setFilledOnly}
+            onChangeEdit={handleChangeEdit}
+            onAutoBalanceEquity={handleAutoBalanceEquity}
+            onSaveDraft={() => void persistOpening(false)}
+            onSubmitPost={(e) => {
+              e.preventDefault();
+              void persistOpening(true);
+            }}
+          />
         )}
 
         {tab === "rollover" && <OpeningRolloverPanel targetYear={targetYear} rollover={rollover} language={language} onChangeYear={setTargetYear} />}

@@ -23,5 +23,11 @@ export const phase14IdDict = {
     uploadFaviconBtn: "Unggah Favicon",
     removeFaviconBtn: "Hapus Favicon",
     unsavedLogoHint: "Perubahan logo/favicon siap disimpan. Klik tombol \"Simpan Pengaturan Master\" di kanan bawah untuk menerapkan.",
+    obSaveDraftBtn: "Simpan Draft",
+    obDraftSaved: "Draft Saldo Awal berhasil disimpan (belum diposting ke Neraca).",
+    obUnbalancedErr: "Saldo Awal belum seimbang: Total Debit harus sama dengan Total Kredit. Periksa kembali kolom Debit/Kredit (mis. Akumulasi Penyusutan di sisi Kredit) atau klik Simpan Draft.",
+    obEmptyErr: "Isi minimal satu akun Neraca dengan nominal lebih dari 0 sebelum menyimpan.",
+    obAutoBalanceBtn: "Isi Selisih ke Ekuitas",
+    obDraftBadge: "DRAFT",
   },
 } as const;

@@ -59,3 +59,5 @@
 - **Completed in Fase 16 (Custom App Logo & Browser Favicon Settings):**
   - Added `app_logo_data_url` and `favicon_data_url` to `SystemSetting` (`Phase16SchemaMigrator.cs`), exposed in `GET /api/system-settings/public` & `PUT /api/system-settings` with `AvatarValidation`, and rendered raster app logos in `PdfDocumentLayout.HeaderBlock`.
   - Built `BrandMark.tsx`, `BrandLogoFields.tsx` (proportional PNG/JPEG resizers in `avatar.ts`), `favicon.ts` + `/api/system-settings/favicon`, toast feedback on save, and dynamic `<link rel="icon">` tab updates (without static Next.js `favicon.ico`) across `AppAndSessionSettingsPanel`, `WorkspaceShell`, and `login/page.tsx`.
+- **Completed in Fase 17 (Opening Balance Draft Save, Zero-Input Fix & Auto-Balance):**
+  - Fixed `"0"` opposite-column wipe bug in `OpeningBalanceGridSection.tsx` & `JournalLinesGrid.tsx`, stopped silently disabling the Opening Balance submit button (now highlights unbalanced/empty errors with focus routing), added `SubmitForPosting` draft persistence in `OpeningBalanceEndpoints.cs`, sticky summary controls, and one-click equity auto-balancing (`Phase17OpeningBalanceSaveTests` verified).

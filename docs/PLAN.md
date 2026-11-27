@@ -169,3 +169,9 @@ Setiap item `[x]` menandakan selesai diimplementasikan dan terverifikasi; `[ ]` 
 - [x] **16.2 Komponen `BrandMark`, Resizer Logo/Favicon, & Sinkronisasi Tab Browser** (`resizeImageToLogoDataUrl` & `resizeImageToFaviconDataUrl` di `avatar.ts`, `BrandMark.tsx`, `favicon.ts` tanpa `favicon.ico` statis bawaan Next.js, endpoint publik `/api/system-settings/favicon`, serta sinkronisasi `<link rel="icon">` + cache branding di `WorkspaceContext.tsx`)
 - [x] **16.3 UI Pengaturan Logo & Penerapan di Login / Sidebar** (`BrandLogoFields.tsx` pada `AppAndSessionSettingsPanel.tsx`, `WorkspaceShell.tsx` mode diperluas/diminimalkan/mobile, & `login/page.tsx`)
 - [x] **16.4 Verifikasi Integrasi, Build Frontend, & Sinkronisasi ke GitHub** (`Phase16BrandLogosTests` lulus, `npm run lint` + `npm run build` 23/23 rute statis lulus, API lokal diperbarui, dan push Fase 15–16 ke `origin/main`)
+
+---
+
+## Fase 17: Perbaikan UX & Simpan Draft Saldo Awal (`Opening Balances`)
+- [x] **17.1 Dukungan Simpan Draft & Deduplikasi Baris Saldo Awal** (`SaveOpeningBalanceRequest.SubmitForPosting` pada `OpeningBalanceModels.cs` & `OpeningBalanceEndpoints.cs` + `Phase17OpeningBalanceSaveTests.cs`)
+- [x] **17.2 Perbaikan Input `"0"`, Sticky Summary Bar, Validasi Jelas, & Auto-Balance Ekuitas** (perbaikan bug `val ? ""` pada `OpeningBalanceGridSection.tsx` & `JournalLinesGrid.tsx`, pemecahan modular `< 280` baris, serta tombol *Simpan Draft* dan *Isi Selisih ke Ekuitas*)

@@ -27,7 +27,8 @@ public sealed record SaveOpeningBalanceLineInput(
     decimal Credit);
 
 public sealed record SaveOpeningBalanceRequest(
-    IReadOnlyList<SaveOpeningBalanceLineInput> Lines);
+    IReadOnlyList<SaveOpeningBalanceLineInput> Lines,
+    bool SubmitForPosting = true);
 
 public sealed record RolloverPreviewRowDto(
     Guid AccountId,

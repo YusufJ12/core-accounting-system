@@ -23,5 +23,11 @@ export const phase14ZhDict = {
     uploadFaviconBtn: "上传图标",
     removeFaviconBtn: "移除图标",
     unsavedLogoHint: "标志/图标更改待保存，请点击右下角“保存主设置”按钮以生效。",
+    obSaveDraftBtn: "保存草稿",
+    obDraftSaved: "期初余额草稿已保存（尚未过账至资产负债表）。",
+    obUnbalancedErr: "期初余额借贷不平：借方合计必须等于贷方合计。请检查累计折旧等贷方科目，或先点击“保存草稿”。",
+    obEmptyErr: "保存前请至少填写一个大于 0 的资产负债表科目金额。",
+    obAutoBalanceBtn: "差额计入权益",
+    obDraftBadge: "草稿",
   },
 } as const;
