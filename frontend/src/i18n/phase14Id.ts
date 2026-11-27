@@ -52,6 +52,8 @@ export const phase14IdDict = {
     shortcutAccountTypes: "Master Tipe Akun",
     shortcutDepGroups: "Master Kelompok Penyusutan",
     manageInlineLink: "Kelola Master",
+    reverseDepBtn: "Batalkan Penyusutan Bulan Ini",
+    reverseDepDone: "Penyusutan periode ini berhasil dibatalkan dan jurnal dihapus.",
     sections: {
       CurrentAsset: "Aset Lancar",
       FixedAsset: "Aset Tetap / Tak Berwujud",

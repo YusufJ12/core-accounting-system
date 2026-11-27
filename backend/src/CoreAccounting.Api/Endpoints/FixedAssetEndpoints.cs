@@ -126,6 +126,59 @@ public static class FixedAssetEndpoints
             return err != null ? Results.BadRequest(new { message = err }) : Results.Ok(res);
         });
 
+        group.MapDelete("/depreciation", async (
+            int year,
+            int month,
+            ICurrentUserService currentUser,
+            ITenantContext tenantContext,
+            CoreAccountingDbContext db,
+            CancellationToken ct) =>
+        {
+            if (currentUser.OriginType == UserOriginType.ExternalClient) return Results.Forbid();
+            var companyId = tenantContext.CompanyId!.Value;
+            var role = await JournalAccountingService.GetEffectiveCompanyRoleAsync(
+                db, currentUser.UserId, currentUser.IsInternalSupervisor, companyId, ct);
+            if (!JournalAccountingService.CanMutateTransactions(role)) return Results.Forbid();
+            if (month is < 1 or > 12) return Results.BadRequest(new { message = "Bulan tidak valid." });
+
+            var cutoff = new DateOnly(year, month, DateTime.DaysInMonth(year, month));
+            var periodErr = await JournalAccountingService.CheckPeriodOpenAsync(db, companyId, cutoff, ct);
+            if (periodErr != null) return Results.BadRequest(new { message = periodErr });
+
+            var entries = await db.AssetDepreciationEntries
+                .Include(e => e.FixedAsset)
+                .Where(e => e.Year == year && e.Month == month)
+                .ToListAsync(ct);
+            if (entries.Count == 0)
+                return Results.BadRequest(new { message = "Tidak ada penyusutan pada periode ini." });
+            if (entries.Any(e => e.FixedAsset?.Status == FixedAssetStatus.Disposed))
+                return Results.BadRequest(new { message = "Tidak dapat membatalkan penyusutan karena salah satu aset sudah dilepas." });
+
+            var assetIds = entries.Select(e => e.FixedAssetId).Distinct().ToHashSet();
+            if (await db.AssetDepreciationEntries.AnyAsync(e => assetIds.Contains(e.FixedAssetId) && e.PeriodDate > cutoff, ct))
+                return Results.BadRequest(new { message = "Batalkan penyusutan bulan yang lebih baru terlebih dahulu agar nilai buku konsisten." });
+
+            var jvIds = entries.Where(e => e.JournalEntryId.HasValue).Select(e => e.JournalEntryId!.Value).Distinct().ToHashSet();
+            var jvs = await db.JournalEntries
+                .Where(j => jvIds.Contains(j.Id) && j.SourceType == JournalSourceType.DepreciationAuto)
+                .ToListAsync(ct);
+            var reversedTotal = entries.Sum(e => e.DepreciationAmount);
+
+            db.AssetDepreciationEntries.RemoveRange(entries);
+            db.JournalEntries.RemoveRange(jvs);
+            db.AuditLogs.Add(new AuditLog
+            {
+                Id = Guid.NewGuid(), CompanyId = companyId, UserId = currentUser.UserId,
+                ActorName = currentUser.FullName, ActorOrigin = currentUser.OriginType,
+                Action = "DEPRECIATION_REVERSED", EntityName = "JournalEntry",
+                EntityId = jvs.FirstOrDefault()?.Id.ToString(),
+                Summary = $"Batalkan penyusutan {month:D2}/{year}: {entries.Count} aset, Rp {reversedTotal:N2}",
+                CreatedAt = DateTimeOffset.UtcNow
+            });
+            await db.SaveChangesAsync(ct);
+            return Results.Ok(new { reversedCount = entries.Count });
+        });
+
         group.MapPost("/{id:guid}/dispose", async (
             Guid id,
             DisposeFixedAssetRequest req,

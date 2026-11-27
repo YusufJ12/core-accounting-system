@@ -118,4 +118,35 @@ public class Phase18FlexibleTaxMastersTests(WebApplicationFactory<Program> facto
             if (sptId != Guid.Empty) await db.Database.ExecuteSqlInterpolatedAsync($"DELETE FROM spt_account_mappings WHERE id = {sptId}");
         }
     }
+
+    [Fact]
+    public async Task FixedAssetMonthlyDepreciation_ShouldRunAndReverseCleanly()
+    {
+        var sup = factory.CreateClient();
+        var loginRes = await sup.PostAsJsonAsync("/api/auth/login", new LoginRequest("supervisor@kkp-nusantara.id", "Pajak#2026!"));
+        loginRes.EnsureSuccessStatusCode();
+        var auth = await loginRes.Content.ReadFromJsonAsync<AuthResponse>(JsonOptions);
+        sup.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", auth!.AccessToken);
+
+        const string sbmId = "11111111-1111-1111-1111-111111111102";
+        var runReq = new HttpRequestMessage(HttpMethod.Post, "/api/fixed-assets/run-depreciation")
+        {
+            Content = JsonContent.Create(new RunMonthlyDepreciationRequest(2026, 6))
+        };
+        runReq.Headers.Add("X-Company-Id", sbmId);
+        var runRes = await sup.SendAsync(runReq);
+        runRes.EnsureSuccessStatusCode();
+        var runDto = await runRes.Content.ReadFromJsonAsync<RunDepreciationResultDto>(JsonOptions);
+        Assert.True(runDto!.ProcessedAssetsCount > 0);
+
+        var revReq = new HttpRequestMessage(HttpMethod.Delete, "/api/fixed-assets/depreciation?year=2026&month=6");
+        revReq.Headers.Add("X-Company-Id", sbmId);
+        var revRes = await sup.SendAsync(revReq);
+        revRes.EnsureSuccessStatusCode();
+
+        var checkReq = new HttpRequestMessage(HttpMethod.Get, "/api/fixed-assets");
+        checkReq.Headers.Add("X-Company-Id", sbmId);
+        var assets = await (await sup.SendAsync(checkReq)).Content.ReadFromJsonAsync<List<FixedAssetDto>>(JsonOptions);
+        Assert.DoesNotContain(assets!, a => a.Entries.Any(e => e.Year == 2026 && e.Month == 6));
+    }
 }

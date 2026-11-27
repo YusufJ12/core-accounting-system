@@ -187,3 +187,4 @@ Setiap item `[x]` menandakan selesai diimplementasikan dan terverifikasi; `[ ]` 
 ## Fase 19: Penataan Sidebar Urut Alur Kerja Akuntansi & Pintasan Tab Master
 - [x] **19.1 Reorganisasi Sidebar 7 Tahap Siklus Kerja (`WorkspaceNavList.tsx`)** (urutan dari atas ke bawah: `Utama` -> `Master & Persiapan` [Master Pajak & Tipe Akun, CoA, Proyek, Saldo Awal] -> `Transaksi & Jurnal` -> `Aset & Penyesuaian` -> `Laporan Keuangan` -> `Pajak & Tutup Buku` -> `Administrasi`)
 - [x] **19.2 Sinkronisasi `?tab=` `/tax-masters` & Pintasan Kontekstual** (`useSyncExternalStore` query `?tab=` di `tax-masters/page.tsx` serta tautan pintas langsung dari `coa/page.tsx`, `AccountFormDialog.tsx`, dan `fixed-assets/page.tsx`)
+- [x] **19.3 Pembatalan Penyusutan Bulanan (`DELETE /api/fixed-assets/depreciation`)** (default bulan `Januari` & tombol *Batalkan Penyusutan Bulan Ini* di `fixed-assets/page.tsx` dengan validasi kronologis nilai buku + `AuditLog`)

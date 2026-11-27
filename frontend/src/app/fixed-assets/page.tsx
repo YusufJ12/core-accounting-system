@@ -2,12 +2,13 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { Landmark, Play, Plus } from "lucide-react";
+import { Landmark, Play, Plus, RotateCcw } from "lucide-react";
 import { WorkspaceShell } from "@/components/WorkspaceShell";
 import { FixedAssetFormDialog } from "@/components/assets/FixedAssetFormDialog";
 import { AssetDisposeDialog } from "@/components/assets/AssetDisposeDialog";
 import { ReportExportToolbar } from "@/components/reports/ReportExportToolbar";
 import { AlertBanner } from "@/components/ui/AlertBanner";
+import { useToast } from "@/context/ToastContext";
 import { apiFetch } from "@/lib/api";
 import { formatIdr } from "@/lib/format";
 import { useWorkspace } from "@/context/WorkspaceContext";
@@ -22,6 +23,7 @@ import type {
 
 export default function FixedAssetsPage() {
   const { user, activeCompany, activeCompanyId, fiscalYear, language } = useWorkspace();
+  const { showToast } = useToast();
   const t = getDictionary(language);
   const isInternal = user?.originType === "InternalFirm";
 
@@ -29,7 +31,7 @@ export default function FixedAssetsPage() {
   const [groups, setGroups] = useState<FiscalDepreciationGroupDto[]>([]);
   const [accounts, setAccounts] = useState<AccountDto[]>([]);
   const [projects, setProjects] = useState<CompanyProjectDto[]>([]);
-  const [runMonth, setRunMonth] = useState(2);
+  const [runMonth, setRunMonth] = useState(1);
   const [formOpen, setFormOpen] = useState(false);
   const [disposing, setDisposing] = useState<FixedAssetDto | null>(null);
   const [statusMsg, setStatusMsg] = useState("");
@@ -76,6 +78,17 @@ export default function FixedAssetsPage() {
       nbv: activeAssets.reduce((s, a) => s + a.currentBookValue, 0),
     };
   }, [assets]);
+  const hasPeriodDep = useMemo(() => assets.some((a) => a.status === "Active" && a.entries.some((e) => e.year === fiscalYear && e.month === runMonth)), [assets, fiscalYear, runMonth]);
+
+  const handleReverseDepreciation = async () => {
+    if (!activeCompanyId) return;
+    setBusy(true); setError(""); setStatusMsg("");
+    try {
+      await apiFetch(`/fixed-assets/depreciation?year=${fiscalYear}&month=${runMonth}`, { method: "DELETE", companyId: activeCompanyId });
+      setStatusMsg(t.masterUx.reverseDepDone); showToast(t.masterUx.reverseDepDone, "success");
+      await reloadAssets();
+    } catch (err) { setError(err instanceof Error ? err.message : "Error"); } finally { setBusy(false); }
+  };
 
   const handleRunDepreciation = async () => {
     if (!activeCompanyId) return;
@@ -162,10 +175,18 @@ export default function FixedAssetsPage() {
               </select>
               <span className="font-mono-num font-semibold text-[#1e3a8a]">{fiscalYear}</span>
             </div>
-            <button type="button" disabled={busy} onClick={handleRunDepreciation} className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md bg-[#0f766e] text-white font-semibold">
-              <Play className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>{t.fixedAssets.runDepBtn}</span>
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              {hasPeriodDep && (
+                <button type="button" disabled={busy} onClick={handleReverseDepreciation} className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md border border-red-300 bg-white hover:bg-red-50 text-[#b91c1c] font-medium disabled:opacity-50">
+                  <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>{t.masterUx.reverseDepBtn}</span>
+                </button>
+              )}
+              <button type="button" disabled={busy} onClick={handleRunDepreciation} className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md bg-[#0f766e] text-white font-semibold disabled:opacity-50">
+                <Play className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>{t.fixedAssets.runDepBtn}</span>
+              </button>
+            </div>
           </div>
         )}
 

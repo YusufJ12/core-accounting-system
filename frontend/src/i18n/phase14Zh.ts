@@ -52,6 +52,8 @@ export const phase14ZhDict = {
     shortcutAccountTypes: "管理科目类别",
     shortcutDepGroups: "管理折旧分组",
     manageInlineLink: "管理主数据",
+    reverseDepBtn: "撤销本月折旧",
+    reverseDepDone: "本期折旧已撤销并删除对应凭证。",
     sections: {
       CurrentAsset: "流动资产",
       FixedAsset: "固定资产与无形资产",

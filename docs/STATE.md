@@ -67,3 +67,4 @@
 - **Completed in Fase 19 (Workflow-Ordered Sidebar & Master Tab Deep-Links):**
   - Reordered `WorkspaceNavList.tsx` into 7 sequential accounting workflow stages (`Utama` -> `Master & Persiapan` -> `Transaksi & Jurnal` -> `Aset & Penyesuaian` -> `Laporan Keuangan` -> `Pajak & Tutup Buku` -> `Administrasi`).
   - Added `?tab=` URL sync in `tax-masters/page.tsx` and direct shortcuts from `/coa`, `AccountFormDialog.tsx`, and `/fixed-assets`.
+  - Defaulted Fixed Assets depreciation month to January and added `DELETE /api/fixed-assets/depreciation` + `Batalkan Penyusutan Bulan Ini` button with chronological validation.
