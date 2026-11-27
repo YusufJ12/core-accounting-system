@@ -4,6 +4,76 @@ export type DepreciationMethod = "StraightLine" | "DecliningBalance";
 export type AssetCostAllocation = "GeneralAdmin" | "FactoryOverhead";
 export type FixedAssetStatus = "Active" | "Disposed";
 
+export type ReportSectionCode =
+  | "CurrentAsset"
+  | "FixedAsset"
+  | "ContraAsset"
+  | "CurrentLiability"
+  | "LongTermLiability"
+  | "Equity"
+  | "ContraEquity"
+  | "OperatingRevenue"
+  | "CogsPurchase"
+  | "CogsDirect"
+  | "CogsRawMaterial"
+  | "CogsDirectLabor"
+  | "CogsOverhead"
+  | "SellingExpense"
+  | "GeneralAdminExpense"
+  | "OtherIncome"
+  | "OtherExpense"
+  | "IncomeTaxExpense";
+
+export interface SaveTaxRegulationPayload {
+  ruleCode: string;
+  nameId: string;
+  nameZh: string;
+  regulationRef: string;
+  effectiveFrom: string;
+  effectiveTo: string | null;
+  standardRatePercent: number;
+  smallTurnoverLimit: number | null;
+  facilityTurnoverCap: number | null;
+  facilityDiscountPercent: number | null;
+  dppFactorNumerator: number;
+  dppFactorDenominator: number;
+  pkpRoundingUnit: number;
+  notes: string | null;
+}
+
+export interface SaveDepreciationGroupPayload {
+  code: string;
+  nameId: string;
+  nameZh: string;
+  assetKind: DepreciationAssetKind;
+  usefulLifeYears: number;
+  straightLineRatePercent: number | null;
+  decliningBalanceRatePercent: number | null;
+  effectiveFrom: string;
+  effectiveTo: string | null;
+  regulationRef: string;
+}
+
+export interface SaveAccountTypePayload {
+  code: string;
+  nameId: string;
+  nameZh: string;
+  normalBalance: "Debit" | "Credit";
+  reportPosition: "BalanceSheet" | "IncomeStatement";
+  reportSection: ReportSectionCode;
+  defaultFiscalCategory: FiscalCategory;
+  sortOrder: number;
+  isActive: boolean;
+}
+
+export interface SaveSptMappingPayload {
+  code: string;
+  nameId: string;
+  nameZh: string;
+  reportPosition: "BalanceSheet" | "IncomeStatement";
+  sortOrder: number;
+}
+
 export interface AssetDepreciationEntryDto {
   id: string;
   year: number;

@@ -27,6 +27,17 @@ public sealed record CreateAccountTypeRequest(
     int SortOrder
 );
 
+public sealed record UpdateAccountTypeRequest(
+    string NameId,
+    string NameZh,
+    NormalBalance NormalBalance,
+    ReportPosition ReportPosition,
+    ReportSection ReportSection,
+    FiscalCategory DefaultFiscalCategory,
+    int SortOrder,
+    bool IsActive
+);
+
 public sealed record TaxRateBracketDto(
     Guid Id,
     int TierOrder,
@@ -77,6 +88,43 @@ public sealed record CreateTaxRegulationRequest(
     decimal PkpRoundingUnit,
     string? Notes,
     IReadOnlyList<CreateTaxRateBracketRequest>? Brackets
+);
+
+public sealed record UpdateTaxRegulationRequest(
+    string NameId,
+    string NameZh,
+    string RegulationRef,
+    DateOnly EffectiveFrom,
+    DateOnly? EffectiveTo,
+    decimal StandardRatePercent,
+    decimal? SmallTurnoverLimit,
+    decimal? FacilityTurnoverCap,
+    decimal? FacilityDiscountPercent,
+    int DppFactorNumerator,
+    int DppFactorDenominator,
+    decimal PkpRoundingUnit,
+    string? Notes
+);
+
+public sealed record SaveDepreciationGroupRequest(
+    string Code,
+    string NameId,
+    string NameZh,
+    DepreciationAssetKind AssetKind,
+    int UsefulLifeYears,
+    decimal? StraightLineRatePercent,
+    decimal? DecliningBalanceRatePercent,
+    DateOnly EffectiveFrom,
+    DateOnly? EffectiveTo,
+    string RegulationRef
+);
+
+public sealed record SaveSptMappingRequest(
+    string Code,
+    string NameId,
+    string NameZh,
+    ReportPosition ReportPosition,
+    int SortOrder
 );
 
 public sealed record FiscalDepreciationGroupDto(

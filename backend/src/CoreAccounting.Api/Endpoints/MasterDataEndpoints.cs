@@ -14,17 +14,19 @@ public static class MasterDataEndpoints
         var group = app.MapGroup("/api/masters").RequireAuthorization();
 
         group.MapGet("/account-types", async (
+            bool? includeInactive,
             CoreAccountingDbContext db,
             ITenantContext tenantContext,
             CancellationToken ct) =>
         {
             tenantContext.SetBypassRls(true);
-            var list = await db.AccountTypes
-                .Where(x => x.IsActive)
+            var query = db.AccountTypes.AsQueryable();
+            if (includeInactive != true) query = query.Where(x => x.IsActive);
+
+            var list = await query
                 .OrderBy(x => x.SortOrder)
-                .Select(x => new AccountTypeDto(
-                    x.Id, x.Code, x.NameId, x.NameZh, x.NormalBalance, x.ReportPosition,
-                    x.ReportSection, x.DefaultFiscalCategory, x.SortOrder, x.IsSystem, x.IsActive))
+                .ThenBy(x => x.Code)
+                .Select(x => ToAccountTypeDto(x))
                 .ToListAsync(ct);
             return Results.Ok(list);
         });
@@ -42,6 +44,9 @@ public static class MasterDataEndpoints
             var code = req.Code.Trim().ToUpperInvariant();
             if (string.IsNullOrWhiteSpace(code) || string.IsNullOrWhiteSpace(req.NameId))
                 return Results.BadRequest(new { message = "Kode dan nama tipe akun wajib diisi." });
+
+            if (!IsValidSectionForPosition(req.ReportPosition, req.ReportSection))
+                return Results.BadRequest(new { message = "Seksi laporan tidak sesuai dengan posisi Neraca atau Laba Rugi." });
 
             if (await db.AccountTypes.AnyAsync(x => x.Code == code, ct))
                 return Results.Conflict(new { message = $"Kode tipe akun {code} sudah ada." });
@@ -61,52 +66,29 @@ public static class MasterDataEndpoints
                 IsActive = true
             };
 
+            var now = DateTimeOffset.UtcNow;
             db.AccountTypes.Add(entity);
+            db.AuditLogs.Add(new AuditLog
+            {
+                Id = Guid.NewGuid(),
+                CompanyId = null,
+                UserId = currentUser.UserId,
+                ActorName = currentUser.FullName,
+                ActorOrigin = currentUser.OriginType,
+                Action = "ACCOUNT_TYPE_CREATED",
+                EntityName = "AccountType",
+                EntityId = entity.Id.ToString(),
+                Summary = $"Tambah tipe akun {entity.Code} ({entity.NameId}) -> {entity.ReportSection}",
+                CreatedAt = now
+            });
             await db.SaveChangesAsync(ct);
 
-            return Results.Created($"/api/masters/account-types/{entity.Id}", new AccountTypeDto(
-                entity.Id, entity.Code, entity.NameId, entity.NameZh, entity.NormalBalance,
-                entity.ReportPosition, entity.ReportSection, entity.DefaultFiscalCategory,
-                entity.SortOrder, entity.IsSystem, entity.IsActive));
+            return Results.Created($"/api/masters/account-types/{entity.Id}", ToAccountTypeDto(entity));
         });
 
-        group.MapGet("/tax-regulations", async (
-            DateOnly? asOfDate,
-            ICurrentUserService currentUser,
-            CoreAccountingDbContext db,
-            ITenantContext tenantContext,
-            CancellationToken ct) =>
-        {
-            if (currentUser.OriginType == UserOriginType.ExternalClient) return Results.Forbid();
-
-            tenantContext.SetBypassRls(true);
-            IQueryable<TaxRegulation> query = db.TaxRegulations.Include(r => r.Brackets);
-
-            if (asOfDate.HasValue)
-            {
-                var d = asOfDate.Value;
-                query = query.Where(r => r.EffectiveFrom <= d && (r.EffectiveTo == null || r.EffectiveTo >= d));
-            }
-
-            var list = await query
-                .OrderBy(r => r.RuleCode)
-                .ThenByDescending(r => r.EffectiveFrom)
-                .ToListAsync(ct);
-
-            var result = list.Select(r => new TaxRegulationDto(
-                r.Id, r.RuleCode, r.NameId, r.NameZh, r.RegulationRef, r.EffectiveFrom, r.EffectiveTo,
-                r.StandardRatePercent, r.SmallTurnoverLimit, r.FacilityTurnoverCap, r.FacilityDiscountPercent,
-                r.DppFactorNumerator, r.DppFactorDenominator, r.PkpRoundingUnit, r.Notes,
-                r.Brackets.OrderBy(b => b.TierOrder)
-                    .Select(b => new TaxRateBracketDto(b.Id, b.TierOrder, b.MinAmount, b.MaxAmount, b.RatePercent))
-                    .ToList()
-            )).ToList();
-
-            return Results.Ok(result);
-        });
-
-        group.MapPost("/tax-regulations", async (
-            CreateTaxRegulationRequest req,
+        group.MapPut("/account-types/{id:guid}", async (
+            Guid id,
+            UpdateAccountTypeRequest req,
             ICurrentUserService currentUser,
             CoreAccountingDbContext db,
             ITenantContext tenantContext,
@@ -115,96 +97,53 @@ public static class MasterDataEndpoints
             if (!currentUser.IsInternalSupervisor) return Results.Forbid();
 
             tenantContext.SetBypassRls(true);
-            var ruleCode = req.RuleCode.Trim().ToUpperInvariant();
-            if (string.IsNullOrWhiteSpace(ruleCode) || string.IsNullOrWhiteSpace(req.NameId))
-                return Results.BadRequest(new { message = "RuleCode dan Nama Regulasi wajib diisi." });
+            var entity = await db.AccountTypes.FirstOrDefaultAsync(x => x.Id == id, ct);
+            if (entity is null) return Results.NotFound();
 
-            if (await db.TaxRegulations.AnyAsync(r => r.RuleCode == ruleCode && r.EffectiveFrom == req.EffectiveFrom, ct))
-                return Results.Conflict(new { message = $"Regulasi {ruleCode} pada tanggal {req.EffectiveFrom} sudah terdaftar." });
+            if (string.IsNullOrWhiteSpace(req.NameId))
+                return Results.BadRequest(new { message = "Nama tipe akun wajib diisi." });
 
-            // Automatically close any open-ended older version of the same RuleCode
-            var priorOpen = await db.TaxRegulations
-                .Where(r => r.RuleCode == ruleCode && r.EffectiveTo == null && r.EffectiveFrom < req.EffectiveFrom)
-                .ToListAsync(ct);
-
-            foreach (var oldRule in priorOpen)
+            if (!entity.IsSystem)
             {
-                oldRule.EffectiveTo = req.EffectiveFrom.AddDays(-1);
+                if (!IsValidSectionForPosition(req.ReportPosition, req.ReportSection))
+                    return Results.BadRequest(new { message = "Seksi laporan tidak sesuai dengan posisi Neraca atau Laba Rugi." });
+
+                var inUse = await db.Accounts.AnyAsync(a => a.AccountTypeId == id, ct);
+                if (inUse && (req.ReportPosition != entity.ReportPosition || req.NormalBalance != entity.NormalBalance))
+                {
+                    return Results.BadRequest(new
+                    {
+                        message = "Posisi laporan dan saldo normal tidak dapat diubah karena tipe akun sudah dipakai pada akun perusahaan."
+                    });
+                }
+
+                entity.NormalBalance = req.NormalBalance;
+                entity.ReportPosition = req.ReportPosition;
+                entity.ReportSection = req.ReportSection;
+                entity.IsActive = req.IsActive;
             }
 
-            var entity = new TaxRegulation
+            entity.NameId = req.NameId.Trim();
+            entity.NameZh = string.IsNullOrWhiteSpace(req.NameZh) ? req.NameId.Trim() : req.NameZh.Trim();
+            entity.DefaultFiscalCategory = req.DefaultFiscalCategory;
+            entity.SortOrder = req.SortOrder;
+
+            db.AuditLogs.Add(new AuditLog
             {
                 Id = Guid.NewGuid(),
-                RuleCode = ruleCode,
-                NameId = req.NameId.Trim(),
-                NameZh = string.IsNullOrWhiteSpace(req.NameZh) ? req.NameId.Trim() : req.NameZh.Trim(),
-                RegulationRef = req.RegulationRef.Trim(),
-                EffectiveFrom = req.EffectiveFrom,
-                EffectiveTo = req.EffectiveTo,
-                StandardRatePercent = req.StandardRatePercent,
-                SmallTurnoverLimit = req.SmallTurnoverLimit,
-                FacilityTurnoverCap = req.FacilityTurnoverCap,
-                FacilityDiscountPercent = req.FacilityDiscountPercent,
-                DppFactorNumerator = req.DppFactorNumerator <= 0 ? 1 : req.DppFactorNumerator,
-                DppFactorDenominator = req.DppFactorDenominator <= 0 ? 1 : req.DppFactorDenominator,
-                PkpRoundingUnit = req.PkpRoundingUnit <= 0 ? 1m : req.PkpRoundingUnit,
-                Notes = req.Notes?.Trim(),
-                CreatedAt = DateTimeOffset.UtcNow,
-                Brackets = req.Brackets?.Select(b => new TaxRateBracket
-                {
-                    Id = Guid.NewGuid(),
-                    TierOrder = b.TierOrder,
-                    MinAmount = b.MinAmount,
-                    MaxAmount = b.MaxAmount,
-                    RatePercent = b.RatePercent
-                }).ToList() ?? []
-            };
-
-            db.TaxRegulations.Add(entity);
+                CompanyId = null,
+                UserId = currentUser.UserId,
+                ActorName = currentUser.FullName,
+                ActorOrigin = currentUser.OriginType,
+                Action = "ACCOUNT_TYPE_UPDATED",
+                EntityName = "AccountType",
+                EntityId = entity.Id.ToString(),
+                Summary = $"Perbarui tipe akun {entity.Code} ({entity.NameId})",
+                CreatedAt = DateTimeOffset.UtcNow
+            });
             await db.SaveChangesAsync(ct);
 
-            return Results.Created($"/api/masters/tax-regulations/{entity.Id}", new TaxRegulationDto(
-                entity.Id, entity.RuleCode, entity.NameId, entity.NameZh, entity.RegulationRef,
-                entity.EffectiveFrom, entity.EffectiveTo, entity.StandardRatePercent,
-                entity.SmallTurnoverLimit, entity.FacilityTurnoverCap, entity.FacilityDiscountPercent,
-                entity.DppFactorNumerator, entity.DppFactorDenominator, entity.PkpRoundingUnit, entity.Notes,
-                entity.Brackets.Select(b => new TaxRateBracketDto(b.Id, b.TierOrder, b.MinAmount, b.MaxAmount, b.RatePercent)).ToList()));
-        });
-
-        group.MapGet("/depreciation-groups", async (
-            ICurrentUserService currentUser,
-            CoreAccountingDbContext db,
-            ITenantContext tenantContext,
-            CancellationToken ct) =>
-        {
-            if (currentUser.OriginType == UserOriginType.ExternalClient) return Results.Forbid();
-
-            tenantContext.SetBypassRls(true);
-            var list = await db.FiscalDepreciationGroups
-                .OrderBy(x => x.AssetKind)
-                .ThenBy(x => x.UsefulLifeYears)
-                .Select(x => new FiscalDepreciationGroupDto(
-                    x.Id, x.Code, x.NameId, x.NameZh, x.AssetKind, x.UsefulLifeYears,
-                    x.StraightLineRatePercent, x.DecliningBalanceRatePercent,
-                    x.EffectiveFrom, x.EffectiveTo, x.RegulationRef))
-                .ToListAsync(ct);
-            return Results.Ok(list);
-        });
-
-        group.MapGet("/spt-mappings", async (
-            ICurrentUserService currentUser,
-            CoreAccountingDbContext db,
-            ITenantContext tenantContext,
-            CancellationToken ct) =>
-        {
-            if (currentUser.OriginType == UserOriginType.ExternalClient) return Results.Forbid();
-
-            tenantContext.SetBypassRls(true);
-            var list = await db.SptAccountMappings
-                .OrderBy(x => x.SortOrder)
-                .Select(x => new SptAccountMappingDto(x.Id, x.Code, x.NameId, x.NameZh, x.ReportPosition, x.SortOrder))
-                .ToListAsync(ct);
-            return Results.Ok(list);
+            return Results.Ok(ToAccountTypeDto(entity));
         });
 
         group.MapGet("/coa-templates", async (
@@ -225,5 +164,95 @@ public static class MasterDataEndpoints
                 .ToListAsync(ct);
             return Results.Ok(list);
         });
+
+        group.MapGet("/spt-mappings", async (
+            ICurrentUserService currentUser, CoreAccountingDbContext db, ITenantContext tenantContext, CancellationToken ct) =>
+        {
+            if (currentUser.OriginType == UserOriginType.ExternalClient) return Results.Forbid();
+            tenantContext.SetBypassRls(true);
+
+            var list = await db.SptAccountMappings
+                .OrderBy(x => x.SortOrder).ThenBy(x => x.Code)
+                .Select(x => new SptAccountMappingDto(x.Id, x.Code, x.NameId, x.NameZh, x.ReportPosition, x.SortOrder))
+                .ToListAsync(ct);
+            return Results.Ok(list);
+        });
+
+        group.MapPost("/spt-mappings", async (
+            SaveSptMappingRequest req, ICurrentUserService currentUser, CoreAccountingDbContext db, ITenantContext tenantContext, CancellationToken ct) =>
+        {
+            if (!currentUser.IsInternalSupervisor) return Results.Forbid();
+            tenantContext.SetBypassRls(true);
+
+            var code = req.Code.Trim().ToUpperInvariant();
+            if (string.IsNullOrWhiteSpace(code) || string.IsNullOrWhiteSpace(req.NameId))
+                return Results.BadRequest(new { message = "Kode dan nama mapping SPT wajib diisi." });
+            if (await db.SptAccountMappings.AnyAsync(x => x.Code == code, ct))
+                return Results.Conflict(new { message = $"Kode mapping SPT {code} sudah ada." });
+
+            var entity = new SptAccountMapping
+            {
+                Id = Guid.NewGuid(), Code = code, NameId = req.NameId.Trim(),
+                NameZh = string.IsNullOrWhiteSpace(req.NameZh) ? req.NameId.Trim() : req.NameZh.Trim(),
+                ReportPosition = req.ReportPosition, SortOrder = req.SortOrder
+            };
+            db.SptAccountMappings.Add(entity);
+            db.AuditLogs.Add(new AuditLog
+            {
+                Id = Guid.NewGuid(), CompanyId = null, UserId = currentUser.UserId,
+                ActorName = currentUser.FullName, ActorOrigin = currentUser.OriginType,
+                Action = "SPT_MAPPING_CREATED", EntityName = "SptAccountMapping", EntityId = entity.Id.ToString(),
+                Summary = $"Tambah mapping SPT {entity.Code} ({entity.NameId})", CreatedAt = DateTimeOffset.UtcNow
+            });
+            await db.SaveChangesAsync(ct);
+            return Results.Created($"/api/masters/spt-mappings/{entity.Id}", new SptAccountMappingDto(entity.Id, entity.Code, entity.NameId, entity.NameZh, entity.ReportPosition, entity.SortOrder));
+        });
+
+        group.MapPut("/spt-mappings/{id:guid}", async (
+            Guid id, SaveSptMappingRequest req, ICurrentUserService currentUser, CoreAccountingDbContext db, ITenantContext tenantContext, CancellationToken ct) =>
+        {
+            if (!currentUser.IsInternalSupervisor) return Results.Forbid();
+            tenantContext.SetBypassRls(true);
+
+            var entity = await db.SptAccountMappings.FirstOrDefaultAsync(x => x.Id == id, ct);
+            if (entity is null) return Results.NotFound();
+            var code = req.Code.Trim().ToUpperInvariant();
+            if (string.IsNullOrWhiteSpace(code) || string.IsNullOrWhiteSpace(req.NameId))
+                return Results.BadRequest(new { message = "Kode dan nama mapping SPT wajib diisi." });
+            if (code != entity.Code && await db.SptAccountMappings.AnyAsync(x => x.Code == code && x.Id != id, ct))
+                return Results.Conflict(new { message = $"Kode mapping SPT {code} sudah dipakai." });
+
+            entity.Code = code;
+            entity.NameId = req.NameId.Trim();
+            entity.NameZh = string.IsNullOrWhiteSpace(req.NameZh) ? req.NameId.Trim() : req.NameZh.Trim();
+            entity.ReportPosition = req.ReportPosition;
+            entity.SortOrder = req.SortOrder;
+
+            db.AuditLogs.Add(new AuditLog
+            {
+                Id = Guid.NewGuid(), CompanyId = null, UserId = currentUser.UserId,
+                ActorName = currentUser.FullName, ActorOrigin = currentUser.OriginType,
+                Action = "SPT_MAPPING_UPDATED", EntityName = "SptAccountMapping", EntityId = entity.Id.ToString(),
+                Summary = $"Perbarui mapping SPT {entity.Code} ({entity.NameId})", CreatedAt = DateTimeOffset.UtcNow
+            });
+            await db.SaveChangesAsync(ct);
+            return Results.Ok(new SptAccountMappingDto(entity.Id, entity.Code, entity.NameId, entity.NameZh, entity.ReportPosition, entity.SortOrder));
+        });
     }
+
+    private static bool IsValidSectionForPosition(ReportPosition pos, ReportSection sec) => pos switch
+    {
+        ReportPosition.BalanceSheet => sec is ReportSection.CurrentAsset or ReportSection.FixedAsset
+            or ReportSection.ContraAsset or ReportSection.CurrentLiability or ReportSection.LongTermLiability
+            or ReportSection.Equity or ReportSection.ContraEquity,
+        ReportPosition.IncomeStatement => sec is ReportSection.OperatingRevenue or ReportSection.CogsPurchase
+            or ReportSection.CogsDirect or ReportSection.CogsRawMaterial or ReportSection.CogsDirectLabor
+            or ReportSection.CogsOverhead or ReportSection.SellingExpense or ReportSection.GeneralAdminExpense
+            or ReportSection.OtherIncome or ReportSection.OtherExpense or ReportSection.IncomeTaxExpense,
+        _ => false
+    };
+
+    private static AccountTypeDto ToAccountTypeDto(AccountType x) => new(
+        x.Id, x.Code, x.NameId, x.NameZh, x.NormalBalance, x.ReportPosition,
+        x.ReportSection, x.DefaultFiscalCategory, x.SortOrder, x.IsSystem, x.IsActive);
 }

@@ -175,3 +175,9 @@ Setiap item `[x]` menandakan selesai diimplementasikan dan terverifikasi; `[ ]` 
 ## Fase 17: Perbaikan UX & Simpan Draft Saldo Awal (`Opening Balances`)
 - [x] **17.1 Dukungan Simpan Draft & Deduplikasi Baris Saldo Awal** (`SaveOpeningBalanceRequest.SubmitForPosting` pada `OpeningBalanceModels.cs` & `OpeningBalanceEndpoints.cs` + `Phase17OpeningBalanceSaveTests.cs`)
 - [x] **17.2 Perbaikan Input `"0"`, Sticky Summary Bar, Validasi Jelas, & Auto-Balance Ekuitas** (perbaikan bug `val ? ""` pada `OpeningBalanceGridSection.tsx` & `JournalLinesGrid.tsx`, pemecahan modular `< 280` baris, serta tombol *Simpan Draft* dan *Isi Selisih ke Ekuitas*)
+
+---
+
+## Fase 18: Fleksibilitas Penuh Master Pajak & Standar Akun (`/tax-masters` Tambah & Edit di 4 Tab)
+- [x] **18.1 Endpoint & Validasi Master Pajak, Penyusutan, Tipe Akun, & Mapping SPT** (`MasterDataEndpoints.cs` + `TaxAndSptMasterEndpoints.cs` mendukung Create & Edit di seluruh 4 tab, aturan `Building` wajib Garis Lurus, kesesuaian `ReportSection` vs `ReportPosition`, proteksi akun/grup standar sistem, & pencatatan `AuditLog`)
+- [x] **18.2 Komponen Dialog & Tabel 4 Tab + Uji Integrasi** (`TaxRuleFormDialog.tsx`, `DepreciationGroupDialog.tsx`, `AccountTypeDialog.tsx`, `SptMappingDialog.tsx`, `TaxMastersTables.tsx`, `tax-masters/page.tsx`, serta `Phase18FlexibleTaxMastersTests.cs`)

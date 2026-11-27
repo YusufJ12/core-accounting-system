@@ -61,3 +61,6 @@
   - Built `BrandMark.tsx`, `BrandLogoFields.tsx` (proportional PNG/JPEG resizers in `avatar.ts`), `favicon.ts` + `/api/system-settings/favicon`, toast feedback on save, and dynamic `<link rel="icon">` tab updates (without static Next.js `favicon.ico`) across `AppAndSessionSettingsPanel`, `WorkspaceShell`, and `login/page.tsx`.
 - **Completed in Fase 17 (Opening Balance Draft Save, Zero-Input Fix & Auto-Balance):**
   - Fixed `"0"` opposite-column wipe bug in `OpeningBalanceGridSection.tsx` & `JournalLinesGrid.tsx`, stopped silently disabling the Opening Balance submit button (now highlights unbalanced/empty errors with focus routing), added `SubmitForPosting` draft persistence in `OpeningBalanceEndpoints.cs`, sticky summary controls, and one-click equity auto-balancing (`Phase17OpeningBalanceSaveTests` verified).
+- **Completed in Fase 18 (Full Flexible Tax & Account Masters CRUD):**
+  - Added full Create & Edit endpoints + `AuditLog` across all 4 `/tax-masters` tabs (`MasterDataEndpoints.cs` & `TaxAndSptMasterEndpoints.cs`) with safety guards (`Building` forces Straight-Line, `ReportSection` matched against `ReportPosition`, system types/groups structural protection).
+  - Built `TaxRuleFormDialog.tsx`, `DepreciationGroupDialog.tsx`, `AccountTypeDialog.tsx`, `SptMappingDialog.tsx`, and `TaxMastersTables.tsx` (`Phase18FlexibleTaxMastersTests` verified).

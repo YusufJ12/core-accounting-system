@@ -102,6 +102,7 @@ app.MapCompanyEndpoints();
 app.MapUserEndpoints();
 app.MapPeriodAndAuditEndpoints();
 app.MapMasterDataEndpoints();
+app.MapTaxAndSptMasterEndpoints();
 app.MapAccountEndpoints();
 app.MapProjectEndpoints();
 app.MapOpeningBalanceEndpoints();

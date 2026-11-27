@@ -1,3 +1,4 @@
+import type { ReportSectionCode } from "./taxAndAssets";
 export * from "./journals";
 export * from "./reports";
 export * from "./taxAndAssets";
@@ -154,7 +155,7 @@ export interface AccountTypeDto {
   nameZh: string;
   normalBalance: NormalBalance;
   reportPosition: ReportPosition;
-  reportSection: string;
+  reportSection: ReportSectionCode;
   defaultFiscalCategory: FiscalCategory;
   sortOrder: number;
   isSystem: boolean;
