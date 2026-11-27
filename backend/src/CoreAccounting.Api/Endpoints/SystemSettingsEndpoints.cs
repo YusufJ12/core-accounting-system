@@ -42,7 +42,7 @@ public static class SystemSettingsEndpoints
                     var hintPass = isDefaultFirmPass ? "Pajak#2026!" : isDefaultClientPass ? "Klien#2026!" : string.Empty;
 
                     var (labelId, labelZh) = BuildRoleSummary(u);
-                    return new DemoAccountHintDto(u.FullName, u.Email, labelId, labelZh, hintPass);
+                    return new DemoAccountHintDto(u.FullName, u.Email, labelId, labelZh, hintPass, u.Username);
                 }).ToList();
             }
 
@@ -67,7 +67,9 @@ public static class SystemSettingsEndpoints
                 s.SystemAnnouncementZh,
                 demoAccounts,
                 s.DefaultExportLangMode,
-                s.IdleTimeoutMinutes));
+                s.IdleTimeoutMinutes,
+                s.AppLogoDataUrl,
+                s.FaviconDataUrl));
         });
 
         group.MapGet("/", async (
@@ -140,6 +142,17 @@ public static class SystemSettingsEndpoints
             s.ShowPdfAddresses = req.ShowPdfAddresses;
             s.ShowPdfSignatureBlock = req.ShowPdfSignatureBlock;
             s.IdleTimeoutMinutes = req.IdleTimeoutMinutes <= 0 ? 0 : Math.Clamp(req.IdleTimeoutMinutes, 5, 480);
+
+            if (req.UpdateLogos)
+            {
+                if (!AvatarValidation.TryNormalize(req.AppLogoDataUrl, out var normalizedLogo, out var logoErr))
+                    return Results.BadRequest(new { message = logoErr });
+                if (!AvatarValidation.TryNormalize(req.FaviconDataUrl, out var normalizedFavicon, out var favErr))
+                    return Results.BadRequest(new { message = favErr });
+                s.AppLogoDataUrl = normalizedLogo;
+                s.FaviconDataUrl = normalizedFavicon;
+            }
+
             s.UpdatedAt = DateTimeOffset.UtcNow;
             s.UpdatedByUserId = currentUser.UserId;
 
@@ -223,5 +236,7 @@ public static class SystemSettingsEndpoints
         s.DefaultExportLangMode,
         s.ShowPdfAddresses,
         s.ShowPdfSignatureBlock,
-        s.IdleTimeoutMinutes);
+        s.IdleTimeoutMinutes,
+        s.AppLogoDataUrl,
+        s.FaviconDataUrl);
 }

@@ -153,3 +153,19 @@ Setiap item `[x]` menandakan selesai diimplementasikan dan terverifikasi; `[ ]` 
 - [x] **14.3 Pembaruan Seluruh Modal & Grid Transaksi** (`AccountFormDialog.tsx`, `CoaImportToolsDialog.tsx`, `WorksheetTemplateDialog.tsx`, `FixedAssetFormDialog.tsx`, `AssetDisposeDialog.tsx`, `JournalLinesGrid.tsx`, dan `WorksheetGridTable.tsx` memakai `SearchableSelect`/`AccountCombobox`)
 - [x] **14.4 Standardisasi Input Nominal & Pencarian Filter Laporan + Atribut Pengenal** (`AmountInput` dengan pemisah ribuan di `/inventory-closings`, `/tax-worksheets`, & `LossCarryforwardPanel`; `SearchableSelect` di `/general-ledger`, `/income-statement`, & `/worksheets`; serta `autoCorrect="off" autoCapitalize="none"` pada seluruh kolom kode/NPWP/email)
 - [x] **14.5 Verifikasi Build Frontend & Modularitas File** (`npm run lint` 0 error/warning, `npm run build` 23/23 rute statis lulus, serta kepatuhan ukuran berkas modular)
+
+---
+
+## Fase 15: Dukungan Login Menggunakan Username atau Email (`users.username`)
+- [x] **15.1 Migrasi Kolom `username` & Entitas Backend** (`User.Username`, indeks unik EF Core & PostgreSQL `ix_users_username_lower`, serta `Phase15SchemaMigrator.cs` yang otomatis mengisi *backfill* username unik dari prefiks email akun yang sudah ada)
+- [x] **15.2 Validasi, Endpoint Auth/User, & Seeder Produksi** (`UsernameValidation` pada `AuthModels.cs`, login `Identifier`/`Email`, ubah username di `PUT /api/auth/profile` & `/api/users`, serta dukungan `SEED_ADMIN_USERNAME` / `--admin-username` di `DatabaseSeeder.cs`, `docker-compose.prod.yml`, & `deploy.sh`)
+- [x] **15.3 Antarmuka Login, Profil, & Manajemen Pengguna** (`login/page.tsx` menerima username atau email dengan `autocomplete="username"`, saran username otomatis di `AddUserDialog`, edit di `EditUserDialog` & `ProfileSettingsPanel`, serta badge `@username` di `/users` & `UserProfileMenu`)
+- [x] **15.4 Pengujian Integrasi & Build Produksi** (`Phase15UsernameAuthTests` bersama tes Fase 11 & 12 lulus, `npm run lint` + `npm run build` 23/23 rute statis lulus, dan server API lokal diperbarui)
+
+---
+
+## Fase 16: Pengaturan Unggah Logo Utama Aplikasi & Favicon Dinamis
+- [x] **16.1 Skema & Endpoint Logo Aplikasi (`app_logo_data_url` & `favicon_data_url`)** (`SystemSetting`, `Phase7EntityConfigurations`, `Phase16SchemaMigrator.cs`, `AvatarValidation` 260 KB, `SystemSettingModels`, `SystemSettingsEndpoints`, serta rendering logo PNG/JPG pada kop laporan PDF di `PdfDocumentLayout.cs`)
+- [x] **16.2 Komponen `BrandMark`, Resizer Logo/Favicon, & Sinkronisasi Tab Browser** (`resizeImageToLogoDataUrl` & `resizeImageToFaviconDataUrl` di `avatar.ts`, `BrandMark.tsx`, serta sinkronisasi `<link rel="icon">` di `WorkspaceContext.tsx`)
+- [x] **16.3 UI Pengaturan Logo & Penerapan di Login / Sidebar** (`BrandLogoFields.tsx` pada `AppAndSessionSettingsPanel.tsx`, `WorkspaceShell.tsx` mode diperluas/diminimalkan/mobile, & `login/page.tsx`)
+- [x] **16.4 Verifikasi Integrasi, Build Frontend, & Sinkronisasi ke GitHub** (`Phase16BrandLogosTests` lulus, `npm run lint` + `npm run build` 23/23 rute statis lulus, API lokal diperbarui, dan push Fase 15–16 ke `origin/main`)

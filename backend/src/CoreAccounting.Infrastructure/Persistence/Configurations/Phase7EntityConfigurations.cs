@@ -17,6 +17,8 @@ public static class Phase7EntityConfigurations
             entity.Property(x => x.AppSubtitleId).HasColumnName("app_subtitle_id").HasMaxLength(250).IsRequired();
             entity.Property(x => x.AppSubtitleZh).HasColumnName("app_subtitle_zh").HasMaxLength(250).IsRequired();
             entity.Property(x => x.BrandShortCode).HasColumnName("brand_short_code").HasMaxLength(8).IsRequired();
+            entity.Property(x => x.AppLogoDataUrl).HasColumnName("app_logo_data_url");
+            entity.Property(x => x.FaviconDataUrl).HasColumnName("favicon_data_url");
 
             entity.Property(x => x.FirmNameId).HasColumnName("firm_name_id").HasMaxLength(200).IsRequired();
             entity.Property(x => x.FirmNameZh).HasColumnName("firm_name_zh").HasMaxLength(200).IsRequired();

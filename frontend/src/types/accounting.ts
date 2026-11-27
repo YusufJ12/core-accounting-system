@@ -35,6 +35,7 @@ export interface CompanyAccessDto {
 
 export interface UserProfileDto {
   id: string;
+  username: string;
   email: string;
   fullName: string;
   originType: UserOriginType;
@@ -98,6 +99,7 @@ export interface CreateCompanyRequest {
 
 export interface UserSummaryDto {
   id: string;
+  username: string;
   email: string;
   fullName: string;
   originType: UserOriginType;
@@ -110,6 +112,7 @@ export interface UserSummaryDto {
 }
 
 export interface CreateUserRequest {
+  username?: string;
   email: string;
   fullName: string;
   password: string;
@@ -253,6 +256,7 @@ export interface CompanyProjectDto {
 
 export interface DemoAccountHintDto {
   fullName: string;
+  username?: string;
   email: string;
   roleLabelId: string;
   roleLabelZh: string;
@@ -281,6 +285,8 @@ export interface PublicSystemSettingsDto {
   demoAccounts: DemoAccountHintDto[];
   defaultExportLangMode: "auto" | "bilingual";
   idleTimeoutMinutes: number;
+  appLogoDataUrl?: string | null;
+  faviconDataUrl?: string | null;
 }
 
 export interface SystemSettingsDto {
@@ -317,7 +323,11 @@ export interface SystemSettingsDto {
   showPdfAddresses: boolean;
   showPdfSignatureBlock: boolean;
   idleTimeoutMinutes: number;
+  appLogoDataUrl?: string | null;
+  faviconDataUrl?: string | null;
 }
 
-export type UpdateSystemSettingsRequest = Omit<SystemSettingsDto, "id" | "updatedAt">;
+export type UpdateSystemSettingsRequest = Omit<SystemSettingsDto, "id" | "updatedAt"> & {
+  updateLogos?: boolean;
+};
 

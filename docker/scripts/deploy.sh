@@ -63,6 +63,7 @@ cmd_init() {
   require_docker
   local domain="https://accounting.domain-kantor-anda.co.id"
   local admin_email="supervisor@domain-kantor-anda.co.id"
+  local admin_username=""
   local seed_sample="false"
   local force="false"
 
@@ -78,6 +79,11 @@ cmd_init() {
         admin_email="$2"
         shift 2
         ;;
+      --admin-username)
+        [[ $# -ge 2 ]] || fail "--admin-username memerlukan username (3-64 karakter)"
+        admin_username="$2"
+        shift 2
+        ;;
       --with-demo)
         seed_sample="true"
         shift
@@ -91,6 +97,11 @@ cmd_init() {
         ;;
     esac
   done
+
+  if [[ -z "$admin_username" ]]; then
+    admin_username="${admin_email%%@*}"
+    admin_username="$(printf '%s' "$admin_username" | tr '[:upper:]' '[:lower:]' | sed 's/[^a-z0-9._-]/_/g')"
+  fi
 
   if [[ -f "$ENV_FILE" && "$force" != "true" ]]; then
     log "Berkas .env sudah ada di $ENV_FILE (dilewati agar secret tidak tertimpa; pakai --force untuk menimpa)."
@@ -110,6 +121,7 @@ POSTGRES_DB=core_accounting
 JWT_SECRET=${jwt_secret}
 FRONTEND_ORIGIN=${domain}
 SEED_SAMPLE_DATA=${seed_sample}
+SEED_ADMIN_USERNAME=${admin_username}
 SEED_ADMIN_EMAIL=${admin_email}
 SEED_ADMIN_NAME=Administrator Utama KKP
 SEED_ADMIN_PASSWORD=${admin_pass}
@@ -120,6 +132,7 @@ EOF
   log "Domain CORS         : $domain"
   log "Seed Demo Data      : $seed_sample"
   log "Kredensial Supervisor Awal (simpan di tempat aman):"
+  log "  Username          : $admin_username"
   log "  Email             : $admin_email"
   log "  Password          : $admin_pass"
 }

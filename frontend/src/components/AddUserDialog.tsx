@@ -30,6 +30,8 @@ export function AddUserDialog({ language, companies, onCreated }: Props) {
   const [open, setOpen] = useState(false);
 
   const [email, setEmail] = useState("");
+  const [username, setUsername] = useState("");
+  const [usernameManual, setUsernameManual] = useState(false);
   const [fullName, setFullName] = useState("");
   const [password, setPassword] = useState("");
   const [originType, setOriginType] = useState<UserOriginType>("ExternalClient");
@@ -82,6 +84,7 @@ export function AddUserDialog({ language, companies, onCreated }: Props) {
 
     const systemRole: SystemRole = originType === "ExternalClient" ? "ClientUser" : internalRole;
     const payload: CreateUserRequest = {
+      username: username.trim().toLowerCase(),
       email,
       fullName,
       password,
@@ -96,6 +99,8 @@ export function AddUserDialog({ language, companies, onCreated }: Props) {
       await apiFetch("/users", { method: "POST", body: JSON.stringify(payload) });
       await onCreated();
       setEmail("");
+      setUsername("");
+      setUsernameManual(false);
       setFullName("");
       setPassword("");
       setAvatarDataUrl(null);
@@ -158,14 +163,54 @@ export function AddUserDialog({ language, companies, onCreated }: Props) {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
               <label htmlFor="u-name" className="block font-medium text-[#334155] mb-1">{t.users.name} *</label>
               <input id="u-name" name="fullName" required autoComplete="name" value={fullName} onChange={(e) => setFullName(e.target.value)} className="w-full h-9 px-2.5 border border-[#cbd5e1] rounded-md" />
             </div>
             <div>
+              <label htmlFor="u-username" className="block font-medium text-[#334155] mb-1">{t.picker.usernameLabel} *</label>
+              <input
+                id="u-username"
+                name="username"
+                type="text"
+                required
+                pattern="^[a-z0-9][a-z0-9._-]{2,63}$"
+                title={t.picker.usernameHint}
+                autoComplete="off"
+                spellCheck={false}
+                autoCorrect="off"
+                autoCapitalize="none"
+                value={username}
+                onChange={(e) => {
+                  setUsernameManual(true);
+                  setUsername(e.target.value.toLowerCase());
+                }}
+                className="w-full h-9 px-2.5 border border-[#cbd5e1] rounded-md font-mono-num"
+              />
+            </div>
+            <div>
               <label htmlFor="u-email" className="block font-medium text-[#334155] mb-1">{t.users.email} *</label>
-              <input id="u-email" name="email" type="email" required autoComplete="email" spellCheck={false} autoCorrect="off" autoCapitalize="none" value={email} onChange={(e) => setEmail(e.target.value)} className="w-full h-9 px-2.5 border border-[#cbd5e1] rounded-md font-mono-num" />
+              <input
+                id="u-email"
+                name="email"
+                type="email"
+                required
+                autoComplete="email"
+                spellCheck={false}
+                autoCorrect="off"
+                autoCapitalize="none"
+                value={email}
+                onChange={(e) => {
+                  const next = e.target.value;
+                  setEmail(next);
+                  if (!usernameManual) {
+                    const derived = (next.split("@")[0] ?? "").toLowerCase().replace(/[^a-z0-9._-]+/g, "_").replace(/^[._-]+|[._-]+$/g, "");
+                    setUsername(derived);
+                  }
+                }}
+                className="w-full h-9 px-2.5 border border-[#cbd5e1] rounded-md font-mono-num"
+              />
             </div>
           </div>
 

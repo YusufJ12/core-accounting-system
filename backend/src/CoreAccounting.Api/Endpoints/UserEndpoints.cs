@@ -48,7 +48,8 @@ public static class UserEndpoints
                         a.Company.NameZh,
                         a.CompanyRole))
                     .ToList(),
-                u.AvatarDataUrl
+                u.AvatarDataUrl,
+                u.Username
             )).ToList();
 
             return Results.Ok(result);
@@ -76,6 +77,26 @@ public static class UserEndpoints
                 return Results.Conflict(new { message = $"Email {email} sudah terdaftar." });
             }
 
+            string username;
+            if (!string.IsNullOrWhiteSpace(req.Username))
+            {
+                if (!UsernameValidation.TryNormalize(req.Username, out username, out var uErr))
+                {
+                    return Results.BadRequest(new { message = uErr });
+                }
+                if (await db.Users.AnyAsync(u => u.Username.ToLower() == username, ct))
+                {
+                    return Results.Conflict(new { message = $"Username {username} sudah terdaftar." });
+                }
+            }
+            else
+            {
+                var baseUname = UsernameValidation.DeriveFromEmail(email);
+                username = await db.Users.AnyAsync(u => u.Username.ToLower() == baseUname, ct)
+                    ? $"{baseUname}_{Guid.NewGuid().ToString("N")[..4]}"
+                    : baseUname;
+            }
+
             if (req.OriginType == UserOriginType.ExternalClient && req.SystemRole != SystemRole.ClientUser)
             {
                 return Results.BadRequest(new { message = "User eksternal klien wajib memakai SystemRole ClientUser." });
@@ -90,6 +111,7 @@ public static class UserEndpoints
             var user = new User
             {
                 Id = Guid.NewGuid(),
+                Username = username,
                 Email = email,
                 FullName = req.FullName.Trim(),
                 PasswordHash = hasher.Hash(req.Password),
@@ -144,7 +166,7 @@ public static class UserEndpoints
 
             return Results.Created($"/api/users/{user.Id}", new UserSummaryDto(
                 user.Id, user.Email, user.FullName, user.OriginType, user.SystemRole,
-                user.PreferredLanguage, user.IsActive, user.LastLoginAt, savedAccesses, user.AvatarDataUrl));
+                user.PreferredLanguage, user.IsActive, user.LastLoginAt, savedAccesses, user.AvatarDataUrl, user.Username));
         });
 
         group.MapPut("/{id:guid}/company-access", async (
@@ -243,6 +265,19 @@ public static class UserEndpoints
             if (await db.Users.AnyAsync(u => u.Id != id && u.Email.ToLower() == email, ct))
             {
                 return Results.Conflict(new { message = $"Email {email} sudah digunakan oleh akun lain." });
+            }
+
+            if (!string.IsNullOrWhiteSpace(req.Username))
+            {
+                if (!UsernameValidation.TryNormalize(req.Username, out var uname, out var uErr))
+                {
+                    return Results.BadRequest(new { message = uErr });
+                }
+                if (await db.Users.AnyAsync(u => u.Id != id && u.Username.ToLower() == uname, ct))
+                {
+                    return Results.Conflict(new { message = $"Username {uname} sudah digunakan oleh akun lain." });
+                }
+                user.Username = uname;
             }
 
             if (!string.IsNullOrWhiteSpace(req.NewPassword))

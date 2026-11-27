@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Eye, EyeOff, LockKeyhole } from "lucide-react";
 import { AppFooter } from "@/components/AppFooter";
 import { AlertBanner } from "@/components/ui/AlertBanner";
+import { BrandMark } from "@/components/ui/BrandMark";
 import { ApiError, apiFetch } from "@/lib/api";
 import { useWorkspace } from "@/context/WorkspaceContext";
 import { getDictionary } from "@/i18n";
@@ -15,7 +16,7 @@ export default function LoginPage() {
   const { loginWithToken, systemSettings } = useWorkspace();
 
   const [lang, setLang] = useState<Language>("id");
-  const [email, setEmail] = useState("");
+  const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -39,7 +40,7 @@ export default function LoginPage() {
     try {
       const res = await apiFetch<AuthResponse>("/auth/login", {
         method: "POST",
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify({ email: identifier, identifier, password }),
       });
       await loginWithToken(res.accessToken, res.user);
       router.replace("/");
@@ -60,9 +61,7 @@ export default function LoginPage() {
           <div className="bg-white border border-[#e2e8f0] rounded-md p-6">
             <div className="flex items-center justify-between gap-2 pb-4 mb-5 border-b border-[#e2e8f0]">
               <div className="flex items-center gap-2.5 min-w-0">
-                <span className="min-w-7 h-7 px-1.5 rounded-md bg-[#1e3a8a] text-white inline-flex items-center justify-center text-xs font-mono-num font-semibold shrink-0">
-                  {systemSettings.brandShortCode || "CA"}
-                </span>
+                <BrandMark settings={systemSettings} alt="" />
                 <div className="min-w-0">
                   <div className="text-sm font-semibold text-[#0f172a] truncate">{appName}</div>
                   <div className="text-[11px] text-[#475569] truncate">{firmName || appSub}</div>
@@ -112,24 +111,25 @@ export default function LoginPage() {
 
             <form method="post" aria-labelledby="login-heading" onSubmit={handleSubmit} className="space-y-4">
               <div>
-                <label htmlFor="email" className="block text-xs font-medium text-[#334155] mb-1">
+                <label htmlFor="identifier" className="block text-xs font-medium text-[#334155] mb-1">
                   {t.login.emailLabel}
                 </label>
                 <input
-                  id="email"
-                  name="email"
-                  type="email"
+                  id="identifier"
+                  name="username"
+                  type="text"
                   autoComplete="username"
                   spellCheck={false}
                   autoCorrect="off"
                   autoCapitalize="none"
                   enterKeyHint="next"
                   required
+                  placeholder={t.picker.loginPlaceholder}
                   aria-invalid={errorMsg ? "true" : undefined}
                   aria-describedby={errorMsg ? "login-error" : undefined}
-                  value={email}
+                  value={identifier}
                   onChange={(e) => {
-                    setEmail(e.target.value);
+                    setIdentifier(e.target.value);
                     if (errorMsg) setErrorMsg("");
                   }}
                   className="w-full h-10 px-3 text-sm bg-white border border-[#cbd5e1] rounded-md text-[#0f172a]"
@@ -193,7 +193,7 @@ export default function LoginPage() {
                     key={acc.email}
                     type="button"
                     onClick={() => {
-                      setEmail(acc.email);
+                      setIdentifier(acc.username || acc.email);
                       if (acc.defaultHintPassword) setPassword(acc.defaultHintPassword);
                       setErrorMsg("");
                     }}
@@ -203,7 +203,9 @@ export default function LoginPage() {
                       {lang === "zh" ? acc.roleLabelZh : acc.roleLabelId}
                     </div>
                     <div className="flex items-center justify-between gap-2 mt-0.5 font-mono-num text-[11px] text-[#475569]">
-                      <span className="truncate">{acc.email}</span>
+                      <span className="truncate">
+                        {acc.username ? `@${acc.username} · ${acc.email}` : acc.email}
+                      </span>
                       {acc.defaultHintPassword && (
                         <span className="px-1.5 py-0.5 rounded bg-[#f1f5f9] border border-[#e2e8f0] text-[#1e3a8a] shrink-0">
                           {acc.defaultHintPassword}

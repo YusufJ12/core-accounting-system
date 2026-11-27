@@ -5,7 +5,8 @@ public sealed record DemoAccountHintDto(
     string Email,
     string RoleLabelId,
     string RoleLabelZh,
-    string DefaultHintPassword
+    string DefaultHintPassword,
+    string Username = ""
 );
 
 public sealed record PublicSystemSettingsDto(
@@ -29,7 +30,9 @@ public sealed record PublicSystemSettingsDto(
     string? SystemAnnouncementZh,
     IReadOnlyList<DemoAccountHintDto> DemoAccounts,
     string DefaultExportLangMode = "auto",
-    int IdleTimeoutMinutes = 30
+    int IdleTimeoutMinutes = 30,
+    string? AppLogoDataUrl = null,
+    string? FaviconDataUrl = null
 );
 
 public sealed record SystemSettingsDto(
@@ -65,7 +68,9 @@ public sealed record SystemSettingsDto(
     string DefaultExportLangMode = "auto",
     bool ShowPdfAddresses = true,
     bool ShowPdfSignatureBlock = true,
-    int IdleTimeoutMinutes = 30
+    int IdleTimeoutMinutes = 30,
+    string? AppLogoDataUrl = null,
+    string? FaviconDataUrl = null
 );
 
 public sealed record UpdateSystemSettingsRequest(
@@ -99,5 +104,8 @@ public sealed record UpdateSystemSettingsRequest(
     string DefaultExportLangMode = "auto",
     bool ShowPdfAddresses = true,
     bool ShowPdfSignatureBlock = true,
-    int IdleTimeoutMinutes = 30
+    int IdleTimeoutMinutes = 30,
+    string? AppLogoDataUrl = null,
+    string? FaviconDataUrl = null,
+    bool UpdateLogos = false
 );

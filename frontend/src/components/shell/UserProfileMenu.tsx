@@ -138,6 +138,7 @@ export function UserProfileMenu({ user, language, isSupervisor, isExternalClient
             <UserAvatar fullName={user.fullName} avatarDataUrl={user.avatarDataUrl} size="md" />
             <div className="min-w-0 flex-1">
               <div className="font-semibold text-[#0f172a] truncate">{user.fullName}</div>
+              {user.username && <div className="text-[11px] font-mono-num font-medium text-[#1e3a8a] truncate">@{user.username}</div>}
               <div className="text-[11px] text-[#475569] font-mono-num truncate">{user.email}</div>
               <span className="inline-block mt-1 px-1.5 py-0.5 rounded bg-[#f8fafc] border border-[#e2e8f0] text-[10px] font-medium text-[#334155]">
                 {t.roles[user.originType]}

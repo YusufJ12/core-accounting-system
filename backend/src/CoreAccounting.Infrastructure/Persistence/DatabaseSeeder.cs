@@ -1,4 +1,5 @@
 using CoreAccounting.Application.Common.Interfaces;
+using CoreAccounting.Application.Common.Models;
 using CoreAccounting.Domain.Entities;
 using CoreAccounting.Domain.Enums;
 using CoreAccounting.Infrastructure.Persistence.Seeders;
@@ -56,10 +57,15 @@ public static class DatabaseSeeder
             if (string.IsNullOrWhiteSpace(adminName)) adminName = "Administrator Utama KKP";
             var adminPassword = configuration?["Seed:AdminPassword"];
             if (string.IsNullOrWhiteSpace(adminPassword)) adminPassword = "Pajak#2026!";
+            var rawUsername = configuration?["Seed:AdminUsername"];
+            var adminUsername = UsernameValidation.TryNormalize(rawUsername, out var parsedUname, out _)
+                ? parsedUname
+                : UsernameValidation.DeriveFromEmail(adminEmail);
 
             db.Users.Add(new User
             {
                 Id = Guid.Parse("22222222-2222-2222-2222-222222222201"),
+                Username = adminUsername,
                 Email = adminEmail.Trim(),
                 FullName = adminName.Trim(),
                 PasswordHash = passwordHasher.Hash(adminPassword),
@@ -155,6 +161,7 @@ public static class DatabaseSeeder
         var supervisor = new User
         {
             Id = Guid.Parse("22222222-2222-2222-2222-222222222201"),
+            Username = "supervisor",
             Email = "supervisor@kkp-nusantara.id",
             FullName = "Budi Santoso, BKP",
             PasswordHash = passwordHasher.Hash("Pajak#2026!"),
@@ -168,6 +175,7 @@ public static class DatabaseSeeder
         var accountant = new User
         {
             Id = Guid.Parse("22222222-2222-2222-2222-222222222202"),
+            Username = "akuntan",
             Email = "akuntan@kkp-nusantara.id",
             FullName = "Rina Wijaya, S.Ak",
             PasswordHash = passwordHasher.Hash("Pajak#2026!"),
@@ -181,6 +189,7 @@ public static class DatabaseSeeder
         var clientAdmin = new User
         {
             Id = Guid.Parse("22222222-2222-2222-2222-222222222203"),
+            Username = "admin_ckp",
             Email = "admin@citrakurnia.co.id",
             FullName = "Sari Dewi (Admin PT CKP)",
             PasswordHash = passwordHasher.Hash("Klien#2026!"),
@@ -194,6 +203,7 @@ public static class DatabaseSeeder
         var clientInvestor = new User
         {
             Id = Guid.Parse("22222222-2222-2222-2222-222222222204"),
+            Username = "investor_ckp",
             Email = "investor@citrakurnia.co.id",
             FullName = "Chen Wei / 陈伟",
             PasswordHash = passwordHasher.Hash("Klien#2026!"),

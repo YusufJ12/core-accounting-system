@@ -1,6 +1,6 @@
 # PROJECT STATE — CoreAccountingSystem
 
-- **Current Phase:** Fase 1–14 Completed (`75 / 75` Items Verified, Select2 Multi-Company Assignment & Viewport-Aware Combobox Standardization Ready)
+- **Current Phase:** Fase 1–16 Completed (`83 / 83` Items Verified, Username Login, Custom App Logo & Favicon Settings Ready)
 - **Stack:** `.NET 10 LTS` (`backend/`) + `Next.js 16 Static SPA` (`frontend/`) + `PostgreSQL 18.7` (`docker-compose.yml` / `docker-compose.prod.yml`)
 - **Local Ports:** PostgreSQL `127.0.0.1:5438` | Backend API `http://localhost:5180` | Frontend `http://localhost:3180`
 - **Completed in Fase 1:** Auth JWT, 2D RBAC (`InternalFirm` vs `ExternalClient`), `coreacc_app` RLS, Companies, Periods, Users, Audit Logs, Docker setup.
@@ -52,3 +52,10 @@
   - Upgraded `AddUserDialog.tsx` and `EditUserDialog.tsx` so Supervisors can assign 1 or multiple companies with per-company roles immediately at creation (or select `FirmSupervisor` for automatic all-company access), search by code/name/NPWP, or bulk assign/clear PTs.
   - Audited and upgraded all remaining modals, grids, and report pages (`AccountFormDialog`, `CoaImportToolsDialog`, `WorksheetTemplateDialog`, `FixedAssetFormDialog`, `AssetDisposeDialog`, `JournalLinesGrid`, `WorksheetGridTable`, `/inventory-closings`, `/tax-worksheets`, `LossCarryforwardPanel`, `/general-ledger`, `/income-statement`, `/worksheets`) to searchable comboboxes, live IDR `AmountInput`, explicit `<label htmlFor>`, and `autoCorrect="off" autoCapitalize="none"` on code/NPWP/email fields.
   - Verification: `npm run lint` (0 warnings/errors) & `npm run build` (`23/23` static routes) passed cleanly.
+- **Completed in Fase 15 (Login via Username or Email):**
+  - Added `users.username` (`varchar(64)`, case-insensitive unique index) via `Phase15SchemaMigrator.cs` with safe idempotent backfill from existing email prefixes so live accounts (`yusufjaelani@nexspherestudio.com` -> `yusufjaelani`) keep working seamlessly.
+  - Added `UsernameValidation` (`^[a-z0-9][a-z0-9._-]{2,63}$`) across `AuthEndpoints` (`POST /api/auth/login`, `GET /api/auth/me`, `PUT /api/auth/profile`), `UserEndpoints`, `SystemSettingsEndpoints`, `DatabaseSeeder`, `docker-compose.prod.yml`, and `deploy.sh` (`--admin-username`).
+  - Updated `login/page.tsx` (accepts username or email with `type="text" autoComplete="username"` and demo `@username` quick-fill), `ProfileSettingsPanel`, `AddUserDialog`, `EditUserDialog`, `/users`, and `UserProfileMenu`.
+- **Completed in Fase 16 (Custom App Logo & Browser Favicon Settings):**
+  - Added `app_logo_data_url` and `favicon_data_url` to `SystemSetting` (`Phase16SchemaMigrator.cs`), exposed in `GET /api/system-settings/public` & `PUT /api/system-settings` with `AvatarValidation`, and rendered raster app logos in `PdfDocumentLayout.HeaderBlock`.
+  - Built `BrandMark.tsx`, `BrandLogoFields.tsx` (proportional PNG/JPEG resizers in `avatar.ts`), and dynamic `<link rel="icon">` tab updates in `WorkspaceContext.tsx`, wired across `AppAndSessionSettingsPanel`, `WorkspaceShell`, and `login/page.tsx`.

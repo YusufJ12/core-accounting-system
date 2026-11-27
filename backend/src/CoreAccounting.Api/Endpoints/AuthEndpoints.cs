@@ -21,12 +21,18 @@ public static class AuthEndpoints
             CancellationToken ct) =>
         {
             tenantContext.SetBypassRls(true);
-            var email = req.Email.Trim().ToLowerInvariant();
+            var identifier = (string.IsNullOrWhiteSpace(req.Identifier) ? req.Email : req.Identifier)
+                .Trim()
+                .ToLowerInvariant();
+            if (string.IsNullOrWhiteSpace(identifier))
+            {
+                return Results.Unauthorized();
+            }
 
             var user = await db.Users
                 .Include(u => u.CompanyAccesses)
                 .ThenInclude(a => a.Company)
-                .FirstOrDefaultAsync(u => u.Email.ToLower() == email, ct);
+                .FirstOrDefaultAsync(u => u.Email.ToLower() == identifier || u.Username.ToLower() == identifier, ct);
 
             if (user is null || !user.IsActive || !hasher.Verify(req.Password, user.PasswordHash))
             {
@@ -50,7 +56,8 @@ public static class AuthEndpoints
                     user.SystemRole,
                     user.PreferredLanguage,
                     companies,
-                    user.AvatarDataUrl
+                    user.AvatarDataUrl,
+                    user.Username
                 )));
         });
 
@@ -79,7 +86,8 @@ public static class AuthEndpoints
                 user.SystemRole,
                 user.PreferredLanguage,
                 companies,
-                user.AvatarDataUrl));
+                user.AvatarDataUrl,
+                user.Username));
         }).RequireAuthorization();
 
         group.MapPut("/language", async (
@@ -128,6 +136,19 @@ public static class AuthEndpoints
                 return Results.Conflict(new { message = $"Email {email} sudah digunakan oleh akun lain." });
             }
 
+            if (req.Username is not null)
+            {
+                if (!UsernameValidation.TryNormalize(req.Username, out var uname, out var uErr))
+                {
+                    return Results.BadRequest(new { message = uErr });
+                }
+                if (await db.Users.AnyAsync(u => u.Id != user.Id && u.Username.ToLower() == uname, ct))
+                {
+                    return Results.Conflict(new { message = $"Username {uname} sudah digunakan oleh akun lain." });
+                }
+                user.Username = uname;
+            }
+
             var oldName = user.FullName;
             if (req.UpdateAvatar)
             {
@@ -171,7 +192,8 @@ public static class AuthEndpoints
                     user.SystemRole,
                     user.PreferredLanguage,
                     companies,
-                    user.AvatarDataUrl)));
+                    user.AvatarDataUrl,
+                    user.Username)));
         }).RequireAuthorization();
 
         group.MapPut("/password", async (

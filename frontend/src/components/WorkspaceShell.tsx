@@ -8,6 +8,7 @@ import { AppFooter } from "@/components/AppFooter";
 import { WorkspaceNavList, SidebarActiveCompanyCard } from "@/components/WorkspaceNavList";
 import { CompanySwitcherPopover } from "@/components/shell/CompanySwitcherPopover";
 import { UserProfileMenu } from "@/components/shell/UserProfileMenu";
+import { BrandMark } from "@/components/ui/BrandMark";
 import { useWorkspace } from "@/context/WorkspaceContext";
 import { getDictionary } from "@/i18n";
 
@@ -119,9 +120,7 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
             title={appDisplayName}
             className={`flex items-center gap-2.5 min-w-0 ${sidebarCollapsed ? "justify-center" : ""}`}
           >
-            <span className="w-7 h-7 rounded-md bg-[#1e3a8a] text-white inline-flex items-center justify-center text-xs font-mono-num font-semibold shrink-0">
-              {systemSettings.brandShortCode || "CA"}
-            </span>
+            <BrandMark settings={systemSettings} compact={sidebarCollapsed} alt={sidebarCollapsed ? appDisplayName : ""} />
             {!sidebarCollapsed && (
               <span className="min-w-0 leading-tight">
                 <span className="block text-xs font-semibold text-[#0f172a] truncate">{appDisplayName}</span>
@@ -201,10 +200,8 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
               {sidebarCollapsed ? <PanelLeftOpen className="w-4 h-4" aria-hidden="true" /> : <PanelLeftClose className="w-4 h-4" aria-hidden="true" />}
             </button>
 
-            <Link href="/" className="md:hidden flex items-center gap-1.5 font-semibold text-xs text-[#0f172a] shrink-0">
-              <span className="w-7 h-7 rounded-md bg-[#1e3a8a] text-white inline-flex items-center justify-center font-mono-num">
-                {systemSettings.brandShortCode || "CA"}
-              </span>
+            <Link href="/" aria-label={appDisplayName} className="md:hidden flex items-center gap-1.5 font-semibold text-xs text-[#0f172a] shrink-0">
+              <BrandMark settings={systemSettings} compact alt={appDisplayName} />
             </Link>
 
             <CompanySwitcherPopover companies={companies} activeCompany={activeCompany} activeCompanyId={activeCompanyId} language={language} isExternalClient={isExternalClient} onSelectCompany={setActiveCompanyId} />

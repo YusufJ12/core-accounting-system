@@ -106,7 +106,10 @@ export default function UsersPage() {
                           <td data-label={t.users.name} className="font-medium text-[#0f172a]">
                             <div className="inline-flex items-center gap-2">
                               <UserAvatar fullName={u.fullName} avatarDataUrl={u.avatarDataUrl} size="sm" />
-                              <span>{u.fullName}</span>
+                              <div>
+                                <div>{u.fullName}</div>
+                                {u.username && <div className="text-[11px] font-mono-num text-[#1e3a8a]">@{u.username}</div>}
+                              </div>
                             </div>
                           </td>
                           <td data-label={t.users.email} className="font-mono-num text-[#334155]">

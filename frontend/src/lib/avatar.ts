@@ -58,3 +58,57 @@ export function resizeImageToAvatarDataUrl(file: File, targetSize = 160): Promis
     reader.readAsDataURL(file);
   });
 }
+
+function resizeProportionallyToPngOrJpeg(
+  file: File,
+  maxWidth: number,
+  maxHeight: number,
+  fixedSquareSize?: number
+): Promise<string> {
+  return new Promise((resolve, reject) => {
+    if (!file.type.startsWith("image/")) {
+      reject(new Error("NOT_IMAGE"));
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error("READ_FAILED"));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error("DECODE_FAILED"));
+      img.onload = () => {
+        const scale = Math.min(1, maxWidth / Math.max(1, img.width), maxHeight / Math.max(1, img.height));
+        const drawW = Math.max(1, Math.round(img.width * scale));
+        const drawH = Math.max(1, Math.round(img.height * scale));
+        const canvas = document.createElement("canvas");
+        canvas.width = fixedSquareSize ?? drawW;
+        canvas.height = fixedSquareSize ?? drawH;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) {
+          reject(new Error("CANVAS_UNAVAILABLE"));
+          return;
+        }
+        const dx = fixedSquareSize ? Math.floor((fixedSquareSize - drawW) / 2) : 0;
+        const dy = fixedSquareSize ? Math.floor((fixedSquareSize - drawH) / 2) : 0;
+        ctx.drawImage(img, 0, 0, img.width, img.height, dx, dy, drawW, drawH);
+
+        const png = canvas.toDataURL("image/png");
+        if (png.length <= 240_000) {
+          resolve(png);
+          return;
+        }
+        resolve(canvas.toDataURL("image/jpeg", 0.85));
+      };
+      img.src = String(reader.result ?? "");
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+export function resizeImageToLogoDataUrl(file: File): Promise<string> {
+  return resizeProportionallyToPngOrJpeg(file, 360, 120);
+}
+
+export function resizeImageToFaviconDataUrl(file: File): Promise<string> {
+  return resizeProportionallyToPngOrJpeg(file, 64, 64, 64);
+}

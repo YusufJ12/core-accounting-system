@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { AlertBanner } from "@/components/ui/AlertBanner";
+import { BrandLogoFields } from "@/components/settings/BrandLogoFields";
 import { apiFetch } from "@/lib/api";
 import { getDictionary } from "@/i18n";
 import type { Language, SystemSettingsDto, UpdateSystemSettingsRequest } from "@/types/accounting";
@@ -48,6 +49,9 @@ export function toUpdateSettingsPayload(s: SystemSettingsDto): UpdateSystemSetti
     idleTimeoutMinutes: s.idleTimeoutMinutes,
     systemAnnouncementId: s.systemAnnouncementId ?? "",
     systemAnnouncementZh: s.systemAnnouncementZh ?? "",
+    appLogoDataUrl: s.appLogoDataUrl ?? null,
+    faviconDataUrl: s.faviconDataUrl ?? null,
+    updateLogos: true,
   };
 }
 
@@ -111,6 +115,17 @@ export function AppAndSessionSettingsPanel({ initial, isSupervisor, language, on
 
       <fieldset disabled={!isSupervisor} className="space-y-3">
         <legend className="sr-only">{t.settings.appLegend}</legend>
+
+        <BrandLogoFields
+          language={language}
+          brandShortCode={form.brandShortCode}
+          appLogoDataUrl={form.appLogoDataUrl ?? null}
+          faviconDataUrl={form.faviconDataUrl ?? null}
+          disabled={!isSupervisor}
+          onChangeLogo={(val) => setField("appLogoDataUrl", val)}
+          onChangeFavicon={(val) => setField("faviconDataUrl", val)}
+          onError={(msg) => setErrorMsg(msg)}
+        />
 
         <div className="grid grid-cols-1 sm:grid-cols-5 gap-3">
           <div className="sm:col-span-2">

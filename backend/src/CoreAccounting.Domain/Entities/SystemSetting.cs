@@ -10,6 +10,8 @@ public sealed class SystemSetting
     public string AppSubtitleId { get; set; } = "Sistem Pembukuan Multi-Entitas & Kertas Kerja Pajak";
     public string AppSubtitleZh { get; set; } = "多企业核心账务与税务工作底稿系统";
     public string BrandShortCode { get; set; } = "CA";
+    public string? AppLogoDataUrl { get; set; }
+    public string? FaviconDataUrl { get; set; }
 
     public string FirmNameId { get; set; } = "KKP Nusantara & Rekan";
     public string FirmNameZh { get; set; } = "努山塔拉税务师事务所";

@@ -28,6 +28,7 @@ export function EditUserDialog({ targetUser, currentUserId, companies, language,
   const isSelf = targetUser.id === currentUserId;
 
   const [fullName, setFullName] = useState(targetUser.fullName);
+  const [username, setUsername] = useState(targetUser.username ?? "");
   const [email, setEmail] = useState(targetUser.email);
   const [preferredLanguage, setPreferredLanguage] = useState<Language>(targetUser.preferredLanguage);
   const [isActive, setIsActive] = useState(targetUser.isActive);
@@ -41,6 +42,7 @@ export function EditUserDialog({ targetUser, currentUserId, companies, language,
 
   const openModal = () => {
     setFullName(targetUser.fullName);
+    setUsername(targetUser.username ?? "");
     setEmail(targetUser.email);
     setPreferredLanguage(targetUser.preferredLanguage);
     setIsActive(targetUser.isActive);
@@ -71,6 +73,7 @@ export function EditUserDialog({ targetUser, currentUserId, companies, language,
       await apiFetch(`/users/${targetUser.id}`, {
         method: "PUT",
         body: JSON.stringify({
+          username: username.trim().toLowerCase(),
           fullName,
           email,
           preferredLanguage,
@@ -140,10 +143,14 @@ export function EditUserDialog({ targetUser, currentUserId, companies, language,
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
               <label htmlFor={`eu-name-${targetUser.id}`} className="block font-medium text-[#334155] mb-1">{t.users.name} *</label>
               <input id={`eu-name-${targetUser.id}`} name="fullName" required autoComplete="name" value={fullName} onChange={(e) => setFullName(e.target.value)} className="w-full h-9 px-2.5 border border-[#cbd5e1] rounded-md" />
+            </div>
+            <div>
+              <label htmlFor={`eu-uname-${targetUser.id}`} className="block font-medium text-[#334155] mb-1">{t.picker.usernameLabel} *</label>
+              <input id={`eu-uname-${targetUser.id}`} name="username" type="text" required pattern="^[a-z0-9][a-z0-9._-]{2,63}$" title={t.picker.usernameHint} autoComplete="off" spellCheck={false} autoCorrect="off" autoCapitalize="none" value={username} onChange={(e) => setUsername(e.target.value.toLowerCase())} className="w-full h-9 px-2.5 border border-[#cbd5e1] rounded-md font-mono-num" />
             </div>
             <div>
               <label htmlFor={`eu-email-${targetUser.id}`} className="block font-medium text-[#334155] mb-1">{t.users.email} *</label>

@@ -48,11 +48,28 @@ public static class PdfDocumentLayout
         if (val < 0m) txt.FontColor("#B91C1C");
     }
 
+    private static byte[]? TryDecodeRasterLogo(string? dataUrl)
+    {
+        if (string.IsNullOrWhiteSpace(dataUrl)) return null;
+        string? b64 = null;
+        if (dataUrl.StartsWith("data:image/png;base64,", StringComparison.OrdinalIgnoreCase))
+            b64 = dataUrl["data:image/png;base64,".Length..];
+        else if (dataUrl.StartsWith("data:image/jpeg;base64,", StringComparison.OrdinalIgnoreCase))
+            b64 = dataUrl["data:image/jpeg;base64,".Length..];
+        if (string.IsNullOrWhiteSpace(b64)) return null;
+
+        var buf = new byte[(b64.Length * 3) / 4 + 4];
+        return Convert.TryFromBase64String(b64, buf, out var written) && written > 0
+            ? buf[..written]
+            : null;
+    }
+
     internal static void HeaderBlock(IContainer c, Company co, SystemSetting s, string title, string subtitle, string lang)
     {
         var coName = Label(co.Name, co.NameZh ?? string.Empty, lang);
         var firmLabel = Label(s.FirmNameId, s.FirmNameZh, lang);
         var licPart = string.IsNullOrWhiteSpace(s.FirmLicenseNo) ? string.Empty : $" ({s.FirmLicenseNo})";
+        var logoBytes = TryDecodeRasterLogo(s.AppLogoDataUrl);
 
         c.PaddingBottom(8).BorderBottom(1).BorderColor("#CBD5E1").Column(col =>
         {
@@ -66,6 +83,8 @@ public static class PdfDocumentLayout
                 });
                 r.ConstantItem(230).AlignRight().Column(right =>
                 {
+                    if (logoBytes is not null)
+                        right.Item().AlignRight().PaddingBottom(2).Height(20).Image(logoBytes).FitHeight();
                     right.Item().AlignRight().Text($"{firmLabel}{licPart}").FontSize(7.5f).SemiBold().FontColor("#334155");
                     if (s.ShowPdfAddresses && !string.IsNullOrWhiteSpace(s.FirmAddress))
                         right.Item().AlignRight().Text(s.FirmAddress).FontSize(6.5f).FontColor("#475569");

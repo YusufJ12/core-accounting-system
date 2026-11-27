@@ -1,10 +1,41 @@
+using System.Text.RegularExpressions;
 using CoreAccounting.Domain.Enums;
 
 namespace CoreAccounting.Application.Common.Models;
 
+public static partial class UsernameValidation
+{
+    [GeneratedRegex(@"^[a-z0-9][a-z0-9._-]{2,63}$", RegexOptions.CultureInvariant)]
+    private static partial Regex UsernameRegex();
+
+    [GeneratedRegex(@"[^a-z0-9._-]+", RegexOptions.CultureInvariant)]
+    private static partial Regex InvalidCharsRegex();
+
+    public static string DeriveFromEmail(string email)
+    {
+        var local = email.Split('@')[0].Trim().ToLowerInvariant();
+        var cleaned = InvalidCharsRegex().Replace(local, "_").Trim('.', '_', '-');
+        if (string.IsNullOrEmpty(cleaned)) cleaned = "user";
+        if (cleaned.Length < 3) cleaned += "_usr";
+        return cleaned.Length > 56 ? cleaned[..56] : cleaned;
+    }
+
+    public static bool TryNormalize(string? raw, out string normalized, out string? error)
+    {
+        normalized = (raw ?? string.Empty).Trim().ToLowerInvariant();
+        if (!UsernameRegex().IsMatch(normalized))
+        {
+            error = "Username harus 3-64 karakter (huruf kecil, angka, titik, garis bawah, atau tanda hubung, tanpa spasi atau @).";
+            return false;
+        }
+        error = null;
+        return true;
+    }
+}
+
 public static class AvatarValidation
 {
-    private const int MaxAvatarDataUrlLength = 200_000;
+    private const int MaxAvatarDataUrlLength = 260_000;
 
     public static bool TryNormalize(string? raw, out string? normalized, out string? error)
     {
@@ -33,7 +64,7 @@ public static class AvatarValidation
     }
 }
 
-public sealed record LoginRequest(string Email, string Password);
+public sealed record LoginRequest(string Email, string Password, string? Identifier = null);
 
 public sealed record ChangeLanguageRequest(string PreferredLanguage);
 
@@ -42,7 +73,8 @@ public sealed record UpdateMyProfileRequest(
     string Email,
     string PreferredLanguage,
     string? AvatarDataUrl = null,
-    bool UpdateAvatar = false
+    bool UpdateAvatar = false,
+    string? Username = null
 );
 
 public sealed record ChangeMyPasswordRequest(
@@ -66,7 +98,8 @@ public sealed record UserProfileDto(
     SystemRole SystemRole,
     string PreferredLanguage,
     IReadOnlyList<CompanyAccessDto> Companies,
-    string? AvatarDataUrl = null
+    string? AvatarDataUrl = null,
+    string Username = ""
 );
 
 public sealed record AuthResponse(

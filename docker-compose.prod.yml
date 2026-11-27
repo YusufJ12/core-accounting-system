@@ -48,6 +48,7 @@ services:
       Jwt__Audience: CoreAccountingSystemUsers
       Cors__AllowedOrigins__0: ${FRONTEND_ORIGIN:-https://accounting.example.com}
       Seed__SampleData: ${SEED_SAMPLE_DATA:-false}
+      Seed__AdminUsername: ${SEED_ADMIN_USERNAME:-}
       Seed__AdminEmail: ${SEED_ADMIN_EMAIL:-supervisor@kkp-nusantara.id}
       Seed__AdminFullName: ${SEED_ADMIN_NAME:-Administrator Utama KKP}
       Seed__AdminPassword: ${SEED_ADMIN_PASSWORD:-Pajak#2026!}

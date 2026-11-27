@@ -20,22 +20,31 @@ interface Props {
 export function ProfileSettingsPanel({ user, language, onProfileSaved, onRefreshPublicSettings }: Props) {
   const t = getDictionary(language);
   const fullNameRef = useRef<HTMLInputElement>(null);
+  const usernameRef = useRef<HTMLInputElement>(null);
   const emailRef = useRef<HTMLInputElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [fullName, setFullName] = useState(user.fullName);
+  const [username, setUsername] = useState(user.username ?? "");
   const [email, setEmail] = useState(user.email);
   const [preferredLanguage, setPreferredLanguage] = useState<Language>(user.preferredLanguage);
   const [avatarDataUrl, setAvatarDataUrl] = useState<string | null>(user.avatarDataUrl ?? null);
   const [nameTouched, setNameTouched] = useState(false);
+  const [usernameTouched, setUsernameTouched] = useState(false);
   const [emailTouched, setEmailTouched] = useState(false);
   const [nameErr, setNameErr] = useState("");
+  const [usernameErr, setUsernameErr] = useState("");
   const [emailErr, setEmailErr] = useState("");
   const [profileSaving, setProfileSaving] = useState(false);
   const [profileStatus, setProfileStatus] = useState("");
   const [profileError, setProfileError] = useState("");
 
   const validateName = (val: string) => (!val.trim() ? t.settings.requiredField : "");
+  const validateUsername = (val: string) => {
+    const clean = val.trim().toLowerCase();
+    if (!clean) return t.settings.requiredField;
+    return /^[a-z0-9][a-z0-9._-]{2,63}$/.test(clean) ? "" : t.picker.invalidUsername;
+  };
   const validateEmail = (val: string) =>
     !val.trim() ? t.settings.requiredField : !val.includes("@") ? t.settings.invalidEmail : "";
 
@@ -56,11 +65,17 @@ export function ProfileSettingsPanel({ user, language, onProfileSaved, onRefresh
   const handleProfileSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const nErr = validateName(fullName);
+    const uErr = validateUsername(username);
     const eErr = validateEmail(email);
     setNameErr(nErr);
+    setUsernameErr(uErr);
     setEmailErr(eErr);
     if (nErr) {
       fullNameRef.current?.focus();
+      return;
+    }
+    if (uErr) {
+      usernameRef.current?.focus();
       return;
     }
     if (eErr) {
@@ -76,6 +91,7 @@ export function ProfileSettingsPanel({ user, language, onProfileSaved, onRefresh
         method: "PUT",
         body: JSON.stringify({
           fullName,
+          username: username.trim().toLowerCase(),
           email,
           preferredLanguage,
           avatarDataUrl,
@@ -179,6 +195,38 @@ export function ProfileSettingsPanel({ user, language, onProfileSaved, onRefresh
           </div>
 
           <div>
+            <label htmlFor="prof-username" className="block font-medium text-[#334155] mb-1">
+              {t.picker.usernameLabel} <span aria-hidden="true">*</span>
+            </label>
+            <input
+              ref={usernameRef}
+              id="prof-username"
+              name="username"
+              type="text"
+              required
+              autoComplete="username"
+              spellCheck={false}
+              autoCorrect="off"
+              autoCapitalize="none"
+              aria-invalid={usernameErr ? "true" : undefined}
+              aria-describedby={usernameErr ? "prof-uname-err" : "prof-uname-hint"}
+              value={username}
+              onChange={(e) => {
+                setUsername(e.target.value.toLowerCase());
+                setUsernameTouched(true);
+                if (usernameErr) setUsernameErr("");
+                if (profileStatus) setProfileStatus("");
+              }}
+              onBlur={() => {
+                if (usernameTouched) setUsernameErr(validateUsername(username));
+              }}
+              className="w-full h-9 px-2.5 border border-[#cbd5e1] rounded-md font-mono-num text-[#0f172a]"
+            />
+            <span id="prof-uname-hint" className="block mt-0.5 text-[11px] text-[#475569]">{t.picker.usernameHint}</span>
+            {usernameErr && <span id="prof-uname-err" className="block mt-1 text-[#b91c1c]">{usernameErr}</span>}
+          </div>
+
+          <div>
             <label htmlFor="prof-email" className="block font-medium text-[#334155] mb-1">
               {t.settings.emailLabel} <span aria-hidden="true">*</span>
             </label>
@@ -188,7 +236,7 @@ export function ProfileSettingsPanel({ user, language, onProfileSaved, onRefresh
               name="email"
               type="email"
               required
-              autoComplete="username"
+              autoComplete="email"
               spellCheck={false}
               autoCorrect="off"
               autoCapitalize="none"

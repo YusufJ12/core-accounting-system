@@ -40,6 +40,7 @@ public sealed class CoreAccountingDbContext(DbContextOptions<CoreAccountingDbCon
             entity.ToTable("users");
             entity.HasKey(x => x.Id);
             entity.Property(x => x.Id).HasColumnName("id");
+            entity.Property(x => x.Username).HasColumnName("username").HasMaxLength(64).IsRequired();
             entity.Property(x => x.Email).HasColumnName("email").HasMaxLength(200).IsRequired();
             entity.Property(x => x.FullName).HasColumnName("full_name").HasMaxLength(200).IsRequired();
             entity.Property(x => x.PasswordHash).HasColumnName("password_hash").HasMaxLength(255).IsRequired();
@@ -50,6 +51,7 @@ public sealed class CoreAccountingDbContext(DbContextOptions<CoreAccountingDbCon
             entity.Property(x => x.IsActive).HasColumnName("is_active");
             entity.Property(x => x.CreatedAt).HasColumnName("created_at");
             entity.Property(x => x.LastLoginAt).HasColumnName("last_login_at");
+            entity.HasIndex(x => x.Username).IsUnique();
             entity.HasIndex(x => x.Email).IsUnique();
         });
 

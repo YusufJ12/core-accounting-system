@@ -57,5 +57,7 @@ public static class RlsSchemaInitializer
         await Phase7SchemaMigrator.EnsureTablesAndRlsAsync(db, ct);
         await Phase10SchemaMigrator.EnsureColumnsAsync(db, ct);
         await Phase11SchemaMigrator.EnsureColumnsAsync(db, ct);
+        await Phase15SchemaMigrator.EnsureColumnsAsync(db, ct);
+        await Phase16SchemaMigrator.EnsureColumnsAsync(db, ct);
     }
 }
