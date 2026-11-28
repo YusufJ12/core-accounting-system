@@ -6,7 +6,9 @@ import { WorkspaceShell } from "@/components/WorkspaceShell";
 import { AlertBanner } from "@/components/ui/AlertBanner";
 import { AccountCombobox } from "@/components/ui/AccountCombobox";
 import { AmountInput } from "@/components/ui/AmountInput";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { SearchableSelect } from "@/components/ui/SearchableSelect";
+import { useToast } from "@/context/ToastContext";
 import { apiFetch } from "@/lib/api";
 import { formatIdr, parseAmountInput } from "@/lib/format";
 import { useWorkspace } from "@/context/WorkspaceContext";
@@ -15,6 +17,7 @@ import type { AccountDto, InventoryClosingOverviewDto } from "@/types/accounting
 
 export default function InventoryClosingsPage() {
   const { user, activeCompanyId, fiscalYear, language } = useWorkspace();
+  const { showToast } = useToast();
   const t = getDictionary(language);
   const isInternal = user?.originType === "InternalFirm";
 
@@ -25,24 +28,18 @@ export default function InventoryClosingsPage() {
   const [cogsAccountId, setCogsAccountId] = useState("");
   const [endingStock, setEndingStock] = useState("");
   const [notes, setNotes] = useState("");
+  const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
   const loadData = async () => {
     if (!activeCompanyId) return;
     const [ov, accs] = await Promise.all([
-      apiFetch<InventoryClosingOverviewDto>(`/inventory-closings?year=${fiscalYear}&asOfMonth=${month}`, {
-        companyId: activeCompanyId,
-      }),
+      apiFetch<InventoryClosingOverviewDto>(`/inventory-closings?year=${fiscalYear}&asOfMonth=${month}`, { companyId: activeCompanyId }),
       apiFetch<AccountDto[]>("/accounts", { companyId: activeCompanyId }),
     ]);
     setOverview(ov);
-    const cogs = accs.filter(
-      (a) =>
-        !a.isHeader &&
-        a.isActive &&
-        (a.reportSection.startsWith("Cogs") || a.reportSection === "GeneralAdminExpense")
-    );
+    const cogs = accs.filter((a) => !a.isHeader && a.isActive && (a.reportSection.startsWith("Cogs") || a.reportSection === "GeneralAdminExpense"));
     setCogsAccounts(cogs);
     setInventoryAccountId((prev) => (ov.inventoryAccounts.some((x) => x.accountId === prev) ? prev : ov.inventoryAccounts[0]?.accountId ?? ""));
     setCogsAccountId((prev) => (cogs.some((x) => x.id === prev) ? prev : cogs[0]?.id ?? ""));
@@ -52,29 +49,20 @@ export default function InventoryClosingsPage() {
     if (!activeCompanyId || !isInternal) return;
     let active = true;
     Promise.all([
-      apiFetch<InventoryClosingOverviewDto>(`/inventory-closings?year=${fiscalYear}&asOfMonth=${month}`, {
-        companyId: activeCompanyId,
-      }),
+      apiFetch<InventoryClosingOverviewDto>(`/inventory-closings?year=${fiscalYear}&asOfMonth=${month}`, { companyId: activeCompanyId }),
       apiFetch<AccountDto[]>("/accounts", { companyId: activeCompanyId }),
     ])
       .then(([ov, accs]) => {
         if (!active) return;
         setOverview(ov);
-        const cogs = accs.filter(
-          (a) =>
-            !a.isHeader &&
-            a.isActive &&
-            (a.reportSection.startsWith("Cogs") || a.reportSection === "GeneralAdminExpense")
-        );
+        const cogs = accs.filter((a) => !a.isHeader && a.isActive && (a.reportSection.startsWith("Cogs") || a.reportSection === "GeneralAdminExpense"));
         setCogsAccounts(cogs);
         setInventoryAccountId(ov.inventoryAccounts[0]?.accountId ?? "");
         setCogsAccountId(cogs[0]?.id ?? "");
         setError("");
       })
       .catch((err) => active && setError(err instanceof Error ? err.message : "Error"));
-    return () => {
-      active = false;
-    };
+    return () => { active = false; };
   }, [activeCompanyId, isInternal, fiscalYear, month]);
 
   const selectedBook = useMemo(
@@ -82,13 +70,7 @@ export default function InventoryClosingsPage() {
     [overview, inventoryAccountId]
   );
   const invOptions = useMemo(
-    () =>
-      (overview?.inventoryAccounts ?? []).map((a) => ({
-        value: a.accountId,
-        code: a.accountCode,
-        label: language === "zh" ? a.nameZh : a.nameId,
-        searchText: `${a.nameId} ${a.nameZh}`,
-      })),
+    () => (overview?.inventoryAccounts ?? []).map((a) => ({ value: a.accountId, code: a.accountCode, label: language === "zh" ? a.nameZh : a.nameId, searchText: `${a.nameId} ${a.nameZh}` })),
     [overview, language]
   );
 
@@ -103,17 +85,11 @@ export default function InventoryClosingsPage() {
       await apiFetch("/inventory-closings", {
         method: "POST",
         companyId: activeCompanyId,
-        body: JSON.stringify({
-          year: fiscalYear,
-          month,
-          inventoryAccountId,
-          cogsAccountId,
-          endingStockValue: parseAmountInput(endingStock),
-          notes,
-        }),
+        body: JSON.stringify({ year: fiscalYear, month, inventoryAccountId, cogsAccountId, endingStockValue: parseAmountInput(endingStock), notes }),
       });
       setEndingStock("");
       setNotes("");
+      showToast(t.auditUx.invSavedToast, "success");
       await loadData();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Error");
@@ -122,20 +98,26 @@ export default function InventoryClosingsPage() {
     }
   };
 
-  const handleDelete = async (id: string) => {
-    if (!activeCompanyId) return;
+  const executeDelete = async () => {
+    if (!activeCompanyId || !pendingDeleteId) return;
+    setBusy(true);
     try {
-      await apiFetch(`/inventory-closings/${id}`, { method: "DELETE", companyId: activeCompanyId });
+      await apiFetch(`/inventory-closings/${pendingDeleteId}`, { method: "DELETE", companyId: activeCompanyId });
+      setPendingDeleteId(null);
+      showToast(t.auditUx.invDeletedToast, "success");
       await loadData();
     } catch (err) {
+      setPendingDeleteId(null);
       setError(err instanceof Error ? err.message : "Error");
+    } finally {
+      setBusy(false);
     }
   };
 
   if (!isInternal) {
     return (
       <WorkspaceShell>
-        <div className="p-4 bg-white border border-[#e2e8f0] rounded-md text-xs text-[#b91c1c]">{t.common.forbidden}</div>
+        <AlertBanner tone="error">{t.common.forbidden}</AlertBanner>
       </WorkspaceShell>
     );
   }
@@ -160,58 +142,26 @@ export default function InventoryClosingsPage() {
             </div>
             <div>
               <label htmlFor="ic-inv" className="block font-medium mb-1">{t.inventoryClosing.invAccount}</label>
-              <SearchableSelect
-                id="ic-inv"
-                required
-                size="md"
-                options={invOptions}
-                value={inventoryAccountId}
-                onChange={setInventoryAccountId}
-                language={language}
-                dropdownMinWidth={260}
-              />
+              <SearchableSelect id="ic-inv" required size="md" options={invOptions} value={inventoryAccountId} onChange={setInventoryAccountId} language={language} dropdownMinWidth={260} />
             </div>
             <div>
               <label htmlFor="ic-cogs" className="block font-medium mb-1">{t.inventoryClosing.cogsAccount}</label>
-              <AccountCombobox
-                id="ic-cogs"
-                size="md"
-                accounts={cogsAccounts}
-                value={cogsAccountId}
-                onChange={setCogsAccountId}
-                language={language}
-                className="w-full"
-              />
+              <AccountCombobox id="ic-cogs" size="md" accounts={cogsAccounts} value={cogsAccountId} onChange={setCogsAccountId} language={language} className="w-full" />
             </div>
             <div>
               <label htmlFor="ic-end" className="block font-medium mb-1">{t.inventoryClosing.endingVal}</label>
-              <AmountInput
-                id="ic-end"
-                required
-                value={endingStock}
-                onChange={setEndingStock}
-                placeholder="880.000.000"
-                className="w-full h-9 px-2 border border-[#cbd5e1] rounded-md text-right font-mono-num bg-white"
-              />
+              <AmountInput id="ic-end" required value={endingStock} onChange={setEndingStock} placeholder="880.000.000" className="w-full h-9 px-2 border border-[#cbd5e1] rounded-md text-right font-mono-num bg-white" />
             </div>
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
             <div className="flex flex-wrap items-center gap-4 text-[#334155]">
-              <span>
-                {t.inventoryClosing.bookVal}: <strong className="font-mono-num text-[#0f172a]">{formatIdr(selectedBook)}</strong>
-              </span>
+              <span>{t.inventoryClosing.bookVal}: <strong className="font-mono-num text-[#0f172a]">{formatIdr(selectedBook)}</strong></span>
               {endingStock && (
-                <span>
-                  {t.inventoryClosing.estAdjustment}:{" "}
-                  <strong className={`font-mono-num ${previewDelta < 0 ? "text-[#b91c1c]" : "text-[#0f766e]"}`}>
-                    {formatIdr(previewDelta)}
-                  </strong>
-                </span>
+                <span>{t.inventoryClosing.estAdjustment}: <strong className={`font-mono-num ${previewDelta < 0 ? "text-[#b91c1c]" : "text-[#0f766e]"}`}>{formatIdr(previewDelta)}</strong></span>
               )}
             </div>
-
-            <button type="submit" disabled={busy || !inventoryAccountId} className="inline-flex items-center gap-1.5 h-9 px-3 rounded-md bg-[#1e3a8a] text-white font-semibold">
+            <button type="submit" disabled={busy || !inventoryAccountId} className="inline-flex items-center gap-1.5 h-9 px-3 rounded-md bg-[#1e3a8a] text-white font-semibold disabled:opacity-50">
               <Save className="w-3.5 h-3.5" aria-hidden="true" />
               <span>{t.inventoryClosing.postBtn}</span>
             </button>
@@ -234,9 +184,7 @@ export default function InventoryClosingsPage() {
             </thead>
             <tbody>
               {(overview?.history ?? []).length === 0 ? (
-                <tr>
-                  <td colSpan={8} className="text-center py-6 text-[#475569]">{t.inventoryClosing.emptyHistory}</td>
-                </tr>
+                <tr><td colSpan={8} className="text-center py-6 text-[#475569]">{t.inventoryClosing.emptyHistory}</td></tr>
               ) : (
                 (overview?.history ?? []).map((h) => (
                   <tr key={h.id}>
@@ -245,12 +193,10 @@ export default function InventoryClosingsPage() {
                     <td>{h.cogsAccountCode} - {h.cogsAccountNameId}</td>
                     <td className="text-right font-mono-num">{formatIdr(h.openingBookValue)}</td>
                     <td className="text-right font-mono-num">{formatIdr(h.endingStockValue)}</td>
-                    <td className={`text-right font-mono-num font-medium ${h.adjustmentAmount < 0 ? "text-[#b91c1c]" : "text-[#0f766e]"}`}>
-                      {formatIdr(h.adjustmentAmount)}
-                    </td>
+                    <td className={`text-right font-mono-num font-medium ${h.adjustmentAmount < 0 ? "text-[#b91c1c]" : "text-[#0f766e]"}`}>{formatIdr(h.adjustmentAmount)}</td>
                     <td className="font-mono-num text-[#1e3a8a]">{h.journalNumber ?? "-"}</td>
                     <td>
-                      <button type="button" aria-label={t.journals.deleteBtn} onClick={() => void handleDelete(h.id)} className="p-1 text-[#b91c1c] hover:bg-red-50 rounded">
+                      <button type="button" aria-label={t.journals.deleteBtn} onClick={() => setPendingDeleteId(h.id)} className="p-1 text-[#b91c1c] hover:bg-red-50 rounded">
                         <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                       </button>
                     </td>
@@ -260,6 +206,17 @@ export default function InventoryClosingsPage() {
             </tbody>
           </table>
         </div>
+
+        <ConfirmDialog
+          open={pendingDeleteId !== null}
+          title={t.auditUx.confirmDeleteInvTitle}
+          message={t.auditUx.confirmDeleteInvMsg}
+          confirmLabel={t.ux.confirmProceed}
+          cancelLabel={t.companies.cancel}
+          busy={busy}
+          onCancel={() => setPendingDeleteId(null)}
+          onConfirm={() => void executeDelete()}
+        />
       </div>
     </WorkspaceShell>
   );

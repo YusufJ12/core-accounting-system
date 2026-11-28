@@ -47,5 +47,6 @@ public sealed record UpdateUserMasterRequest(
     IReadOnlyList<UserCompanyAssignmentRequest> CompanyAccesses,
     string? AvatarDataUrl = null,
     bool UpdateAvatar = false,
-    string? Username = null
+    string? Username = null,
+    SystemRole? SystemRole = null
 );

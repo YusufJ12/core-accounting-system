@@ -1,9 +1,9 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
-import { Plus } from "lucide-react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { Pencil, Plus } from "lucide-react";
 import { WorkspaceShell } from "@/components/WorkspaceShell";
-import { ModalShell } from "@/components/ui/ModalShell";
+import { ProjectFormDialog } from "@/components/projects/ProjectFormDialog";
 import { AlertBanner } from "@/components/ui/AlertBanner";
 import { apiFetch } from "@/lib/api";
 import { useWorkspace } from "@/context/WorkspaceContext";
@@ -17,16 +17,10 @@ export default function ProjectsPage() {
 
   const [projects, setProjects] = useState<CompanyProjectDto[]>([]);
   const [loadedCompanyId, setLoadedCompanyId] = useState<string | null>(null);
+  const [searchTerm, setSearchTerm] = useState("");
   const [error, setError] = useState("");
-
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<CompanyProjectDto | null>(null);
-  const [code, setCode] = useState("");
-  const [nameId, setNameId] = useState("");
-  const [nameZh, setNameZh] = useState("");
-  const [category, setCategory] = useState("Kavling");
-  const [formError, setFormError] = useState("");
-  const [saving, setSaving] = useState(false);
 
   const loadProjects = useCallback(async () => {
     if (!activeCompanyId) return;
@@ -54,58 +48,20 @@ export default function ProjectsPage() {
         if (!active) return;
         setError(err instanceof Error ? err.message : "Error");
       });
-    return () => {
-      active = false;
-    };
+    return () => { active = false; };
   }, [activeCompanyId]);
 
-  const openModal = (item: CompanyProjectDto | null) => {
-    setEditing(item);
-    setCode(item?.code ?? "");
-    setNameId(item?.nameId ?? "");
-    setNameZh(item?.nameZh ?? "");
-    setCategory(item?.category ?? "Proyek");
-    setFormError("");
-    setModalOpen(true);
-  };
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!activeCompanyId) return;
-    setSaving(true);
-    setFormError("");
-    try {
-      if (editing) {
-        await apiFetch(`/projects/${editing.id}`, {
-          method: "PUT",
-          companyId: activeCompanyId,
-          body: JSON.stringify({
-            nameId,
-            nameZh: nameZh.trim() || null,
-            category,
-            isActive: editing.isActive,
-          }),
-        });
-      } else {
-        await apiFetch("/projects", {
-          method: "POST",
-          companyId: activeCompanyId,
-          body: JSON.stringify({
-            code,
-            nameId,
-            nameZh: nameZh.trim() || null,
-            category,
-          }),
-        });
-      }
-      await loadProjects();
-      setModalOpen(false);
-    } catch (err) {
-      setFormError(err instanceof Error ? err.message : "Error");
-    } finally {
-      setSaving(false);
-    }
-  };
+  const filtered = useMemo(() => {
+    const q = searchTerm.trim().toLowerCase();
+    if (!q) return projects;
+    return projects.filter(
+      (p) =>
+        p.code.toLowerCase().includes(q) ||
+        p.nameId.toLowerCase().includes(q) ||
+        (p.nameZh ?? "").toLowerCase().includes(q) ||
+        p.category.toLowerCase().includes(q)
+    );
+  }, [projects, searchTerm]);
 
   const loading = Boolean(activeCompanyId && loadedCompanyId !== activeCompanyId && !error);
 
@@ -120,7 +76,7 @@ export default function ProjectsPage() {
           {isInternal && activeCompanyId && (
             <button
               type="button"
-              onClick={() => openModal(null)}
+              onClick={() => { setEditing(null); setModalOpen(true); }}
               className="inline-flex items-center gap-1.5 h-9 px-3 rounded-md bg-[#1e3a8a] hover:bg-[#172554] text-white text-xs font-semibold"
             >
               <Plus className="w-4 h-4" aria-hidden="true" />
@@ -129,13 +85,24 @@ export default function ProjectsPage() {
           )}
         </div>
 
+        <search className="bg-white border border-[#e2e8f0] rounded-md p-3 text-xs">
+          <label htmlFor="projects-search" className="sr-only">{t.auditUx.searchProjectsPlaceholder}</label>
+          <input
+            id="projects-search"
+            type="search"
+            spellCheck={false}
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            placeholder={t.auditUx.searchProjectsPlaceholder}
+            className="w-full max-w-md h-9 px-3 border border-[#cbd5e1] rounded-md"
+          />
+        </search>
+
         {error && <AlertBanner tone="error">{error}</AlertBanner>}
 
         <div tabIndex={0} role="region" aria-labelledby="projects-table-title" className="table-wrapper">
           <table className="fin-table fin-table-responsive">
-            <caption id="projects-table-title" className="sr-only">
-              {t.projects.title}
-            </caption>
+            <caption id="projects-table-title" className="sr-only">{t.projects.title}</caption>
             <thead>
               <tr>
                 <th scope="col">{t.projects.code}</th>
@@ -148,32 +115,18 @@ export default function ProjectsPage() {
             </thead>
             <tbody>
               {loading ? (
-                <tr>
-                  <td colSpan={isInternal ? 6 : 5} className="text-center py-6 text-[#475569]">
-                    {t.common.loading}
-                  </td>
-                </tr>
-              ) : projects.length === 0 ? (
-                <tr>
-                  <td colSpan={isInternal ? 6 : 5} className="text-center py-6 text-[#475569]">
-                    {t.projects.empty}
-                  </td>
-                </tr>
+                <tr><td colSpan={isInternal ? 6 : 5} className="text-center py-6 text-[#475569]">{t.common.loading}</td></tr>
+              ) : filtered.length === 0 ? (
+                <tr><td colSpan={isInternal ? 6 : 5} className="text-center py-6 text-[#475569]">{projects.length === 0 ? t.projects.empty : t.picker.noMatch}</td></tr>
               ) : (
-                projects.map((p) => (
-                  <tr key={p.id}>
-                    <td data-label={t.projects.code} className="font-mono-num font-semibold text-[#1e3a8a]">
-                      {p.code}
-                    </td>
-                    <td data-label={t.projects.nameId} className="font-medium text-[#0f172a]">
-                      {p.nameId}
-                    </td>
-                    <td data-label={t.projects.nameZh} className="text-[#475569]">
-                      {p.nameZh ?? "-"}
-                    </td>
+                filtered.map((p) => (
+                  <tr key={p.id} className={!p.isActive ? "opacity-60" : undefined}>
+                    <td data-label={t.projects.code} className="font-mono-num font-semibold text-[#1e3a8a]">{p.code}</td>
+                    <td data-label={t.projects.nameId} className="font-medium text-[#0f172a]">{p.nameId}</td>
+                    <td data-label={t.projects.nameZh} className="text-[#475569]">{p.nameZh ?? "-"}</td>
                     <td data-label={t.projects.category}>{p.category}</td>
                     <td data-label={t.coa.status}>
-                      <span className="px-2 py-0.5 rounded text-[11px] bg-teal-50 text-[#0f766e] border border-teal-200 font-medium">
+                      <span className={`px-2 py-0.5 rounded text-[11px] font-medium border ${p.isActive ? "bg-teal-50 text-[#0f766e] border-teal-200" : "bg-slate-100 text-[#64748b] border-[#cbd5e1]"}`}>
                         {p.isActive ? t.coa.active : t.coa.inactive}
                       </span>
                     </td>
@@ -181,10 +134,11 @@ export default function ProjectsPage() {
                       <td data-label={t.periods.action}>
                         <button
                           type="button"
-                          onClick={() => openModal(p)}
-                          className="px-2 py-1 rounded text-[11px] font-semibold border border-[#cbd5e1] bg-white hover:bg-[#f1f5f9]"
+                          onClick={() => { setEditing(p); setModalOpen(true); }}
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded text-[11px] font-semibold border border-[#cbd5e1] bg-white hover:bg-[#f1f5f9]"
                         >
-                          Edit
+                          <Pencil className="w-3 h-3" aria-hidden="true" />
+                          <span>{t.masterUx.editBtn}</span>
                         </button>
                       </td>
                     )}
@@ -195,89 +149,17 @@ export default function ProjectsPage() {
           </table>
         </div>
 
-        <ModalShell
-          open={modalOpen}
-          onClose={() => setModalOpen(false)}
-          size="md"
-          closeLabel={t.companies.cancel}
-          title={editing ? t.projects.editProject : t.projects.addProject}
-          footer={
-            <>
-              <button
-                type="button"
-                onClick={() => setModalOpen(false)}
-                className="h-9 px-3 rounded-md border border-[#cbd5e1] text-[#334155]"
-              >
-                {t.companies.cancel}
-              </button>
-              <button
-                type="submit"
-                form="project-form"
-                disabled={saving}
-                className="h-9 px-4 rounded-md bg-[#1e3a8a] text-white font-semibold"
-              >
-                {t.projects.save}
-              </button>
-            </>
-          }
-        >
-          <form id="project-form" onSubmit={handleSubmit} className="space-y-3">
-            {formError && <AlertBanner tone="error">{formError}</AlertBanner>}
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label htmlFor="pr-code" className="block font-medium text-[#334155] mb-1">
-                  {t.projects.code} *
-                </label>
-                <input
-                  id="pr-code"
-                  required
-                  disabled={Boolean(editing)}
-                  autoCorrect="off"
-                  autoCapitalize="none"
-                  spellCheck={false}
-                  value={code}
-                  onChange={(e) => setCode(e.target.value.toUpperCase())}
-                  className="w-full h-9 px-2.5 border border-[#cbd5e1] rounded-md font-mono-num disabled:bg-[#f1f5f9]"
-                />
-              </div>
-              <div>
-                <label htmlFor="pr-cat" className="block font-medium text-[#334155] mb-1">
-                  {t.projects.category}
-                </label>
-                <input
-                  id="pr-cat"
-                  required
-                  value={category}
-                  onChange={(e) => setCategory(e.target.value)}
-                  className="w-full h-9 px-2.5 border border-[#cbd5e1] rounded-md"
-                />
-              </div>
-            </div>
-            <div>
-              <label htmlFor="pr-name-id" className="block font-medium text-[#334155] mb-1">
-                {t.projects.nameId} *
-              </label>
-              <input
-                id="pr-name-id"
-                required
-                value={nameId}
-                onChange={(e) => setNameId(e.target.value)}
-                className="w-full h-9 px-2.5 border border-[#cbd5e1] rounded-md"
-              />
-            </div>
-            <div>
-              <label htmlFor="pr-name-zh" className="block font-medium text-[#334155] mb-1">
-                {t.projects.nameZh}
-              </label>
-              <input
-                id="pr-name-zh"
-                value={nameZh}
-                onChange={(e) => setNameZh(e.target.value)}
-                className="w-full h-9 px-2.5 border border-[#cbd5e1] rounded-md"
-              />
-            </div>
-          </form>
-        </ModalShell>
+        {activeCompanyId && (
+          <ProjectFormDialog
+            key={`${modalOpen}-${editing?.id ?? "new"}`}
+            open={modalOpen}
+            editing={editing}
+            companyId={activeCompanyId}
+            language={language}
+            onClose={() => setModalOpen(false)}
+            onSaved={loadProjects}
+          />
+        )}
       </div>
     </WorkspaceShell>
   );

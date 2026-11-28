@@ -59,6 +59,20 @@ public sealed record CreateFixedAssetRequest(
     Guid DepExpenseAccountId,
     Guid? ProjectId);
 
+public sealed record UpdateFixedAssetRequest(
+    string NameId,
+    string NameZh,
+    Guid DepreciationGroupId,
+    DepreciationMethod DepreciationMethod,
+    AssetCostAllocation Allocation,
+    DateOnly AcquisitionDate,
+    decimal AcquisitionCost,
+    decimal SalvageValue,
+    Guid AssetAccountId,
+    Guid AccumDepAccountId,
+    Guid DepExpenseAccountId,
+    Guid? ProjectId);
+
 public sealed record RunMonthlyDepreciationRequest(int Year, int Month);
 
 public sealed record RunDepreciationResultDto(

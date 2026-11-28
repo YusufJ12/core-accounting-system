@@ -238,11 +238,17 @@ public static class PeriodAndAuditEndpoints
         });
 
         var audit = app.MapGroup("/api/audit-logs").RequireAuthorization();
-        audit.MapGet("/", async (int? limit, ICurrentUserService currentUser, CoreAccountingDbContext db, CancellationToken ct) =>
+        audit.MapGet("/", async (int? limit, ICurrentUserService currentUser, ITenantContext tenantContext, CoreAccountingDbContext db, CancellationToken ct) =>
         {
             if (currentUser.OriginType == UserOriginType.ExternalClient) return Results.Forbid();
+            var companyId = tenantContext.CompanyId;
+            if (currentUser.IsInternalSupervisor)
+            {
+                tenantContext.SetBypassRls(true);
+            }
             var take = Math.Clamp(limit ?? 50, 1, 200);
             var rows = await db.AuditLogs
+                .Where(x => x.CompanyId == companyId || (currentUser.IsInternalSupervisor && x.CompanyId == null))
                 .OrderByDescending(x => x.CreatedAt)
                 .Take(take)
                 .Select(x => new AuditLogDto(

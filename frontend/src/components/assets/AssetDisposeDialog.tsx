@@ -5,22 +5,25 @@ import { AccountCombobox } from "@/components/ui/AccountCombobox";
 import { AmountInput } from "@/components/ui/AmountInput";
 import { AlertBanner } from "@/components/ui/AlertBanner";
 import { ModalShell } from "@/components/ui/ModalShell";
+import { useToast } from "@/context/ToastContext";
 import { apiFetch } from "@/lib/api";
-import { formatIdr, parseAmountInput } from "@/lib/format";
+import { defaultDateForFiscalYear, formatIdr, parseAmountInput } from "@/lib/format";
 import { getDictionary } from "@/i18n";
 import type { AccountDto, FixedAssetDto, Language } from "@/types/accounting";
 
 interface Props {
   asset: FixedAssetDto | null;
   companyId: string;
+  fiscalYear: number;
   language: Language;
   accounts: AccountDto[];
   onClose: () => void;
   onDisposed: () => void;
 }
 
-export function AssetDisposeDialog({ asset, companyId, language, accounts, onClose, onDisposed }: Props) {
+export function AssetDisposeDialog({ asset, companyId, fiscalYear, language, accounts, onClose, onDisposed }: Props) {
   const t = getDictionary(language);
+  const { showToast } = useToast();
 
   const cashBankAccs = useMemo(
     () => accounts.filter((a) => !a.isHeader && a.isActive && (a.accountTypeCode === "CASH" || a.accountTypeCode === "BANK")),
@@ -31,7 +34,7 @@ export function AssetDisposeDialog({ asset, companyId, language, accounts, onClo
     [accounts]
   );
 
-  const [disposalDate, setDisposalDate] = useState("2026-03-31");
+  const [disposalDate, setDisposalDate] = useState(() => defaultDateForFiscalYear(fiscalYear));
   const [proceedsAccountId, setProceedsAccountId] = useState(cashBankAccs[0]?.id ?? "");
   const [gainLossAccountId, setGainLossAccountId] = useState(gainLossAccs[0]?.id ?? "");
   const [proceeds, setProceeds] = useState("");
@@ -63,6 +66,7 @@ export function AssetDisposeDialog({ asset, companyId, language, accounts, onClo
           notes,
         }),
       });
+      showToast(t.auditUx.assetSavedToast, "success");
       onDisposed();
       onClose();
     } catch (err) {
@@ -78,20 +82,12 @@ export function AssetDisposeDialog({ asset, companyId, language, accounts, onClo
       onClose={onClose}
       size="md"
       closeLabel={t.companies.cancel}
-      title={
-        <span>
-          {t.fixedAssets.disposeTitle}: <span className="font-mono-num text-[#1e3a8a]">{asset.assetCode}</span>
-        </span>
-      }
+      title={<span>{t.fixedAssets.disposeTitle}: <span className="font-mono-num text-[#1e3a8a]">{asset.assetCode}</span></span>}
       bodyClassName="overflow-y-auto overflow-x-visible"
       footer={
         <>
-          <button type="button" onClick={onClose} className="h-9 px-3 rounded-md border border-[#cbd5e1] bg-white">
-            {t.companies.cancel}
-          </button>
-          <button type="submit" form="asset-dispose-form" disabled={busy} className="h-9 px-4 rounded-md bg-[#b91c1c] text-white font-semibold">
-            {t.fixedAssets.disposeBtn}
-          </button>
+          <button type="button" onClick={onClose} className="h-9 px-3 rounded-md border border-[#cbd5e1] bg-white">{t.companies.cancel}</button>
+          <button type="submit" form="asset-dispose-form" disabled={busy} className="h-9 px-4 rounded-md bg-[#b91c1c] text-white font-semibold disabled:opacity-50">{t.fixedAssets.disposeBtn}</button>
         </>
       }
     >
@@ -110,40 +106,22 @@ export function AssetDisposeDialog({ asset, companyId, language, accounts, onClo
           </div>
           <div>
             <label htmlFor="disp-proceeds" className="block font-medium mb-1">{t.fixedAssets.proceedsAmt}</label>
-            <AmountInput
-              id="disp-proceeds"
-              value={proceeds}
-              onChange={setProceeds}
-              className="w-full h-9 px-2 text-right font-mono-num border border-[#cbd5e1] rounded-md bg-white"
-            />
+            <AmountInput id="disp-proceeds" value={proceeds} onChange={setProceeds} className="w-full h-9 px-2 text-right font-mono-num border border-[#cbd5e1] rounded-md bg-white" />
           </div>
           <div>
             <label htmlFor="disp-proc-acc" className="block font-medium mb-1">{t.fixedAssets.proceedsAcc}</label>
-            <AccountCombobox
-              id="disp-proc-acc"
-              size="md"
-              accounts={cashBankAccs}
-              value={proceedsAccountId}
-              onChange={setProceedsAccountId}
-              language={language}
-              className="w-full"
-            />
+            <AccountCombobox id="disp-proc-acc" size="md" accounts={cashBankAccs} value={proceedsAccountId} onChange={setProceedsAccountId} language={language} className="w-full" />
           </div>
           <div>
             <label htmlFor="disp-gl-acc" className="block font-medium mb-1">{t.fixedAssets.gainLossAcc}</label>
-            <AccountCombobox
-              id="disp-gl-acc"
-              size="md"
-              accounts={gainLossAccs}
-              value={gainLossAccountId}
-              onChange={setGainLossAccountId}
-              language={language}
-              className="w-full"
-            />
+            <AccountCombobox id="disp-gl-acc" size="md" accounts={gainLossAccs} value={gainLossAccountId} onChange={setGainLossAccountId} language={language} className="w-full" />
           </div>
         </div>
 
-        <input type="text" placeholder={t.journals.description} value={notes} onChange={(e) => setNotes(e.target.value)} className="w-full h-9 px-2 border border-[#cbd5e1] rounded-md" />
+        <div>
+          <label htmlFor="disp-notes" className="block font-medium mb-1">{t.journals.description}</label>
+          <input id="disp-notes" type="text" placeholder={t.journals.description} value={notes} onChange={(e) => setNotes(e.target.value)} className="w-full h-9 px-2 border border-[#cbd5e1] rounded-md" />
+        </div>
 
         <div className="p-2.5 rounded bg-[#eff6ff] border border-[#bfdbfe] flex justify-between">
           <span>{t.fixedAssets.estGainLoss}:</span>

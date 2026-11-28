@@ -39,6 +39,10 @@ public static class AuthEndpoints
                 return Results.Unauthorized();
             }
 
+            if (string.IsNullOrWhiteSpace(user.Username))
+            {
+                user.Username = UsernameValidation.DeriveFromEmail(user.Email);
+            }
             user.LastLoginAt = DateTimeOffset.UtcNow;
             await db.SaveChangesAsync(ct);
 
@@ -76,6 +80,12 @@ public static class AuthEndpoints
                 .FirstOrDefaultAsync(u => u.Id == currentUser.UserId && u.IsActive, ct);
 
             if (user is null) return Results.Unauthorized();
+
+            if (string.IsNullOrWhiteSpace(user.Username))
+            {
+                user.Username = UsernameValidation.DeriveFromEmail(user.Email);
+                await db.SaveChangesAsync(ct);
+            }
 
             var companies = await BuildAccessibleCompaniesAsync(db, user, ct);
             return Results.Ok(new UserProfileDto(
@@ -148,6 +158,10 @@ public static class AuthEndpoints
                 }
                 user.Username = uname;
             }
+            else if (string.IsNullOrWhiteSpace(user.Username))
+            {
+                user.Username = UsernameValidation.DeriveFromEmail(email);
+            }
 
             var oldName = user.FullName;
             if (req.UpdateAvatar)
@@ -172,7 +186,7 @@ public static class AuthEndpoints
                 Action = "USER_PROFILE_UPDATED",
                 EntityName = "User",
                 EntityId = user.Id.ToString(),
-                Summary = $"Memperbarui profil akun ({oldName} -> {user.FullName})",
+                Summary = $"Memperbarui profil akun @{user.Username} ({oldName} -> {user.FullName})",
                 CreatedAt = DateTimeOffset.UtcNow
             });
 

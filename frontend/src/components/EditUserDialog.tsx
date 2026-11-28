@@ -1,15 +1,16 @@
 "use client";
 
 import React, { useRef, useState } from "react";
-import { ImagePlus, Pencil, Trash2 } from "lucide-react";
+import { Eye, EyeOff, ImagePlus, Pencil, Trash2 } from "lucide-react";
 import { ModalShell } from "@/components/ui/ModalShell";
 import { UserAvatar } from "@/components/ui/UserAvatar";
 import { AlertBanner } from "@/components/ui/AlertBanner";
 import { CompanyAccessMultiSelect, type CompanyAccessItem } from "@/components/users/CompanyAccessMultiSelect";
+import { useToast } from "@/context/ToastContext";
 import { apiFetch } from "@/lib/api";
 import { resizeImageToAvatarDataUrl } from "@/lib/avatar";
 import { getDictionary } from "@/i18n";
-import type { CompanyDto, Language, UserSummaryDto } from "@/types/accounting";
+import type { CompanyDto, Language, SystemRole, UserSummaryDto } from "@/types/accounting";
 
 interface Props {
   targetUser: UserSummaryDto;
@@ -21,18 +22,24 @@ interface Props {
 
 export function EditUserDialog({ targetUser, currentUserId, companies, language, onUpdated }: Props) {
   const t = getDictionary(language);
+  const { showToast } = useToast();
   const fileRef = useRef<HTMLInputElement>(null);
   const [open, setOpen] = useState(false);
 
-  const isSuper = targetUser.systemRole === "FirmOwner" || targetUser.systemRole === "FirmSupervisor";
+  const isInternal = targetUser.originType === "InternalFirm";
+  const isOwner = targetUser.systemRole === "FirmOwner";
   const isSelf = targetUser.id === currentUserId;
+  const initialInternalRole: "FirmStaff" | "FirmSupervisor" =
+    targetUser.systemRole === "FirmSupervisor" || isOwner ? "FirmSupervisor" : "FirmStaff";
 
   const [fullName, setFullName] = useState(targetUser.fullName);
   const [username, setUsername] = useState(targetUser.username ?? "");
   const [email, setEmail] = useState(targetUser.email);
   const [preferredLanguage, setPreferredLanguage] = useState<Language>(targetUser.preferredLanguage);
+  const [internalRole, setInternalRole] = useState<"FirmStaff" | "FirmSupervisor">(initialInternalRole);
   const [isActive, setIsActive] = useState(targetUser.isActive);
   const [newPassword, setNewPassword] = useState("");
+  const [showPass, setShowPass] = useState(false);
   const [avatarDataUrl, setAvatarDataUrl] = useState<string | null>(targetUser.avatarDataUrl ?? null);
   const [companyAccesses, setCompanyAccesses] = useState<CompanyAccessItem[]>(() =>
     targetUser.companyAccesses.map((a) => ({ companyId: a.companyId, companyRole: a.companyRole }))
@@ -45,8 +52,10 @@ export function EditUserDialog({ targetUser, currentUserId, companies, language,
     setUsername(targetUser.username ?? "");
     setEmail(targetUser.email);
     setPreferredLanguage(targetUser.preferredLanguage);
+    setInternalRole(targetUser.systemRole === "FirmSupervisor" || isOwner ? "FirmSupervisor" : "FirmStaff");
     setIsActive(targetUser.isActive);
     setNewPassword("");
+    setShowPass(false);
     setAvatarDataUrl(targetUser.avatarDataUrl ?? null);
     setCompanyAccesses(targetUser.companyAccesses.map((a) => ({ companyId: a.companyId, companyRole: a.companyRole })));
     setError("");
@@ -65,10 +74,15 @@ export function EditUserDialog({ targetUser, currentUserId, companies, language,
     }
   };
 
+  const effectiveIsSuper = isInternal && (isOwner || internalRole === "FirmSupervisor");
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
     setError("");
+    const nextSystemRole: SystemRole | undefined =
+      isInternal && !isOwner ? internalRole : undefined;
+
     try {
       await apiFetch(`/users/${targetUser.id}`, {
         method: "PUT",
@@ -79,12 +93,14 @@ export function EditUserDialog({ targetUser, currentUserId, companies, language,
           preferredLanguage,
           isActive,
           newPassword: newPassword.trim() || null,
-          companyAccesses,
+          companyAccesses: effectiveIsSuper ? [] : companyAccesses,
           avatarDataUrl,
           updateAvatar: true,
+          ...(nextSystemRole ? { systemRole: nextSystemRole } : {}),
         }),
       });
       await onUpdated();
+      showToast(t.picker.userSavedToast, "success");
       setOpen(false);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Error");
@@ -97,11 +113,7 @@ export function EditUserDialog({ targetUser, currentUserId, companies, language,
 
   return (
     <>
-      <button
-        type="button"
-        onClick={openModal}
-        className="inline-flex items-center gap-1 px-2 py-1 rounded text-[11px] font-medium border border-[#cbd5e1] bg-white text-[#334155] hover:bg-[#f1f5f9]"
-      >
+      <button type="button" onClick={openModal} className="inline-flex items-center gap-1 px-2 py-1 rounded text-[11px] font-medium border border-[#cbd5e1] bg-white text-[#334155] hover:bg-[#f1f5f9]">
         <Pencil className="w-3 h-3" aria-hidden="true" />
         <span>{t.settings.editUser}</span>
       </button>
@@ -114,9 +126,7 @@ export function EditUserDialog({ targetUser, currentUserId, companies, language,
         title={`${t.settings.editUser}: ${targetUser.fullName}`}
         footer={
           <>
-            <button type="button" onClick={() => setOpen(false)} className="h-9 px-3 rounded-md border border-[#cbd5e1] text-[#334155]">
-              {t.companies.cancel}
-            </button>
+            <button type="button" onClick={() => setOpen(false)} className="h-9 px-3 rounded-md border border-[#cbd5e1] text-[#334155]">{t.companies.cancel}</button>
             <button type="submit" form={formId} disabled={saving} className="h-9 px-4 rounded-md bg-[#1e3a8a] hover:bg-[#172554] text-white font-semibold disabled:opacity-60">
               {saving ? t.settings.savingBtn : t.users.saveUser}
             </button>
@@ -149,8 +159,9 @@ export function EditUserDialog({ targetUser, currentUserId, companies, language,
               <input id={`eu-name-${targetUser.id}`} name="fullName" required autoComplete="name" value={fullName} onChange={(e) => setFullName(e.target.value)} className="w-full h-9 px-2.5 border border-[#cbd5e1] rounded-md" />
             </div>
             <div>
-              <label htmlFor={`eu-uname-${targetUser.id}`} className="block font-medium text-[#334155] mb-1">{t.picker.usernameLabel} *</label>
-              <input id={`eu-uname-${targetUser.id}`} name="username" type="text" required pattern="^[a-z0-9][a-z0-9._-]{2,63}$" title={t.picker.usernameHint} autoComplete="off" spellCheck={false} autoCorrect="off" autoCapitalize="none" value={username} onChange={(e) => setUsername(e.target.value.toLowerCase())} className="w-full h-9 px-2.5 border border-[#cbd5e1] rounded-md font-mono-num" />
+              <label htmlFor={`eu-uname-${targetUser.id}`} className="block font-medium text-[#334155] mb-0.5">{t.picker.usernameLabel} *</label>
+              <span id={`eu-uhint-${targetUser.id}`} className="block text-[10px] text-[#475569] mb-1 truncate" title={t.picker.usernameHint}>{t.picker.usernameHint}</span>
+              <input id={`eu-uname-${targetUser.id}`} name="username" type="text" required pattern="^[a-z0-9][a-z0-9._-]{2,63}$" aria-describedby={`eu-uhint-${targetUser.id}`} autoComplete="off" spellCheck={false} autoCorrect="off" autoCapitalize="none" value={username} onChange={(e) => setUsername(e.target.value.toLowerCase())} className="w-full h-9 px-2.5 border border-[#cbd5e1] rounded-md font-mono-num" />
             </div>
             <div>
               <label htmlFor={`eu-email-${targetUser.id}`} className="block font-medium text-[#334155] mb-1">{t.users.email} *</label>
@@ -168,9 +179,25 @@ export function EditUserDialog({ targetUser, currentUserId, companies, language,
             </div>
             <div>
               <label htmlFor={`eu-pass-${targetUser.id}`} className="block font-medium text-[#334155] mb-1">{t.settings.newPasswordOptional}</label>
-              <input id={`eu-pass-${targetUser.id}`} name="newPassword" type="password" minLength={6} autoComplete="new-password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} className="w-full h-9 px-2.5 border border-[#cbd5e1] rounded-md" />
+              <div className="relative flex items-center">
+                <input id={`eu-pass-${targetUser.id}`} name="newPassword" type={showPass ? "text" : "password"} minLength={6} autoComplete="new-password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} className="w-full h-9 pl-2.5 pr-9 border border-[#cbd5e1] rounded-md" />
+                <button type="button" aria-pressed={showPass} aria-label={showPass ? t.settings.hidePassword : t.settings.showPassword} onClick={() => setShowPass((v) => !v)} className="absolute right-1.5 p-1 text-[#475569] hover:text-[#0f172a] rounded">
+                  {showPass ? <EyeOff className="w-4 h-4" aria-hidden="true" /> : <Eye className="w-4 h-4" aria-hidden="true" />}
+                </button>
+              </div>
             </div>
           </div>
+
+          {isInternal && !isOwner && (
+            <div>
+              <label htmlFor={`eu-role-${targetUser.id}`} className="block font-medium text-[#334155] mb-1">{t.picker.internalRoleLabel}</label>
+              <select id={`eu-role-${targetUser.id}`} disabled={isSelf} value={internalRole} onChange={(e) => setInternalRole(e.target.value as "FirmStaff" | "FirmSupervisor")} className="w-full h-9 px-2 border border-[#cbd5e1] rounded-md bg-white disabled:bg-[#f8fafc]">
+                <option value="FirmStaff">{t.roles.FirmAccountant}</option>
+                <option value="FirmSupervisor">{t.roles.FirmSupervisor}</option>
+              </select>
+              {isSelf && <span className="block mt-1 text-[11px] text-[#475569]">{t.picker.selfDemoteDisabledHint}</span>}
+            </div>
+          )}
 
           {!isSelf && (
             <div className="flex items-center gap-2">
@@ -179,15 +206,10 @@ export function EditUserDialog({ targetUser, currentUserId, companies, language,
             </div>
           )}
 
-          {!isSuper && (
-            <CompanyAccessMultiSelect
-              companies={companies}
-              originType={targetUser.originType}
-              value={companyAccesses}
-              onChange={setCompanyAccesses}
-              language={language}
-              idPrefix={`eu-${targetUser.id}`}
-            />
+          {effectiveIsSuper ? (
+            <AlertBanner tone="info">{t.picker.supervisorAutoAllNote}</AlertBanner>
+          ) : (
+            <CompanyAccessMultiSelect companies={companies} originType={targetUser.originType} value={companyAccesses} onChange={setCompanyAccesses} language={language} idPrefix={`eu-${targetUser.id}`} />
           )}
         </form>
       </ModalShell>

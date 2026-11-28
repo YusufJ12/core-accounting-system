@@ -2,7 +2,7 @@
 
 import React, { useEffect, useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ChevronDown, LogOut, SlidersHorizontal, UserCog, Users } from "lucide-react";
+import { Building2, ChevronDown, LogOut, SlidersHorizontal, UserCog, Users } from "lucide-react";
 import { UserAvatar } from "@/components/ui/UserAvatar";
 import { getDictionary } from "@/i18n";
 import type { Language, UserProfileDto } from "@/types/accounting";
@@ -50,7 +50,7 @@ export function UserProfileMenu({ user, language, isSupervisor, isExternalClient
     if (restoreFocus) triggerRef.current?.focus();
   };
 
-  const navigateSettingsTab = (tab: "profile" | "branding") => {
+  const navigateSettingsTab = (tab: "profile" | "branding" | "firmFooter") => {
     closeMenu(false);
     const url = tab === "profile" ? "/settings" : `/settings?tab=${tab}`;
     if (typeof window !== "undefined" && window.location.pathname.replace(/\/$/, "") === "/settings") {
@@ -124,7 +124,9 @@ export function UserProfileMenu({ user, language, isSupervisor, isExternalClient
         <UserAvatar fullName={user.fullName} avatarDataUrl={user.avatarDataUrl} size="sm" />
         <span className="hidden lg:flex flex-col items-start leading-tight max-w-[140px]">
           <span className="font-medium text-[#0f172a] truncate w-full text-left">{user.fullName}</span>
-          <span className="text-[10px] text-[#475569] truncate w-full text-left">{t.roles[user.originType]}</span>
+          <span className="text-[10px] text-[#475569] font-mono-num truncate w-full text-left">
+            {user.username ? `@${user.username}` : t.roles[user.originType]}
+          </span>
         </span>
         <ChevronDown className="w-3.5 h-3.5 text-[#64748b] shrink-0" aria-hidden="true" />
       </button>
@@ -165,14 +167,24 @@ export function UserProfileMenu({ user, language, isSupervisor, isExternalClient
             </button>
 
             {!isExternalClient && (
-              <button
-                type="button"
-                onClick={() => navigateSettingsTab("branding")}
-                className="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-md text-left text-[#0f172a] hover:bg-[#f8fafc]"
-              >
-                <SlidersHorizontal className="w-4 h-4 text-[#475569] shrink-0" aria-hidden="true" />
-                <span>{t.shell.appSettingsMenu}</span>
-              </button>
+              <>
+                <button
+                  type="button"
+                  onClick={() => navigateSettingsTab("branding")}
+                  className="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-md text-left text-[#0f172a] hover:bg-[#f8fafc]"
+                >
+                  <SlidersHorizontal className="w-4 h-4 text-[#475569] shrink-0" aria-hidden="true" />
+                  <span>{t.shell.appSettingsMenu}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigateSettingsTab("firmFooter")}
+                  className="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-md text-left text-[#0f172a] hover:bg-[#f8fafc]"
+                >
+                  <Building2 className="w-4 h-4 text-[#475569] shrink-0" aria-hidden="true" />
+                  <span>{t.picker.firmSettingsMenu}</span>
+                </button>
+              </>
             )}
 
             {isSupervisor && (

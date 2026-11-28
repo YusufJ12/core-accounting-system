@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { WorkspaceShell } from "@/components/WorkspaceShell";
 import { AddUserDialog } from "@/components/AddUserDialog";
 import { EditUserDialog } from "@/components/EditUserDialog";
@@ -16,6 +16,7 @@ export default function UsersPage() {
   const t = getDictionary(language);
 
   const [users, setUsers] = useState<UserSummaryDto[]>([]);
+  const [searchTerm, setSearchTerm] = useState("");
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState("");
 
@@ -50,12 +51,28 @@ export default function UsersPage() {
         if (!active) return;
         setError(err instanceof Error ? err.message : "Error");
       });
-    return () => {
-      active = false;
-    };
+    return () => { active = false; };
   }, [isSupervisor]);
 
+  const filtered = useMemo(() => {
+    const q = searchTerm.trim().toLowerCase();
+    if (!q) return users;
+    return users.filter(
+      (u) =>
+        u.fullName.toLowerCase().includes(q) ||
+        (u.username ?? "").toLowerCase().includes(q) ||
+        u.email.toLowerCase().includes(q) ||
+        u.companyAccesses.some((a) => a.companyCode.toLowerCase().includes(q) || a.companyName.toLowerCase().includes(q))
+    );
+  }, [users, searchTerm]);
+
   const loading = isSupervisor && !loaded && !error;
+
+  const getRoleBadgeLabel = (u: UserSummaryDto) => {
+    if (u.originType === "ExternalClient") return t.roles.ExternalClient;
+    if (u.systemRole === "FirmOwner" || u.systemRole === "FirmSupervisor") return t.roles.FirmSupervisor;
+    return t.roles.FirmAccountant;
+  };
 
   return (
     <WorkspaceShell>
@@ -65,22 +82,31 @@ export default function UsersPage() {
             <h1 className="text-lg font-semibold text-[#0f172a]">{t.users.title}</h1>
             <p className="text-xs text-[#475569] mt-0.5">{t.users.desc}</p>
           </div>
-          {isSupervisor && (
-            <AddUserDialog language={language} companies={companies} onCreated={loadUsers} />
-          )}
+          {isSupervisor && <AddUserDialog language={language} companies={companies} onCreated={loadUsers} />}
         </div>
 
         {!isSupervisor ? (
           <AlertBanner tone="error">{t.common.forbidden}</AlertBanner>
         ) : (
           <>
+            <search className="bg-white border border-[#e2e8f0] rounded-md p-3 text-xs">
+              <label htmlFor="users-search" className="sr-only">{t.picker.searchUsersPlaceholder}</label>
+              <input
+                id="users-search"
+                type="search"
+                spellCheck={false}
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                placeholder={t.picker.searchUsersPlaceholder}
+                className="w-full max-w-md h-9 px-3 border border-[#cbd5e1] rounded-md"
+              />
+            </search>
+
             {error && <AlertBanner tone="error">{error}</AlertBanner>}
 
             <div tabIndex={0} role="region" aria-labelledby="users-table-title" className="table-wrapper">
               <table className="fin-table fin-table-responsive">
-                <caption id="users-table-title" className="sr-only">
-                  {t.users.title}
-                </caption>
+                <caption id="users-table-title" className="sr-only">{t.users.title}</caption>
                 <thead>
                   <tr>
                     <th scope="col">{t.users.name}</th>
@@ -93,13 +119,11 @@ export default function UsersPage() {
                 </thead>
                 <tbody>
                   {loading ? (
-                    <tr>
-                      <td colSpan={6} className="text-center py-6 text-[#475569]">
-                        {t.common.loading}
-                      </td>
-                    </tr>
+                    <tr><td colSpan={6} className="text-center py-6 text-[#475569]">{t.common.loading}</td></tr>
+                  ) : filtered.length === 0 ? (
+                    <tr><td colSpan={6} className="text-center py-6 text-[#475569]">{t.picker.noMatch}</td></tr>
                   ) : (
-                    users.map((u) => {
+                    filtered.map((u) => {
                       const isSuper = u.systemRole === "FirmOwner" || u.systemRole === "FirmSupervisor";
                       return (
                         <tr key={u.id} className={!u.isActive ? "opacity-60" : undefined}>
@@ -112,52 +136,36 @@ export default function UsersPage() {
                               </div>
                             </div>
                           </td>
-                          <td data-label={t.users.email} className="font-mono-num text-[#334155]">
-                            {u.email}
-                          </td>
+                          <td data-label={t.users.email} className="font-mono-num text-[#334155]">{u.email}</td>
                           <td data-label={t.users.origin}>
                             <span
-                              className={`px-2 py-0.5 rounded text-[11px] font-semibold ${
+                              className={`px-2 py-0.5 rounded text-[11px] font-semibold border ${
                                 u.originType === "ExternalClient"
-                                  ? "bg-amber-50 text-amber-900 border border-amber-200"
-                                  : "bg-slate-100 text-[#0f172a] border border-[#cbd5e1]"
+                                  ? "bg-amber-50 text-amber-900 border-amber-200"
+                                  : isSuper
+                                  ? "bg-[#eff6ff] text-[#1e3a8a] border-[#bfdbfe]"
+                                  : "bg-slate-100 text-[#0f172a] border-[#cbd5e1]"
                               }`}
                             >
-                              {t.roles[u.originType]}
+                              {getRoleBadgeLabel(u)}
                             </span>
                           </td>
-                          <td data-label={t.users.language} className="font-mono-num uppercase">
-                            {u.preferredLanguage}
-                          </td>
+                          <td data-label={t.users.language} className="font-mono-num uppercase">{u.preferredLanguage}</td>
                           <td data-label={t.users.accessList}>
                             {isSuper ? (
                               <span className="text-[#0f766e] font-medium">{t.users.allCompanies}</span>
                             ) : (
                               <div className="flex flex-wrap gap-1">
                                 {u.companyAccesses.map((a) => (
-                                  <span
-                                    key={a.companyId}
-                                    className="px-1.5 py-0.5 rounded bg-[#f8fafc] border border-[#e2e8f0] text-[11px]"
-                                  >
-                                    <span className="font-mono-num font-semibold text-[#1e3a8a]">
-                                      {a.companyCode}
-                                    </span>{" "}
-                                    ({t.roles[a.companyRole]})
+                                  <span key={a.companyId} className="px-1.5 py-0.5 rounded bg-[#f8fafc] border border-[#e2e8f0] text-[11px]">
+                                    <span className="font-mono-num font-semibold text-[#1e3a8a]">{a.companyCode}</span> ({t.roles[a.companyRole]})
                                   </span>
                                 ))}
                               </div>
                             )}
                           </td>
                           <td data-label={t.periods.action}>
-                            {user && (
-                              <EditUserDialog
-                                targetUser={u}
-                                currentUserId={user.id}
-                                companies={companies}
-                                language={language}
-                                onUpdated={loadUsers}
-                              />
-                            )}
+                            {user && <EditUserDialog targetUser={u} currentUserId={user.id} companies={companies} language={language} onUpdated={loadUsers} />}
                           </td>
                         </tr>
                       );

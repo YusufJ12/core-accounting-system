@@ -1,6 +1,6 @@
 # PROJECT STATE — CoreAccountingSystem
 
-- **Current Phase:** Fase 1–16 Completed (`83 / 83` Items Verified, Username Login, Custom App Logo & Favicon Settings Ready)
+- **Current Phase:** Fase 1–21 Completed (`Username Edit Profile Fix, Nginx No-Cache HTML, Role/Asset CRUD & Full Audit Polish`)
 - **Stack:** `.NET 10 LTS` (`backend/`) + `Next.js 16 Static SPA` (`frontend/`) + `PostgreSQL 18.7` (`docker-compose.yml` / `docker-compose.prod.yml`)
 - **Local Ports:** PostgreSQL `127.0.0.1:5438` | Backend API `http://localhost:5180` | Frontend `http://localhost:3180`
 - **Completed in Fase 1:** Auth JWT, 2D RBAC (`InternalFirm` vs `ExternalClient`), `coreacc_app` RLS, Companies, Periods, Users, Audit Logs, Docker setup.
@@ -70,3 +70,8 @@
   - Defaulted Fixed Assets depreciation month to January and added `DELETE /api/fixed-assets/depreciation` + `Batalkan Penyusutan Bulan Ini` button with chronological validation.
 - **Completed in Fase 20 (Tax Reconciliation Save, Live SPT Waterfall & Ledger Credit Sync):**
   - Modularized `/tax-worksheets` with `TaxSummaryWaterfallCard.tsx` and `ManualAdjustmentsAndCreditsForm.tsx` (`< 260` lines each), fixed silent discarding of manual rows missing descriptions, added live Pasal 31E / SPT Induk calculation preview, 1-click ledger credit sync (`116-x`), toast feedback, and `Phase20TaxWorksheetSaveTests`.
+- **Completed in Fase 21 (Edit Profile Username Sync, Nginx No-Cache HTML & Cross-App Audit Fixes):**
+  - Added defensive `Username` backfill/display in `AuthEndpoints.cs` (`/login`, `/me`, `/profile`), synced `ProfileSettingsPanel.tsx` key cleanly on user updates in `settings/page.tsx`, added `@username` header/card badge, moved format hint above `#prof-username`, added hidden `autocomplete="username"` + toast feedback in `PasswordChangeForm.tsx`, and added `Cache-Control: no-cache` on Nginx HTML/RSC routes in `frontend/Dockerfile` (`/_next/static/` kept immutable).
+  - Upgraded `/users` (`search`, distinct role badges, Supervisor `<->` FirmStaff promotion/demotion in `UserMutationEndpoints.cs` + `EditUserDialog.tsx` with self-demotion guard, password reveal toggles in `AddUserDialog`/`EditUserDialog`), `UserProfileMenu.tsx` (`@username` + Firm Settings shortcut), and `GET /api/audit-logs` so Internal Supervisors also see global profile/user/settings logs (`CompanyId == null`).
+  - Added Fixed Asset Edit & Delete (`PUT`/`DELETE /api/fixed-assets/{id}` in `FixedAssetMutationEndpoints.cs`, `FixedAssetFormDialog.tsx`, `FixedAssetCardList.tsx`), `ConfirmDialog` for monthly depreciation rollback & inventory closing delete, `<search>` + active status toggle in `projects/page.tsx` (`ProjectFormDialog.tsx`), dynamic fiscal-year defaults + editable UMKM start year + toasts in `AddCompanyDialog`/`EditCompanyDialog`, clickable balance validation in `JournalFormModal.tsx`, and live Pasal 25 breakdown formula in `ManualAdjustmentsAndCreditsForm.tsx`.
+  - Verification: `Phase21ProfileAndSystemAuditTests` + `Phase15` + `Phase16` + `Phase5` + `Phase20` (`9/9` passed), `npm run lint` & `npm run build` (`23/23` static routes) cleanly verified.

@@ -6,8 +6,9 @@ import { AmountInput } from "@/components/ui/AmountInput";
 import { AlertBanner } from "@/components/ui/AlertBanner";
 import { ModalShell } from "@/components/ui/ModalShell";
 import { SearchableSelect } from "@/components/ui/SearchableSelect";
+import { useToast } from "@/context/ToastContext";
 import { apiFetch } from "@/lib/api";
-import { parseAmountInput } from "@/lib/format";
+import { numberToIdrInput, parseAmountInput } from "@/lib/format";
 import { getDictionary } from "@/i18n";
 import type {
   AccountDto,
@@ -15,12 +16,15 @@ import type {
   CompanyProjectDto,
   DepreciationMethod,
   FiscalDepreciationGroupDto,
+  FixedAssetDto,
   Language,
 } from "@/types/accounting";
 
 interface Props {
   open: boolean;
+  editing?: FixedAssetDto | null;
   companyId: string;
+  fiscalYear: number;
   language: Language;
   groups: FiscalDepreciationGroupDto[];
   accounts: AccountDto[];
@@ -29,9 +33,12 @@ interface Props {
   onSaved: () => void;
 }
 
-export function FixedAssetFormDialog({ open, companyId, language, groups, accounts, projects, onClose, onSaved }: Props) {
+export function FixedAssetFormDialog({ open, editing, companyId, fiscalYear, language, groups, accounts, projects, onClose, onSaved }: Props) {
   const t = getDictionary(language);
+  const { showToast } = useToast();
   const formRef = useRef<HTMLFormElement>(null);
+  const isEdit = Boolean(editing);
+  const lockSchedule = Boolean(editing && editing.entries.length > 0);
 
   const assetAccs = useMemo(() => accounts.filter((a) => !a.isHeader && a.isActive && a.reportSection === "FixedAsset"), [accounts]);
   const accumAccs = useMemo(() => accounts.filter((a) => !a.isHeader && a.isActive && a.reportSection === "ContraAsset"), [accounts]);
@@ -48,18 +55,18 @@ export function FixedAssetFormDialog({ open, companyId, language, groups, accoun
     [projects, language]
   );
 
-  const [assetCode, setAssetCode] = useState("");
-  const [nameId, setNameId] = useState("");
-  const [nameZh, setNameZh] = useState("");
-  const [groupId, setGroupId] = useState(groups[0]?.id ?? "");
-  const [method, setMethod] = useState<DepreciationMethod>("StraightLine");
-  const [allocation, setAllocation] = useState<AssetCostAllocation>("GeneralAdmin");
-  const [acqDate, setAcqDate] = useState("2026-02-01");
-  const [acqCost, setAcqCost] = useState("");
-  const [assetAccountId, setAssetAccountId] = useState(assetAccs[0]?.id ?? "");
-  const [accumDepAccountId, setAccumDepAccountId] = useState(accumAccs[0]?.id ?? "");
-  const [depExpenseAccountId, setDepExpenseAccountId] = useState(expAccs[0]?.id ?? "");
-  const [projectId, setProjectId] = useState("");
+  const [assetCode, setAssetCode] = useState(editing?.assetCode ?? "");
+  const [nameId, setNameId] = useState(editing?.nameId ?? "");
+  const [nameZh, setNameZh] = useState(editing?.nameZh ?? "");
+  const [groupId, setGroupId] = useState(editing?.depreciationGroupId ?? groups[0]?.id ?? "");
+  const [method, setMethod] = useState<DepreciationMethod>(editing?.depreciationMethod ?? "StraightLine");
+  const [allocation, setAllocation] = useState<AssetCostAllocation>(editing?.allocation ?? "GeneralAdmin");
+  const [acqDate, setAcqDate] = useState(editing?.acquisitionDate ?? `${fiscalYear}-01-01`);
+  const [acqCost, setAcqCost] = useState(editing ? numberToIdrInput(editing.acquisitionCost) : "");
+  const [assetAccountId, setAssetAccountId] = useState(editing?.assetAccountId ?? assetAccs[0]?.id ?? "");
+  const [accumDepAccountId, setAccumDepAccountId] = useState(editing?.accumDepAccountId ?? accumAccs[0]?.id ?? "");
+  const [depExpenseAccountId, setDepExpenseAccountId] = useState(editing?.depExpenseAccountId ?? expAccs[0]?.id ?? "");
+  const [projectId, setProjectId] = useState(editing?.projectId ?? "");
   const [liveErrorAnnouncement, setLiveErrorAnnouncement] = useState("");
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
@@ -102,25 +109,26 @@ export function FixedAssetFormDialog({ open, companyId, language, groups, accoun
     setSaving(true);
     setError("");
     try {
-      await apiFetch("/fixed-assets", {
-        method: "POST",
+      const baseBody = {
+        nameId,
+        nameZh: nameZh || nameId,
+        depreciationGroupId: groupId,
+        depreciationMethod: effectiveMethod,
+        allocation,
+        acquisitionDate: acqDate,
+        acquisitionCost: parsedCost,
+        salvageValue: editing?.salvageValue ?? 0,
+        assetAccountId,
+        accumDepAccountId,
+        depExpenseAccountId,
+        projectId: projectId || null,
+      };
+      await apiFetch(isEdit ? `/fixed-assets/${editing!.id}` : "/fixed-assets", {
+        method: isEdit ? "PUT" : "POST",
         companyId,
-        body: JSON.stringify({
-          assetCode,
-          nameId,
-          nameZh: nameZh || nameId,
-          depreciationGroupId: groupId,
-          depreciationMethod: effectiveMethod,
-          allocation,
-          acquisitionDate: acqDate,
-          acquisitionCost: parsedCost,
-          salvageValue: 0,
-          assetAccountId,
-          accumDepAccountId,
-          depExpenseAccountId,
-          projectId: projectId || null,
-        }),
+        body: JSON.stringify(isEdit ? baseBody : { assetCode, ...baseBody }),
       });
+      showToast(t.auditUx.assetSavedToast, "success");
       onSaved();
       onClose();
     } catch (err) {
@@ -136,18 +144,19 @@ export function FixedAssetFormDialog({ open, companyId, language, groups, accoun
       onClose={onClose}
       size="xl"
       closeLabel={t.companies.cancel}
-      title={t.fixedAssets.addAsset}
+      title={isEdit ? `${t.auditUx.editAssetTitle}: ${editing!.assetCode}` : t.fixedAssets.addAsset}
       bodyClassName="overflow-y-auto overflow-x-visible"
       footer={
         <>
           <button type="button" onClick={onClose} className="h-9 px-3 rounded-md border border-[#cbd5e1] bg-white">{t.companies.cancel}</button>
-          <button type="submit" form="fixed-asset-form" disabled={saving} className="h-9 px-4 rounded-md bg-[#1e3a8a] text-white font-semibold">{t.coa.save}</button>
+          <button type="submit" form="fixed-asset-form" disabled={saving} className="h-9 px-4 rounded-md bg-[#1e3a8a] text-white font-semibold disabled:opacity-50">{t.coa.save}</button>
         </>
       }
     >
       <form id="fixed-asset-form" ref={formRef} noValidate onSubmit={handleSubmit} className="space-y-3">
         <div aria-live="polite" className="visually-hidden">{liveErrorAnnouncement}</div>
         {error && <AlertBanner tone="error">{error}</AlertBanner>}
+        {lockSchedule && <AlertBanner tone="info">{t.auditUx.assetHasDepLockNote}</AlertBanner>}
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
           <div>
@@ -156,7 +165,8 @@ export function FixedAssetFormDialog({ open, companyId, language, groups, accoun
             <input
               id="fa-code"
               required
-              autoFocus
+              disabled={isEdit}
+              autoFocus={!isEdit}
               pattern="[A-Za-z0-9-]{2,32}"
               aria-invalid="false"
               aria-describedby="fa-code-hint"
@@ -166,12 +176,9 @@ export function FixedAssetFormDialog({ open, companyId, language, groups, accoun
               autoCapitalize="none"
               spellCheck={false}
               value={assetCode}
-              onChange={(e) => {
-                setAssetCode(e.target.value);
-                syncControlAria(e.currentTarget);
-              }}
+              onChange={(e) => { setAssetCode(e.target.value); syncControlAria(e.currentTarget); }}
               onBlur={(e) => syncControlAria(e.currentTarget, true)}
-              className="validated-input w-full h-9 px-2 border border-[#cbd5e1] rounded-md font-mono-num"
+              className="validated-input w-full h-9 px-2 border border-[#cbd5e1] rounded-md font-mono-num disabled:bg-[#f8fafc]"
             />
             <div id="fa-code-err" className="field-error-msg">Error: Kode aset minimal 2 karakter alfanumerik atau tanda hubung.</div>
           </div>
@@ -179,19 +186,13 @@ export function FixedAssetFormDialog({ open, companyId, language, groups, accoun
           <div>
             <label htmlFor="fa-date" className="block font-medium mb-0.5">{t.fixedAssets.acqDate}</label>
             <span className="block text-[11px] text-[#475569] mb-1">&nbsp;</span>
-            <input id="fa-date" type="date" required aria-invalid="false" value={acqDate} onChange={(e) => setAcqDate(e.target.value)} className="validated-input w-full h-9 px-2 border border-[#cbd5e1] rounded-md font-mono-num" />
+            <input id="fa-date" type="date" required disabled={lockSchedule} aria-invalid="false" value={acqDate} onChange={(e) => setAcqDate(e.target.value)} className="validated-input w-full h-9 px-2 border border-[#cbd5e1] rounded-md font-mono-num disabled:bg-[#f8fafc]" />
           </div>
 
           <div>
             <label htmlFor="fa-cost" className="block font-medium mb-0.5">{t.fixedAssets.acqCost} (IDR)</label>
             <span className="block text-[11px] text-[#475569] mb-1">&nbsp;</span>
-            <AmountInput
-              id="fa-cost"
-              value={acqCost}
-              onChange={setAcqCost}
-              placeholder="240.000.000"
-              className="w-full h-9 px-2 border border-[#cbd5e1] rounded-md text-right font-mono-num bg-white"
-            />
+            <AmountInput id="fa-cost" disabled={lockSchedule} value={acqCost} onChange={setAcqCost} placeholder="240.000.000" className="w-full h-9 px-2 border border-[#cbd5e1] rounded-md text-right font-mono-num bg-white disabled:bg-[#f8fafc]" />
           </div>
 
           <div className="lg:col-span-2">
@@ -199,13 +200,11 @@ export function FixedAssetFormDialog({ open, companyId, language, groups, accoun
             <input
               id="fa-name-id"
               required
+              autoFocus={isEdit}
               aria-invalid="false"
               data-error="fa-name-err"
               value={nameId}
-              onChange={(e) => {
-                setNameId(e.target.value);
-                syncControlAria(e.currentTarget);
-              }}
+              onChange={(e) => { setNameId(e.target.value); syncControlAria(e.currentTarget); }}
               onBlur={(e) => syncControlAria(e.currentTarget, true)}
               className="validated-input w-full h-9 px-2 border border-[#cbd5e1] rounded-md"
             />
@@ -219,18 +218,12 @@ export function FixedAssetFormDialog({ open, companyId, language, groups, accoun
 
           <div>
             <label htmlFor="fa-group" className="block font-medium mb-1">{t.fixedAssets.depGroup}</label>
-            <SearchableSelect id="fa-group" required size="md" options={groupOptions} value={groupId} onChange={setGroupId} language={language} dropdownMinWidth={260} />
+            <SearchableSelect id="fa-group" required disabled={lockSchedule} size="md" options={groupOptions} value={groupId} onChange={setGroupId} language={language} dropdownMinWidth={260} />
           </div>
 
           <div>
             <label htmlFor="fa-method" className="block font-medium mb-1">{t.fixedAssets.method}</label>
-            <select
-              id="fa-method"
-              value={effectiveMethod}
-              disabled={isBuilding}
-              onChange={(e) => setMethod(e.target.value as DepreciationMethod)}
-              className="w-full h-9 px-2 border border-[#cbd5e1] rounded-md bg-white disabled:bg-[#f8fafc]"
-            >
+            <select id="fa-method" value={effectiveMethod} disabled={lockSchedule || isBuilding} onChange={(e) => setMethod(e.target.value as DepreciationMethod)} className="w-full h-9 px-2 border border-[#cbd5e1] rounded-md bg-white disabled:bg-[#f8fafc]">
               <option value="StraightLine">{t.fixedAssets.methods.StraightLine}</option>
               {!isBuilding && <option value="DecliningBalance">{t.fixedAssets.methods.DecliningBalance}</option>}
             </select>

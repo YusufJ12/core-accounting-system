@@ -197,6 +197,7 @@ export default function SettingsPage() {
           >
             {user && (
               <ProfileSettingsPanel
+                key={`${user.id}:${user.username ?? ""}:${user.email}:${user.fullName}:${user.preferredLanguage}:${user.avatarDataUrl ?? ""}`}
                 user={user}
                 language={language}
                 onProfileSaved={applyAuthResponse}

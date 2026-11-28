@@ -194,5 +194,7 @@ public static class FixedAssetEndpoints
 
             return err != null ? Results.BadRequest(new { message = err }) : Results.Ok(asset);
         });
+
+        group.MapFixedAssetMutationEndpoints();
     }
 }

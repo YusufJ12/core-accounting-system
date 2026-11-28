@@ -170,6 +170,7 @@ export function ManualAdjustmentsAndCreditsForm({
             <label htmlFor="cr-25" className="block text-[#475569] mb-1">Angsuran PPh 25</label>
             <AmountInput id="cr-25" name="creditPph25" disabled={!isInternal} value={c25} onChange={(v) => onChangeCredit("c25", v)} className="w-full h-8 px-2 border border-[#cbd5e1] rounded text-right font-mono-num bg-white disabled:bg-[#f8fafc]" />
             <div className="text-[10px] text-[#64748b] mt-0.5 font-mono-num">{t.masterUx.ledgerHint}: {formatIdr(data.ledgerPrepaidPph25)}</div>
+            <div className="text-[10px] text-[#64748b]">{t.auditUx.selfInstallmentNote}</div>
           </div>
         </div>
       </div>
@@ -182,9 +183,16 @@ export function ManualAdjustmentsAndCreditsForm({
       <TaxIndukWaterfallTable data={data} live={live} language={language} />
 
       <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-        <div className="text-[#334155]">
-          {t.taxWorksheets.nextPph25}:{" "}
-          <strong className="font-mono-num text-[#1e3a8a]">{formatIdr(live.estimatedNextYearMonthlyPph25)}</strong>
+        <div className="text-[#334155] space-y-0.5">
+          <div>
+            {t.taxWorksheets.nextPph25}:{" "}
+            <strong className="font-mono-num text-[#1e3a8a]">{formatIdr(live.estimatedNextYearMonthlyPph25)}</strong>
+          </div>
+          {data.appliedRegime !== "UmkmFinalPp55" && (
+            <div className="text-[11px] text-[#64748b] font-mono-num">
+              {t.auditUx.pph25FormulaPrefix} {formatIdr(live.corporateTaxPayable)} {t.auditUx.pph25CreditsSubPrefix} {formatIdr(Math.max(0, live.totalTaxCredits - parseAmountInput(c25)))}) / 12
+            </div>
+          )}
         </div>
         {isInternal && (
           <button type="submit" disabled={saving} className="inline-flex items-center gap-1.5 h-9 px-4 rounded-md bg-[#1e3a8a] hover:bg-[#172554] text-white font-semibold disabled:opacity-50">

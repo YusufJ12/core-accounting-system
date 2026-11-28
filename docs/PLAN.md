@@ -193,3 +193,10 @@ Setiap item `[x]` menandakan selesai diimplementasikan dan terverifikasi; `[ ]` 
 
 ## Fase 20: Perbaikan Simpan, Pratinjau Langsung, & Sinkron Kredit Rekonsiliasi Pajak (`/tax-worksheets`)
 - [x] **20.1 Validasi Baris Koreksi Manual & Ringkasan SPT 1771 Real-Time** (`TaxSummaryWaterfallCard.tsx` + `ManualAdjustmentsAndCreditsForm.tsx`, perbaikan bug baris tanpa keterangan terhapus diam-diam, tombol *Ambil dari Buku Besar (116-x)*, toast sukses, serta uji integrasi `Phase20TaxWorksheetSaveTests.cs`)
+
+---
+
+## Fase 21: Sinkronisasi Username Edit Profil, Nginx No-Cache HTML, Promosi Role, CRUD Aset Tetap, & Audit UX Menyeluruh
+- [x] **21.1 Sinkronisasi & UX Edit Profil (`/settings`) + Nginx Cache Busting** (`AuthEndpoints.cs` backfill `@username` + ringkasan audit, `settings/page.tsx` *keyed remount*, `ProfileSettingsPanel.tsx` `< 250` baris dengan lencana `@username` + hint di atas input + toast, `PasswordChangeForm.tsx` *hidden username* autofill + toast, serta `frontend/Dockerfile` *no-cache* untuk HTML/RSC agar pembaruan deploy langsung tampil di browser)
+- [x] **21.2 Peningkatan Manajemen Pengguna (`/users`), Menu Header, & Visibilitas Audit Log Global** (Pemecahan `UserMutationEndpoints.cs`, dukungan ubah peran *Staf Akuntan* <-> *Supervisor* dengan proteksi diri sendiri, tombol lihat sandi di `AddUserDialog`/`EditUserDialog`, pencarian `<search>` di `/users`, tampilan `@username` + pintasan Profil Kantor di `UserProfileMenu.tsx`, serta visibilitas log global `CompanyId == null` khusus Supervisor di `PeriodAndAuditEndpoints.cs`)
+- [x] **21.3 Audit Lintas Modul (Aset Tetap Edit/Hapus, Persediaan, Proyek, PT, Jurnal, & Rumus PPh 25)** (`FixedAssetMutationEndpoints.cs` + `FixedAssetCardList.tsx` + `FixedAssetFormDialog.tsx` + `ConfirmDialog` penyusutan/aset/persediaan, `ProjectFormDialog.tsx` + pencarian proyek, default tahun buku aktif & input *Tahun Mulai PP 55* pada `AddCompanyDialog`/`EditCompanyDialog`, validasi *double-entry* saat submit di `JournalFormModal.tsx`, serta rincian rumus Pasal 25 di `ManualAdjustmentsAndCreditsForm.tsx` dan pengujian `Phase21ProfileAndSystemAuditTests.cs`)

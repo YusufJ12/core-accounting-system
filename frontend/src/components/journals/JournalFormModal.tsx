@@ -7,13 +7,7 @@ import { AlertBanner } from "@/components/ui/AlertBanner";
 import { JournalLinesGrid, type JournalLineDraft } from "@/components/journals/JournalLinesGrid";
 import { useToast } from "@/context/ToastContext";
 import { apiFetch } from "@/lib/api";
-import {
-  defaultDateForFiscalYear,
-  formatIdr,
-  isImeComposingKey,
-  numberToIdrInput,
-  parseAmountInput,
-} from "@/lib/format";
+import { defaultDateForFiscalYear, formatIdr, isImeComposingKey, numberToIdrInput, parseAmountInput } from "@/lib/format";
 import { getDictionary } from "@/i18n";
 import type { AccountDto, CompanyProjectDto, JournalEntryDto, Language } from "@/types/accounting";
 
@@ -55,43 +49,23 @@ function readCachedDraft(draftKey: string): CachedJournalDraft | null {
   }
 }
 
-export function JournalFormModal({
-  open,
-  editing,
-  companyId,
-  fiscalYear,
-  language,
-  accounts,
-  projects,
-  onClose,
-  onSaved,
-}: Props) {
+export function JournalFormModal({ open, editing, companyId, fiscalYear, language, accounts, projects, onClose, onSaved }: Props) {
   const t = getDictionary(language);
   const { showToast } = useToast();
   const draftKey = `coreacc_jvdraft_${companyId}`;
-
   const initialCache = useMemo(() => (!editing ? readCachedDraft(draftKey) : null), [editing, draftKey]);
 
-  const [entryDate, setEntryDate] = useState(
-    editing?.entryDate ?? initialCache?.entryDate ?? defaultDateForFiscalYear(fiscalYear)
-  );
+  const [entryDate, setEntryDate] = useState(editing?.entryDate ?? initialCache?.entryDate ?? defaultDateForFiscalYear(fiscalYear));
   const [referenceNo, setReferenceNo] = useState(editing?.referenceNo ?? initialCache?.referenceNo ?? "");
   const [description, setDescription] = useState(editing?.description ?? initialCache?.description ?? "");
   const [lines, setLines] = useState<JournalLineDraft[]>(() => {
     if (editing && editing.lines.length > 0) {
       return editing.lines.map((l) => ({
-        key: l.id,
-        accountId: l.accountId,
-        projectId: l.projectId ?? "",
-        description: l.description,
-        debit: numberToIdrInput(l.debit),
-        credit: numberToIdrInput(l.credit),
+        key: l.id, accountId: l.accountId, projectId: l.projectId ?? "", description: l.description,
+        debit: numberToIdrInput(l.debit), credit: numberToIdrInput(l.credit),
       }));
     }
-    if (initialCache?.lines && initialCache.lines.length >= 2) {
-      return initialCache.lines;
-    }
-    return [newEmptyLine(1), newEmptyLine(2)];
+    return initialCache?.lines && initialCache.lines.length >= 2 ? initialCache.lines : [newEmptyLine(1), newEmptyLine(2)];
   });
 
   const [restoredFromCache, setRestoredFromCache] = useState(Boolean(initialCache));
@@ -104,12 +78,8 @@ export function JournalFormModal({
   }, [open, editing, draftKey, entryDate, referenceNo, description, lines]);
 
   const totals = useMemo(() => {
-    let d = 0;
-    let c = 0;
-    for (const l of lines) {
-      d += parseAmountInput(l.debit);
-      c += parseAmountInput(l.credit);
-    }
+    let d = 0, c = 0;
+    for (const l of lines) { d += parseAmountInput(l.debit); c += parseAmountInput(l.credit); }
     return { debit: d, credit: c, diff: Math.round((d - c) * 10000) / 10000 };
   }, [lines]);
 
@@ -124,11 +94,7 @@ export function JournalFormModal({
       if (!last.debit && !last.credit) {
         next[lastIdx] = { ...last, debit: needCredit ? "" : amtStr, credit: needCredit ? amtStr : "" };
       } else {
-        next.push({
-          ...newEmptyLine(next.length + 1),
-          debit: needCredit ? "" : amtStr,
-          credit: needCredit ? amtStr : "",
-        });
+        next.push({ ...newEmptyLine(next.length + 1), debit: needCredit ? "" : amtStr, credit: needCredit ? amtStr : "" });
       }
       return next;
     });
@@ -137,29 +103,34 @@ export function JournalFormModal({
   const handleSave = useCallback(
     async (submitForPosting: boolean) => {
       if (submitting) return;
+      const validLines = lines
+        .filter((l) => l.accountId && (parseAmountInput(l.debit) > 0 || parseAmountInput(l.credit) > 0))
+        .map((l) => ({
+          accountId: l.accountId, projectId: l.projectId || null, description: l.description || description,
+          debit: parseAmountInput(l.debit), credit: parseAmountInput(l.credit), fiscalOverrideCategory: null,
+        }));
+
+      if (submitForPosting) {
+        if (validLines.length < 2 || totals.debit <= 0) {
+          setError(t.auditUx.jvEmptyLinesErr);
+          showToast(t.auditUx.jvEmptyLinesErr, "error");
+          return;
+        }
+        if (totals.diff !== 0) {
+          setError(`${t.auditUx.jvUnbalancedErr} (${formatIdr(totals.diff)})`);
+          showToast(t.auditUx.jvUnbalancedErr, "error");
+          return;
+        }
+      }
+
       setError("");
       setSubmitting(true);
       try {
-        const payload = {
-          entryDate,
-          referenceNo,
-          description,
-          submitForPosting,
-          lines: lines
-            .filter((l) => l.accountId && (parseAmountInput(l.debit) > 0 || parseAmountInput(l.credit) > 0))
-            .map((l) => ({
-              accountId: l.accountId,
-              projectId: l.projectId || null,
-              description: l.description || description,
-              debit: parseAmountInput(l.debit),
-              credit: parseAmountInput(l.credit),
-              fiscalOverrideCategory: null,
-            })),
-        };
-
-        const url = editing ? `/journals/${editing.id}` : "/journals";
-        const method = editing ? "PUT" : "POST";
-        await apiFetch(url, { method, companyId, body: JSON.stringify(payload) });
+        await apiFetch(editing ? `/journals/${editing.id}` : "/journals", {
+          method: editing ? "PUT" : "POST",
+          companyId,
+          body: JSON.stringify({ entryDate, referenceNo, description, submitForPosting, lines: validLines }),
+        });
         if (!editing) localStorage.removeItem(draftKey);
         setRestoredFromCache(false);
         showToast(submitForPosting ? t.ux.toastSubmitted : t.ux.toastSavedDraft);
@@ -171,7 +142,7 @@ export function JournalFormModal({
         setSubmitting(false);
       }
     },
-    [submitting, entryDate, referenceNo, description, lines, editing, companyId, draftKey, showToast, t.ux, onSaved, onClose]
+    [submitting, lines, totals.debit, totals.diff, entryDate, referenceNo, description, editing, companyId, draftKey, showToast, t.ux, t.auditUx, onSaved, onClose]
   );
 
   const handleDiscardDraft = () => {
@@ -185,28 +156,16 @@ export function JournalFormModal({
 
   const handleFormKeyDown = (e: React.KeyboardEvent<HTMLFormElement>) => {
     if (isImeComposingKey(e)) return;
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
-      e.preventDefault();
-      void handleSave(false);
-    } else if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
-      e.preventDefault();
-      if (totals.diff === 0 && totals.debit > 0) void handleSave(true);
-    } else if (e.altKey && e.key.toLowerCase() === "n") {
-      e.preventDefault();
-      setLines((prev) => [...prev, newEmptyLine(prev.length + 1)]);
-    } else if (e.altKey && e.key.toLowerCase() === "b") {
-      e.preventDefault();
-      applyAutoBalance();
-    }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") { e.preventDefault(); void handleSave(false); }
+    else if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { e.preventDefault(); void handleSave(true); }
+    else if (e.altKey && e.key.toLowerCase() === "n") { e.preventDefault(); setLines((p) => [...p, newEmptyLine(p.length + 1)]); }
+    else if (e.altKey && e.key.toLowerCase() === "b") { e.preventDefault(); applyAutoBalance(); }
   };
 
   const handleLineEnter = (e: React.KeyboardEvent<HTMLInputElement>, idx: number) => {
     if (e.key !== "Enter" || e.ctrlKey || e.metaKey) return;
     e.preventDefault();
-    if (isImeComposingKey(e)) return;
-    if (idx === lines.length - 1) {
-      setLines((prev) => [...prev, newEmptyLine(prev.length + 1)]);
-    }
+    if (!isImeComposingKey(e) && idx === lines.length - 1) setLines((p) => [...p, newEmptyLine(p.length + 1)]);
   };
 
   return (
@@ -223,26 +182,16 @@ export function JournalFormModal({
           <div className="flex flex-wrap gap-2">
             <button type="button" onClick={onClose} className="h-9 px-3 rounded-md border border-[#cbd5e1] bg-white">{t.companies.cancel}</button>
             <button type="button" disabled={submitting} onClick={() => void handleSave(false)} className="h-9 px-3 rounded-md border border-[#1e3a8a] text-[#1e3a8a] bg-white font-semibold">{t.journals.saveDraft}</button>
-            <button type="submit" form="jv-form" disabled={submitting || totals.diff !== 0 || totals.debit <= 0} className="h-9 px-3 rounded-md bg-[#1e3a8a] hover:bg-[#172554] disabled:opacity-50 text-white font-semibold">{t.journals.submitPost}</button>
+            <button type="submit" form="jv-form" disabled={submitting} className="h-9 px-3 rounded-md bg-[#1e3a8a] hover:bg-[#172554] disabled:opacity-50 text-white font-semibold">{t.journals.submitPost}</button>
           </div>
         </div>
       }
     >
-      <form
-        id="jv-form"
-        onKeyDown={handleFormKeyDown}
-        onSubmit={(e) => {
-          e.preventDefault();
-          void handleSave(true);
-        }}
-        className="space-y-3"
-      >
+      <form id="jv-form" onKeyDown={handleFormKeyDown} onSubmit={(e) => { e.preventDefault(); void handleSave(true); }} className="space-y-3">
         {restoredFromCache && (
           <div className="p-2 rounded-md bg-blue-50 border border-blue-200 text-[#1e3a8a] flex items-center justify-between gap-2">
             <span>{t.journals.localDraftRestored}</span>
-            <button type="button" onClick={handleDiscardDraft} className="px-2 py-0.5 rounded border border-blue-300 bg-white text-[11px] font-medium hover:bg-blue-100">
-              {t.ux.discardDraft}
-            </button>
+            <button type="button" onClick={handleDiscardDraft} className="px-2 py-0.5 rounded border border-blue-300 bg-white text-[11px] font-medium hover:bg-blue-100">{t.ux.discardDraft}</button>
           </div>
         )}
         {error && <AlertBanner tone="error">{error}</AlertBanner>}
@@ -262,14 +211,7 @@ export function JournalFormModal({
           </div>
         </div>
 
-        <JournalLinesGrid
-          lines={lines}
-          accounts={accounts}
-          projects={projects}
-          language={language}
-          onLineEnter={handleLineEnter}
-          onChangeLines={setLines}
-        />
+        <JournalLinesGrid lines={lines} accounts={accounts} projects={projects} language={language} onLineEnter={handleLineEnter} onChangeLines={setLines} />
 
         <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
           <div className="flex flex-wrap items-center gap-2">
@@ -284,7 +226,6 @@ export function JournalFormModal({
               </button>
             )}
           </div>
-
           <div className="flex flex-wrap items-center gap-4">
             <span>{t.journals.debit}: <strong className="font-mono-num">{formatIdr(totals.debit)}</strong></span>
             <span>{t.journals.credit}: <strong className="font-mono-num">{formatIdr(totals.credit)}</strong></span>

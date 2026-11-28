@@ -4,18 +4,21 @@ import React, { useState } from "react";
 import { Pencil } from "lucide-react";
 import { ModalShell } from "@/components/ui/ModalShell";
 import { AlertBanner } from "@/components/ui/AlertBanner";
+import { useToast } from "@/context/ToastContext";
 import { apiFetch } from "@/lib/api";
 import { getDictionary } from "@/i18n";
 import type { CompanyDto, IndustryType, Language, TaxRegime } from "@/types/accounting";
 
 interface Props {
   company: CompanyDto;
+  fiscalYear: number;
   language: Language;
   onUpdated: () => Promise<void>;
 }
 
-export function EditCompanyDialog({ company, language, onUpdated }: Props) {
+export function EditCompanyDialog({ company, fiscalYear, language, onUpdated }: Props) {
   const t = getDictionary(language);
+  const { showToast } = useToast();
   const [open, setOpen] = useState(false);
 
   const [name, setName] = useState(company.name);
@@ -23,6 +26,7 @@ export function EditCompanyDialog({ company, language, onUpdated }: Props) {
   const [npwp, setNpwp] = useState(company.npwp);
   const [industryType, setIndustryType] = useState<IndustryType>(company.industryType);
   const [taxRegime, setTaxRegime] = useState<TaxRegime>(company.taxRegime);
+  const [umkmStartYear, setUmkmStartYear] = useState(String(company.umkmStartYear ?? fiscalYear));
   const [isPkp, setIsPkp] = useState(company.isPkp);
   const [requireClientReview, setRequireClientReview] = useState(company.requireClientReview);
   const [openingBalanceDate, setOpeningBalanceDate] = useState(company.openingBalanceDate);
@@ -40,6 +44,7 @@ export function EditCompanyDialog({ company, language, onUpdated }: Props) {
     setNpwp(company.npwp);
     setIndustryType(company.industryType);
     setTaxRegime(company.taxRegime);
+    setUmkmStartYear(String(company.umkmStartYear ?? fiscalYear));
     setIsPkp(company.isPkp);
     setRequireClientReview(company.requireClientReview);
     setOpeningBalanceDate(company.openingBalanceDate);
@@ -66,7 +71,7 @@ export function EditCompanyDialog({ company, language, onUpdated }: Props) {
           industryType,
           isPkp,
           taxRegime,
-          umkmStartYear: taxRegime === "UmkmFinalPp55" ? company.umkmStartYear ?? 2026 : null,
+          umkmStartYear: taxRegime === "UmkmFinalPp55" ? Number(umkmStartYear) || fiscalYear : null,
           requireClientReview,
           openingBalanceDate,
           address,
@@ -78,6 +83,7 @@ export function EditCompanyDialog({ company, language, onUpdated }: Props) {
         }),
       });
       await onUpdated();
+      showToast(t.auditUx.companySavedToast, "success");
       setOpen(false);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Error");
@@ -90,11 +96,7 @@ export function EditCompanyDialog({ company, language, onUpdated }: Props) {
 
   return (
     <>
-      <button
-        type="button"
-        onClick={openModal}
-        className="inline-flex items-center gap-1 px-2 py-1 rounded text-[11px] font-medium border border-[#cbd5e1] bg-white text-[#334155] hover:bg-[#f1f5f9]"
-      >
+      <button type="button" onClick={openModal} className="inline-flex items-center gap-1 px-2 py-1 rounded text-[11px] font-medium border border-[#cbd5e1] bg-white text-[#334155] hover:bg-[#f1f5f9]">
         <Pencil className="w-3 h-3" aria-hidden="true" />
         <span>{t.settings.editCompany}</span>
       </button>
@@ -104,16 +106,10 @@ export function EditCompanyDialog({ company, language, onUpdated }: Props) {
         onClose={() => setOpen(false)}
         size="xl"
         closeLabel={t.companies.cancel}
-        title={
-          <span>
-            {t.settings.editCompany}: <span className="font-mono-num text-[#1e3a8a]">{company.code}</span>
-          </span>
-        }
+        title={<span>{t.settings.editCompany}: <span className="font-mono-num text-[#1e3a8a]">{company.code}</span></span>}
         footer={
           <>
-            <button type="button" onClick={() => setOpen(false)} className="h-9 px-3 rounded-md border border-[#cbd5e1] text-[#334155] hover:bg-[#f1f5f9]">
-              {t.companies.cancel}
-            </button>
+            <button type="button" onClick={() => setOpen(false)} className="h-9 px-3 rounded-md border border-[#cbd5e1] text-[#334155] hover:bg-[#f1f5f9]">{t.companies.cancel}</button>
             <button type="submit" form={formId} disabled={saving} className="h-9 px-4 rounded-md bg-[#1e3a8a] hover:bg-[#172554] text-white font-semibold disabled:opacity-60">
               {saving ? t.settings.savingBtn : t.companies.saveCompany}
             </button>
@@ -149,7 +145,7 @@ export function EditCompanyDialog({ company, language, onUpdated }: Props) {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className={`grid grid-cols-1 ${taxRegime === "UmkmFinalPp55" ? "sm:grid-cols-3" : "sm:grid-cols-2"} gap-3`}>
             <div>
               <label htmlFor={`ec-ind-${company.id}`} className="block font-medium text-[#334155] mb-1">{t.companies.industry}</label>
               <select id={`ec-ind-${company.id}`} name="industryType" value={industryType} onChange={(e) => setIndustryType(e.target.value as IndustryType)} className="w-full h-9 px-2 border border-[#cbd5e1] rounded-md bg-white">
@@ -169,6 +165,12 @@ export function EditCompanyDialog({ company, language, onUpdated }: Props) {
                 <option value="DominantFinalArt4_2">{t.regimes.DominantFinalArt4_2}</option>
               </select>
             </div>
+            {taxRegime === "UmkmFinalPp55" && (
+              <div>
+                <label htmlFor={`ec-umkm-${company.id}`} className="block font-medium text-[#334155] mb-1">{t.auditUx.umkmStartYearLabel}</label>
+                <input id={`ec-umkm-${company.id}`} name="umkmStartYear" type="number" min={2018} max={2050} value={umkmStartYear} onChange={(e) => setUmkmStartYear(e.target.value)} className="w-full h-9 px-2.5 border border-[#cbd5e1] rounded-md font-mono-num" />
+              </div>
+            )}
           </div>
 
           <div className="flex flex-wrap gap-4 pt-1">

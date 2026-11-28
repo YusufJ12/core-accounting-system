@@ -1,11 +1,12 @@
 "use client";
 
 import React, { useRef, useState } from "react";
-import { ImagePlus, Plus, Trash2 } from "lucide-react";
+import { Eye, EyeOff, ImagePlus, Plus, Trash2 } from "lucide-react";
 import { ModalShell } from "@/components/ui/ModalShell";
 import { UserAvatar } from "@/components/ui/UserAvatar";
 import { AlertBanner } from "@/components/ui/AlertBanner";
 import { CompanyAccessMultiSelect, type CompanyAccessItem } from "@/components/users/CompanyAccessMultiSelect";
+import { useToast } from "@/context/ToastContext";
 import { apiFetch } from "@/lib/api";
 import { resizeImageToAvatarDataUrl } from "@/lib/avatar";
 import { getDictionary } from "@/i18n";
@@ -26,6 +27,7 @@ interface Props {
 
 export function AddUserDialog({ language, companies, onCreated }: Props) {
   const t = getDictionary(language);
+  const { showToast } = useToast();
   const fileRef = useRef<HTMLInputElement>(null);
   const [open, setOpen] = useState(false);
 
@@ -34,6 +36,7 @@ export function AddUserDialog({ language, companies, onCreated }: Props) {
   const [usernameManual, setUsernameManual] = useState(false);
   const [fullName, setFullName] = useState("");
   const [password, setPassword] = useState("");
+  const [showPass, setShowPass] = useState(false);
   const [originType, setOriginType] = useState<UserOriginType>("ExternalClient");
   const [internalRole, setInternalRole] = useState<"FirmStaff" | "FirmSupervisor">("FirmStaff");
   const [preferredLanguage, setPreferredLanguage] = useState<Language>("id");
@@ -46,6 +49,7 @@ export function AddUserDialog({ language, companies, onCreated }: Props) {
 
   const openModal = () => {
     setError("");
+    setShowPass(false);
     if (companyAccesses.length === 0 && companies[0]) {
       const defRole: CompanyRole = originType === "ExternalClient" ? "ClientInput" : "FirmAccountant";
       setCompanyAccesses([{ companyId: companies[0].id, companyRole: defRole }]);
@@ -98,11 +102,13 @@ export function AddUserDialog({ language, companies, onCreated }: Props) {
     try {
       await apiFetch("/users", { method: "POST", body: JSON.stringify(payload) });
       await onCreated();
+      showToast(t.picker.userCreatedToast, "success");
       setEmail("");
       setUsername("");
       setUsernameManual(false);
       setFullName("");
       setPassword("");
+      setShowPass(false);
       setAvatarDataUrl(null);
       setOriginType("ExternalClient");
       setInternalRole("FirmStaff");
@@ -117,11 +123,7 @@ export function AddUserDialog({ language, companies, onCreated }: Props) {
 
   return (
     <>
-      <button
-        type="button"
-        onClick={openModal}
-        className="inline-flex items-center gap-1.5 h-9 px-3 rounded-md bg-[#1e3a8a] hover:bg-[#172554] text-white text-xs font-semibold"
-      >
+      <button type="button" onClick={openModal} className="inline-flex items-center gap-1.5 h-9 px-3 rounded-md bg-[#1e3a8a] hover:bg-[#172554] text-white text-xs font-semibold">
         <Plus className="w-4 h-4" aria-hidden="true" />
         <span>{t.users.addUser}</span>
       </button>
@@ -134,12 +136,8 @@ export function AddUserDialog({ language, companies, onCreated }: Props) {
         title={t.users.addUser}
         footer={
           <>
-            <button type="button" onClick={() => setOpen(false)} className="h-9 px-3 rounded-md border border-[#cbd5e1] text-[#334155]">
-              {t.companies.cancel}
-            </button>
-            <button type="submit" form="add-user-form" disabled={saving} className="h-9 px-4 rounded-md bg-[#1e3a8a] hover:bg-[#172554] text-white font-semibold disabled:opacity-60">
-              {t.users.saveUser}
-            </button>
+            <button type="button" onClick={() => setOpen(false)} className="h-9 px-3 rounded-md border border-[#cbd5e1] text-[#334155]">{t.companies.cancel}</button>
+            <button type="submit" form="add-user-form" disabled={saving} className="h-9 px-4 rounded-md bg-[#1e3a8a] hover:bg-[#172554] text-white font-semibold disabled:opacity-60">{t.users.saveUser}</button>
           </>
         }
       >
@@ -169,23 +167,21 @@ export function AddUserDialog({ language, companies, onCreated }: Props) {
               <input id="u-name" name="fullName" required autoComplete="name" value={fullName} onChange={(e) => setFullName(e.target.value)} className="w-full h-9 px-2.5 border border-[#cbd5e1] rounded-md" />
             </div>
             <div>
-              <label htmlFor="u-username" className="block font-medium text-[#334155] mb-1">{t.picker.usernameLabel} *</label>
+              <label htmlFor="u-username" className="block font-medium text-[#334155] mb-0.5">{t.picker.usernameLabel} *</label>
+              <span id="u-uname-hint" className="block text-[10px] text-[#475569] mb-1 truncate" title={t.picker.usernameHint}>{t.picker.usernameHint}</span>
               <input
                 id="u-username"
                 name="username"
                 type="text"
                 required
                 pattern="^[a-z0-9][a-z0-9._-]{2,63}$"
-                title={t.picker.usernameHint}
+                aria-describedby="u-uname-hint"
                 autoComplete="off"
                 spellCheck={false}
                 autoCorrect="off"
                 autoCapitalize="none"
                 value={username}
-                onChange={(e) => {
-                  setUsernameManual(true);
-                  setUsername(e.target.value.toLowerCase());
-                }}
+                onChange={(e) => { setUsernameManual(true); setUsername(e.target.value.toLowerCase()); }}
                 className="w-full h-9 px-2.5 border border-[#cbd5e1] rounded-md font-mono-num"
               />
             </div>
@@ -217,7 +213,12 @@ export function AddUserDialog({ language, companies, onCreated }: Props) {
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
               <label htmlFor="u-pass" className="block font-medium text-[#334155] mb-1">{t.users.password} *</label>
-              <input id="u-pass" name="password" type="password" required minLength={6} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} className="w-full h-9 px-2.5 border border-[#cbd5e1] rounded-md" />
+              <div className="relative flex items-center">
+                <input id="u-pass" name="password" type={showPass ? "text" : "password"} required minLength={6} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} className="w-full h-9 pl-2.5 pr-9 border border-[#cbd5e1] rounded-md" />
+                <button type="button" aria-pressed={showPass} aria-label={showPass ? t.settings.hidePassword : t.settings.showPassword} onClick={() => setShowPass((v) => !v)} className="absolute right-1.5 p-1 text-[#475569] hover:text-[#0f172a] rounded">
+                  {showPass ? <EyeOff className="w-4 h-4" aria-hidden="true" /> : <Eye className="w-4 h-4" aria-hidden="true" />}
+                </button>
+              </div>
             </div>
             <div>
               <label htmlFor="u-origin" className="block font-medium text-[#334155] mb-1">{t.users.origin}</label>
@@ -248,14 +249,7 @@ export function AddUserDialog({ language, companies, onCreated }: Props) {
           {isSupervisorAssign ? (
             <AlertBanner tone="info">{t.picker.supervisorAutoAllNote}</AlertBanner>
           ) : (
-            <CompanyAccessMultiSelect
-              companies={companies}
-              originType={originType}
-              value={companyAccesses}
-              onChange={setCompanyAccesses}
-              language={language}
-              idPrefix="u-add-comp"
-            />
+            <CompanyAccessMultiSelect companies={companies} originType={originType} value={companyAccesses} onChange={setCompanyAccesses} language={language} idPrefix="u-add-comp" />
           )}
         </form>
       </ModalShell>

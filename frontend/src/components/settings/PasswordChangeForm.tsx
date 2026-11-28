@@ -3,12 +3,14 @@
 import React, { useRef, useState } from "react";
 import { Eye, EyeOff } from "lucide-react";
 import { AlertBanner } from "@/components/ui/AlertBanner";
+import { useToast } from "@/context/ToastContext";
 import { apiFetch } from "@/lib/api";
 import { getDictionary } from "@/i18n";
 import type { Language } from "@/types/accounting";
 
-export function PasswordChangeForm({ language }: { language: Language }) {
+export function PasswordChangeForm({ language, username = "" }: { language: Language; username?: string }) {
   const t = getDictionary(language);
+  const { showToast } = useToast();
   const newPassRef = useRef<HTMLInputElement>(null);
 
   const [currentPassword, setCurrentPassword] = useState("");
@@ -41,8 +43,11 @@ export function PasswordChangeForm({ language }: { language: Language }) {
       setNewPassword("");
       setPassTouched(false);
       setPassStatus(t.settings.passwordSaved);
+      showToast(t.settings.passwordSaved, "success");
     } catch (err) {
-      setPassError(err instanceof Error ? err.message : "Error");
+      const msg = err instanceof Error ? err.message : "Error";
+      setPassError(msg);
+      showToast(msg, "error");
     } finally {
       setPassSaving(false);
     }
@@ -55,6 +60,7 @@ export function PasswordChangeForm({ language }: { language: Language }) {
       onSubmit={handlePasswordSubmit}
       className="bg-white border border-[#e2e8f0] rounded-md p-4 space-y-3"
     >
+      <input type="text" name="username" autoComplete="username" value={username} readOnly tabIndex={-1} aria-hidden="true" className="sr-only" />
       <div>
         <h2 id="password-form-heading" className="text-sm font-semibold text-[#0f172a]">
           {t.settings.passwordLegend}

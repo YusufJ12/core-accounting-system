@@ -46,7 +46,7 @@ export default function WorkspaceHomePage() {
               {isExternalClient ? t.companies.clientDesc : t.companies.firmDesc}
             </p>
           </div>
-          {isSupervisor && <AddCompanyDialog language={language} onCreated={refreshCompanies} />}
+          {isSupervisor && <AddCompanyDialog fiscalYear={fiscalYear} language={language} onCreated={refreshCompanies} />}
         </div>
 
         {announcement && <AlertBanner tone="info">{announcement}</AlertBanner>}
@@ -165,7 +165,7 @@ export default function WorkspaceHomePage() {
                             {isSelected ? t.companies.activeMode : t.companies.selectAction}
                           </button>
                           {isSupervisor && (
-                            <EditCompanyDialog company={c} language={language} onUpdated={refreshCompanies} />
+                            <EditCompanyDialog company={c} fiscalYear={fiscalYear} language={language} onUpdated={refreshCompanies} />
                           )}
                         </div>
                       </td>
