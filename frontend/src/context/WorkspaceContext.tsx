@@ -11,57 +11,24 @@ const FALLBACK_PUBLIC_SETTINGS: PublicSystemSettingsDto = {
   appSubtitleId: "Sistem Pembukuan Multi-Entitas & Kertas Kerja Pajak",
   appSubtitleZh: "多企业核心账务与税务工作底稿系统",
   brandShortCode: "CA",
-  firmNameId: "KKP Nusantara & Rekan",
-  firmNameZh: "努山塔拉税务师事务所",
+  firmNameId: "",
+  firmNameZh: "",
   firmLicenseNo: "",
-  footerTextId: "Hak Cipta Dilindungi.",
-  footerTextZh: "版权所有",
+  footerTextId: "",
+  footerTextZh: "",
   supportContact: "",
   defaultCurrencyCode: "IDR",
   defaultFiscalYear: 2026,
   fiscalYearMin: 2024,
   fiscalYearMax: 2028,
-  showLoginDemoPanel: true,
+  showLoginDemoPanel: false,
   defaultExportLangMode: "auto",
   idleTimeoutMinutes: 30,
   appLogoDataUrl: null,
   faviconDataUrl: null,
   systemAnnouncementId: null,
   systemAnnouncementZh: null,
-  demoAccounts: [
-    {
-      fullName: "Supervisor Konsultan",
-      username: "supervisor",
-      email: "supervisor@kkp-nusantara.id",
-      roleLabelId: "Supervisor Konsultan (Akses Penuh Semua PT)",
-      roleLabelZh: "事务所主管 (全部企业账套权限)",
-      defaultHintPassword: "Pajak#2026!",
-    },
-    {
-      fullName: "Rina Wijaya, S.Ak",
-      username: "akuntan",
-      email: "akuntan@kkp-nusantara.id",
-      roleLabelId: "Staf Akuntan (Hanya PT CKP & SBM)",
-      roleLabelZh: "事务所会计 (仅限 CKP 与 SBM)",
-      defaultHintPassword: "Pajak#2026!",
-    },
-    {
-      fullName: "Sari Dewi (Admin PT CKP)",
-      username: "admin_ckp",
-      email: "admin@citrakurnia.co.id",
-      roleLabelId: "Admin Input Klien PT CKP (Terkunci 1 PT)",
-      roleLabelZh: "客户录入员 CKP (锁定单企业)",
-      defaultHintPassword: "Klien#2026!",
-    },
-    {
-      fullName: "Chen Wei / 陈伟",
-      username: "investor_ckp",
-      email: "investor@citrakurnia.co.id",
-      roleLabelId: "Investor Mandarin PT CKP (Read-Only 中文)",
-      roleLabelZh: "客户投资人 CKP (中文只读)",
-      defaultHintPassword: "Klien#2026!",
-    },
-  ],
+  demoAccounts: [],
 };
 
 interface WorkspaceContextValue {
@@ -112,7 +79,9 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       writeCachedPublicBranding(pub);
       return pub;
     } catch {
-      return FALLBACK_PUBLIC_SETTINGS;
+      const cached = readCachedPublicBranding(FALLBACK_PUBLIC_SETTINGS);
+      setSystemSettings(cached);
+      return cached;
     }
   }, []);
 

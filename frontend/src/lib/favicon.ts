@@ -72,6 +72,10 @@ type CachedBrandSubset = Pick<
   | "brandShortCode"
   | "firmNameId"
   | "firmNameZh"
+  | "firmLicenseNo"
+  | "footerTextId"
+  | "footerTextZh"
+  | "supportContact"
   | "appLogoDataUrl"
   | "faviconDataUrl"
 >;
@@ -92,6 +96,10 @@ export function readCachedPublicBranding(fallback: PublicSystemSettingsDto): Pub
       brandShortCode: typeof parsed.brandShortCode === "string" ? parsed.brandShortCode : fallback.brandShortCode,
       firmNameId: typeof parsed.firmNameId === "string" ? parsed.firmNameId : fallback.firmNameId,
       firmNameZh: typeof parsed.firmNameZh === "string" ? parsed.firmNameZh : fallback.firmNameZh,
+      firmLicenseNo: typeof parsed.firmLicenseNo === "string" ? parsed.firmLicenseNo : fallback.firmLicenseNo,
+      footerTextId: typeof parsed.footerTextId === "string" ? parsed.footerTextId : fallback.footerTextId,
+      footerTextZh: typeof parsed.footerTextZh === "string" ? parsed.footerTextZh : fallback.footerTextZh,
+      supportContact: typeof parsed.supportContact === "string" ? parsed.supportContact : fallback.supportContact,
       appLogoDataUrl: parsed.appLogoDataUrl === null || typeof parsed.appLogoDataUrl === "string" ? parsed.appLogoDataUrl : fallback.appLogoDataUrl,
       faviconDataUrl: parsed.faviconDataUrl === null || typeof parsed.faviconDataUrl === "string" ? parsed.faviconDataUrl : fallback.faviconDataUrl,
     };
@@ -112,6 +120,10 @@ export function writeCachedPublicBranding(pub: PublicSystemSettingsDto): void {
       brandShortCode: pub.brandShortCode,
       firmNameId: pub.firmNameId,
       firmNameZh: pub.firmNameZh,
+      firmLicenseNo: pub.firmLicenseNo,
+      footerTextId: pub.footerTextId,
+      footerTextZh: pub.footerTextZh,
+      supportContact: pub.supportContact,
       appLogoDataUrl: pub.appLogoDataUrl,
       faviconDataUrl: pub.faviconDataUrl,
     };

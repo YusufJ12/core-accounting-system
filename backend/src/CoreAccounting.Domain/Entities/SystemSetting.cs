@@ -35,7 +35,7 @@ public sealed class SystemSetting
     public int DefaultFiscalYear { get; set; } = 2026;
     public int FiscalYearMin { get; set; } = 2024;
     public int FiscalYearMax { get; set; } = 2028;
-    public bool ShowLoginDemoPanel { get; set; } = true;
+    public bool ShowLoginDemoPanel { get; set; } = false;
     public string? SystemAnnouncementId { get; set; }
     public string? SystemAnnouncementZh { get; set; }
     public string DefaultExportLangMode { get; set; } = "auto";
