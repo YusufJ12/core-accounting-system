@@ -42,6 +42,13 @@ public static class PdfExportService
                 col.Item().Table(t =>
                 {
                     t.ColumnsDefinition(cols => { cols.ConstantColumn(65); cols.RelativeColumn(); cols.ConstantColumn(120); });
+                    t.Header(h =>
+                    {
+                        h.Cell().Background("#E2E8F0").Padding(3).Text(Label("Kode", "代码", lang)).SemiBold();
+                        h.Cell().Background("#E2E8F0").Padding(3).Text(Label("Nama Akun", "会计科目", lang)).SemiBold();
+                        h.Cell().Background("#E2E8F0").AlignRight().Padding(3).Text(Label("Jumlah (IDR)", "金额 (IDR)", lang)).SemiBold();
+                    });
+
                     void SectionRow(string id, string zh) => t.Cell().ColumnSpan(3).Background("#F1F5F9").Padding(4).Text(Label(id, zh, lang)).SemiBold();
                     void LineRows(IReadOnlyList<ReportAccountLineDto> lines, bool negateOther = false)
                     {
@@ -103,6 +110,13 @@ public static class PdfExportService
                 col.Item().Table(t =>
                 {
                     t.ColumnsDefinition(cols => { cols.ConstantColumn(65); cols.RelativeColumn(); cols.ConstantColumn(120); });
+                    t.Header(h =>
+                    {
+                        h.Cell().Background("#E2E8F0").Padding(3).Text(Label("Kode", "代码", lang)).SemiBold();
+                        h.Cell().Background("#E2E8F0").Padding(3).Text(Label("Nama Akun", "会计科目", lang)).SemiBold();
+                        h.Cell().Background("#E2E8F0").AlignRight().Padding(3).Text(Label("Saldo (IDR)", "余额 (IDR)", lang)).SemiBold();
+                    });
+
                     void AddBlock(string id, string zh, IReadOnlyList<ReportAccountLineDto> lines, decimal tot)
                     {
                         t.Cell().ColumnSpan(3).Background("#F1F5F9").Padding(4).Text(Label(id, zh, lang)).SemiBold();
@@ -144,103 +158,9 @@ public static class PdfExportService
         })).GeneratePdf();
     }
 
-    public static byte[] GenerateWorksheet10Pdf(Company co, Worksheet10ReportDto r, string lang, SystemSetting? setting = null)
-    {
-        var cfg = setting ?? new SystemSetting();
-        var title = Label($"Neraca Lajur 10 Kolom ({r.FromMonth:D2}-{r.ToMonth:D2}/{r.Year})", $"十栏工作底稿 ({r.Year}年)", lang);
-        var reportDate = new DateOnly(r.Year, r.ToMonth, DateTime.DaysInMonth(r.Year, r.ToMonth));
-        return Document.Create(doc => doc.Page(page =>
-        {
-            page.Size(PageSizes.A4.Landscape());
-            page.Margin(18);
-            page.DefaultTextStyle(BaseStyle(7f));
-            page.Header().Element(c => HeaderBlock(c, co, cfg, title, cfg.DefaultCurrencyCode, lang));
-            page.Content().PaddingTop(6).Column(col =>
-            {
-                col.Item().Table(t =>
-                {
-                    t.ColumnsDefinition(cols =>
-                    {
-                        cols.ConstantColumn(42);
-                        cols.RelativeColumn(1.4f);
-                        for (var i = 0; i < 10; i++) cols.RelativeColumn(1f);
-                    });
-                    string[] hdrs =
-                    [
-                        Label("Kode", "代码", lang), Label("Akun", "科目", lang),
-                        Label("Aw D", "期初借", lang), Label("Aw K", "期初贷", lang),
-                        Label("Mut D", "本期借", lang), Label("Mut K", "本期贷", lang),
-                        Label("Ak D", "期末借", lang), Label("Ak K", "期末贷", lang),
-                        Label("LR D", "损益借", lang), Label("LR K", "损益贷", lang),
-                        Label("Ner D", "资负借", lang), Label("Ner K", "资负贷", lang)
-                    ];
-                    foreach (var h in hdrs) t.Cell().Background("#F1F5F9").BorderBottom(1).BorderColor("#CBD5E1").Padding(2).Text(h).SemiBold();
+    public static byte[] GenerateWorksheet10Pdf(Company co, Worksheet10ReportDto r, string lang, SystemSetting? setting = null, bool hideZero = true) =>
+        TaxAndWorksheetExportService.GenerateWorksheet10Pdf(co, r, lang, setting, hideZero);
 
-                    foreach (var row in r.Rows.Where(x => x.OpeningDebit != 0 || x.OpeningCredit != 0 || x.MutationDebit != 0 || x.MutationCredit != 0 || x.EndingDebit != 0 || x.EndingCredit != 0))
-                    {
-                        t.Cell().Padding(2).Text(row.AccountCode);
-                        t.Cell().Padding(2).Text(Label(row.NameId, row.NameZh, lang));
-                        decimal[] vals = [row.OpeningDebit, row.OpeningCredit, row.MutationDebit, row.MutationCredit, row.EndingDebit, row.EndingCredit, row.IncomeDebit, row.IncomeCredit, row.BalanceDebit, row.BalanceCredit];
-                        foreach (var v in vals) t.Cell().Element(c => CellAmt(c, v));
-                    }
-
-                    t.Cell().ColumnSpan(2).Background("#EFF6FF").Padding(3).Text(Label("Total Akhir", "平衡合计", lang)).SemiBold();
-                    decimal[] tots = [r.TotalOpeningDebit, r.TotalOpeningCredit, r.TotalMutationDebit, r.TotalMutationCredit, r.TotalEndingDebit, r.TotalEndingCredit, r.FinalIncomeDebit, r.FinalIncomeCredit, r.FinalBalanceDebit, r.FinalBalanceCredit];
-                    foreach (var v in tots) t.Cell().Background("#EFF6FF").Element(c => CellAmt(c, v, true));
-                });
-                col.Item().Element(c => SignatureBlock(c, co, cfg, reportDate, lang));
-            });
-            page.Footer().Element(c => FooterBlock(c, cfg, lang));
-        })).GeneratePdf();
-    }
-
-    public static byte[] GenerateTaxReconciliationPdf(Company co, CorporateTaxComputationDto r, string lang, SystemSetting? setting = null)
-    {
-        var cfg = setting ?? new SystemSetting();
-        var title = Label($"Rekonsiliasi Fiskal & PPh Badan ({r.TaxYear})", $"纳税调整工作底稿与所得税计算 ({r.TaxYear}年度)", lang);
-        var reportDate = new DateOnly(r.TaxYear, 12, 31);
-        return Document.Create(doc => doc.Page(page =>
-        {
-            page.Size(PageSizes.A4);
-            page.Margin(24);
-            page.DefaultTextStyle(BaseStyle());
-            page.Header().Element(c => HeaderBlock(c, co, cfg, title, r.AppliedRegulationRef, lang));
-            page.Content().PaddingTop(8).Column(col =>
-            {
-                col.Spacing(8);
-                col.Item().Table(t =>
-                {
-                    t.ColumnsDefinition(cols => { cols.ConstantColumn(60); cols.RelativeColumn(); cols.ConstantColumn(85); cols.ConstantColumn(85); cols.ConstantColumn(85); cols.ConstantColumn(85); });
-                    string[] hdrs = [Label("Kode", "代码", lang), Label("Akun", "科目", lang), Label("Komersial", "会计金额", lang), Label("+ Positif", "调增", lang), Label("- Negatif", "调减", lang), Label("Fiskal", "税法金额", lang)];
-                    foreach (var h in hdrs) t.Cell().Background("#F1F5F9").Padding(3).Text(h).SemiBold();
-
-                    foreach (var line in r.AccountReconciliations)
-                    {
-                        t.Cell().Padding(2).Text(line.AccountCode);
-                        t.Cell().Padding(2).Text(Label(line.NameId, line.NameZh, lang));
-                        t.Cell().Element(c => CellAmt(c, line.CommercialAmount));
-                        t.Cell().Element(c => CellAmt(c, line.PositiveCorrection));
-                        t.Cell().Element(c => CellAmt(c, line.NegativeCorrection));
-                        t.Cell().Element(c => CellAmt(c, line.FiscalAmount, true));
-                    }
-                });
-
-                col.Item().Border(1).BorderColor("#CBD5E1").Padding(8).Column(box =>
-                {
-                    void Row(string id, string zh, decimal amt) =>
-                        box.Item().Row(rw => { rw.RelativeItem().Text(Label(id, zh, lang)); rw.ConstantItem(130).Element(c => CellAmt(c, amt, true)); });
-
-                    Row("Laba/(Rugi) Komersial", "税前会计利润", r.CommercialProfitBeforeTax);
-                    Row("Penghasilan Neto Fiskal", "纳税调整后所得", r.FiscalNetIncome);
-                    Row("Kompensasi Rugi Fiskal", "弥补以前年度亏损", -r.TotalLossCompensated);
-                    Row("PKP (Dibulatkan Rp 1.000)", "应纳税所得额 (PKP)", r.TaxableIncomePkpRounded);
-                    Row("PPh Badan Terutang", "应纳企业所得税", r.CorporateTaxPayable);
-                    Row("Total Kredit Pajak (PPh 22/23/24/25)", "已预缴税款抵免", -r.TotalTaxCredits);
-                    Row("PPh 29 Kurang / (28A Lebih) Bayar", "应补 PPh 29 / (应退 PPh 28A)", r.UnderOrOverPaymentAmount);
-                });
-                col.Item().Element(c => SignatureBlock(c, co, cfg, reportDate, lang));
-            });
-            page.Footer().Element(c => FooterBlock(c, cfg, lang));
-        })).GeneratePdf();
-    }
+    public static byte[] GenerateTaxReconciliationPdf(Company co, CorporateTaxComputationDto r, string lang, SystemSetting? setting = null) =>
+        TaxReconciliationExportService.GenerateTaxReconciliationPdf(co, r, lang, setting);
 }

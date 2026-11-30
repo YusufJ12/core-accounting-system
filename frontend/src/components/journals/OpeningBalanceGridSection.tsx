@@ -30,6 +30,7 @@ interface Props {
   onAutoBalanceEquity: () => void;
   onSaveDraft: () => void;
   onSubmitPost: (e: React.FormEvent) => void;
+  onInspectJournal?: (journalId: string) => void;
 }
 
 /** Opening balance filter bar, sticky debit/credit summary controls, and account grid. */
@@ -50,6 +51,7 @@ export function OpeningBalanceGridSection({
   onAutoBalanceEquity,
   onSaveDraft,
   onSubmitPost,
+  onInspectJournal,
 }: Props) {
   const t = getDictionary(language);
 
@@ -96,7 +98,17 @@ export function OpeningBalanceGridSection({
                 </span>
               )}
               {sheet.journalNumber && (
-                <span className="font-mono-num text-[11px] text-[#475569]">({sheet.journalNumber})</span>
+                sheet.journalEntryId && onInspectJournal ? (
+                  <button
+                    type="button"
+                    onClick={() => onInspectJournal(sheet.journalEntryId!)}
+                    className="font-mono-num text-[11px] font-semibold text-[#1e3a8a] hover:underline"
+                  >
+                    ({sheet.journalNumber})
+                  </button>
+                ) : (
+                  <span className="font-mono-num text-[11px] text-[#475569]">({sheet.journalNumber})</span>
+                )
               )}
             </div>
             <div>

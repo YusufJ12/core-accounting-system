@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useMemo } from "react";
+import { Trash2 } from "lucide-react";
 import { AmountInput } from "@/components/ui/AmountInput";
 import { SearchableSelect } from "@/components/ui/SearchableSelect";
 import { formatIdr } from "@/lib/format";
@@ -62,6 +63,7 @@ export function WorksheetGridTable({
                 </div>
               </th>
             ))}
+            <th scope="col" className="w-9"></th>
           </tr>
         </thead>
         <tbody>
@@ -131,6 +133,18 @@ export function WorksheetGridTable({
                   />
                 </td>
               ))}
+              <td>
+                {rows.length > 1 && (
+                  <button
+                    type="button"
+                    aria-label={`${t.crud.deleteBtn} ${idx + 1}`}
+                    onClick={() => onChangeRows((p) => p.filter((_, i) => i !== idx))}
+                    className="p-1 text-[#b91c1c] hover:bg-red-50 rounded"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                  </button>
+                )}
+              </td>
             </tr>
           ))}
           <tr className="bg-[#f1f5f9] font-semibold">
@@ -140,6 +154,7 @@ export function WorksheetGridTable({
                 {formatIdr(colTotals[c.id] ?? 0)}
               </td>
             ))}
+            <td />
           </tr>
         </tbody>
       </table>

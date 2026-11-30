@@ -1,8 +1,8 @@
 using CoreAccounting.Application.Common.Interfaces;
 using CoreAccounting.Application.Common.Models;
 using CoreAccounting.Domain.Entities;
-using CoreAccounting.Domain.Enums;
 using CoreAccounting.Infrastructure.Persistence;
+using CoreAccounting.Infrastructure.Services;
 using Microsoft.EntityFrameworkCore;
 
 namespace CoreAccounting.Api.Endpoints;
@@ -39,9 +39,10 @@ public static class AccountEndpoints
             CoreAccountingDbContext db,
             CancellationToken ct) =>
         {
-            if (currentUser.OriginType == UserOriginType.ExternalClient) return Results.Forbid();
-
             var companyId = tenantContext.CompanyId!.Value;
+            if (!await JournalAccountingService.CanInternalFirmMutateAsync(db, currentUser, companyId, ct))
+                return Results.Forbid();
+
             var code = req.Code.Trim();
             if (string.IsNullOrWhiteSpace(code) || string.IsNullOrWhiteSpace(req.NameId))
                 return Results.BadRequest(new { message = "Kode dan Nama Akun wajib diisi." });
@@ -55,6 +56,9 @@ public static class AccountEndpoints
             var accountType = await db.AccountTypes.FirstOrDefaultAsync(t => t.Id == req.AccountTypeId, ct);
             if (accountType is null)
                 return Results.BadRequest(new { message = "Tipe akun tidak valid." });
+
+            if (req.SptMappingId.HasValue && !await db.SptAccountMappings.AnyAsync(s => s.Id == req.SptMappingId.Value, ct))
+                return Results.BadRequest(new { message = "Mapping SPT tidak valid." });
 
             var account = new Account
             {
@@ -100,7 +104,9 @@ public static class AccountEndpoints
             CoreAccountingDbContext db,
             CancellationToken ct) =>
         {
-            if (currentUser.OriginType == UserOriginType.ExternalClient) return Results.Forbid();
+            var companyId = tenantContext.CompanyId!.Value;
+            if (!await JournalAccountingService.CanInternalFirmMutateAsync(db, currentUser, companyId, ct))
+                return Results.Forbid();
 
             var account = await db.Accounts.FirstOrDefaultAsync(a => a.Id == id, ct);
             if (account is null) return Results.NotFound();
@@ -110,6 +116,12 @@ public static class AccountEndpoints
 
             if (req.ParentId.HasValue && !await db.Accounts.AnyAsync(a => a.Id == req.ParentId.Value, ct))
                 return Results.BadRequest(new { message = "Akun induk tidak ditemukan." });
+
+            if (!await db.AccountTypes.AnyAsync(t => t.Id == req.AccountTypeId, ct))
+                return Results.BadRequest(new { message = "Tipe akun tidak valid." });
+
+            if (req.SptMappingId.HasValue && !await db.SptAccountMappings.AnyAsync(s => s.Id == req.SptMappingId.Value, ct))
+                return Results.BadRequest(new { message = "Mapping SPT tidak valid." });
 
             account.ParentId = req.ParentId;
             account.NameId = req.NameId.Trim();
@@ -124,7 +136,7 @@ public static class AccountEndpoints
             db.AuditLogs.Add(new AuditLog
             {
                 Id = Guid.NewGuid(),
-                CompanyId = tenantContext.CompanyId!.Value,
+                CompanyId = companyId,
                 UserId = currentUser.UserId,
                 ActorName = currentUser.FullName,
                 ActorOrigin = currentUser.OriginType,
@@ -139,170 +151,51 @@ public static class AccountEndpoints
             return Results.Ok(await MapSingleAsync(db, account.Id, ct));
         });
 
-        group.MapPost("/apply-template", async (
-            ApplyCoaTemplateRequest req,
+        group.MapDelete("/{id:guid}", async (
+            Guid id,
             ICurrentUserService currentUser,
             ITenantContext tenantContext,
             CoreAccountingDbContext db,
             CancellationToken ct) =>
         {
-            if (currentUser.OriginType == UserOriginType.ExternalClient) return Results.Forbid();
+            var companyId = tenantContext.CompanyId!.Value;
+            if (!await JournalAccountingService.CanInternalFirmMutateAsync(db, currentUser, companyId, ct))
+                return Results.Forbid();
 
-            var targetCompanyId = tenantContext.CompanyId!.Value;
-            var template = await db.CoaTemplates
-                .Include(t => t.Items)
-                .FirstOrDefaultAsync(t => t.Id == req.TemplateId, ct);
-            if (template is null) return Results.NotFound(new { message = "Template CoA tidak ditemukan." });
+            var account = await db.Accounts.FirstOrDefaultAsync(a => a.Id == id, ct);
+            if (account is null) return Results.NotFound();
 
-            var typeMap = await db.AccountTypes.ToDictionaryAsync(t => t.Code, t => t, ct);
-            var sptMap = await db.SptAccountMappings.ToDictionaryAsync(s => s.Code, s => s.Id, ct);
-            var existingByCode = await db.Accounts.ToDictionaryAsync(a => a.Code, a => a, ct);
+            if (await db.Accounts.AnyAsync(a => a.ParentId == id, ct))
+                return Results.BadRequest(new { message = "Akun tidak dapat dihapus karena masih memiliki sub-akun." });
+            if (await db.JournalLines.AnyAsync(l => l.AccountId == id, ct))
+                return Results.BadRequest(new { message = "Akun tidak dapat dihapus karena sudah dipakai pada jurnal. Nonaktifkan akun saja jika tidak digunakan." });
+            if (await db.FixedAssets.AnyAsync(f => f.AssetAccountId == id || f.AccumDepAccountId == id || f.DepExpenseAccountId == id, ct))
+                return Results.BadRequest(new { message = "Akun tidak dapat dihapus karena terhubung ke data Aset Tetap." });
+            if (await db.WorksheetTemplates.AnyAsync(t => t.PrimaryAccountId == id, ct)
+                || await db.WorksheetColumns.AnyAsync(c => c.ContraAccountId == id, ct))
+                return Results.BadRequest(new { message = "Akun tidak dapat dihapus karena dipakai pada Template Kertas Kerja." });
+            if (await db.InventoryClosings.AnyAsync(i => i.InventoryAccountId == id || i.CogsAccountId == id, ct))
+                return Results.BadRequest(new { message = "Akun tidak dapat dihapus karena terhubung ke Penyesuaian Persediaan." });
 
-            var now = DateTimeOffset.UtcNow;
-            var added = 0;
-            var skipped = 0;
-
-            var ordered = template.Items.OrderBy(i => i.ParentCode != null).ThenBy(i => i.SortOrder).ToList();
-            foreach (var item in ordered)
-            {
-                if (existingByCode.ContainsKey(item.Code))
-                {
-                    skipped++;
-                    continue;
-                }
-
-                if (!typeMap.TryGetValue(item.AccountTypeCode, out var accType)) continue;
-                Guid? parentId = item.ParentCode != null && existingByCode.TryGetValue(item.ParentCode, out var p) ? p.Id : null;
-
-                var account = new Account
-                {
-                    Id = Guid.NewGuid(),
-                    CompanyId = targetCompanyId,
-                    Code = item.Code,
-                    ParentId = parentId,
-                    NameId = item.NameId,
-                    NameZh = item.NameZh,
-                    AccountTypeId = accType.Id,
-                    NormalBalance = accType.NormalBalance,
-                    IsHeader = item.IsHeader,
-                    FiscalCategory = item.FiscalCategory,
-                    SptMappingId = item.SptMappingCode != null && sptMap.TryGetValue(item.SptMappingCode, out var sId) ? sId : null,
-                    IsActive = true,
-                    CreatedAt = now
-                };
-
-                existingByCode[account.Code] = account;
-                db.Accounts.Add(account);
-                added++;
-            }
-
+            db.Accounts.Remove(account);
             db.AuditLogs.Add(new AuditLog
             {
                 Id = Guid.NewGuid(),
-                CompanyId = targetCompanyId,
+                CompanyId = companyId,
                 UserId = currentUser.UserId,
                 ActorName = currentUser.FullName,
                 ActorOrigin = currentUser.OriginType,
-                Action = "COA_TEMPLATE_APPLIED",
+                Action = "ACCOUNT_DELETED",
                 EntityName = "Account",
-                EntityId = template.Id.ToString(),
-                Summary = $"Terapkan template {template.Code}: {added} akun ditambahkan, {skipped} dilewati",
-                CreatedAt = now
+                EntityId = account.Id.ToString(),
+                Summary = $"Hapus akun {account.Code} - {account.NameId}",
+                CreatedAt = DateTimeOffset.UtcNow
             });
-
             await db.SaveChangesAsync(ct);
-            return Results.Ok(new CoaBulkResultDto(added, skipped));
+            return Results.NoContent();
         });
 
-        group.MapPost("/copy-from-company", async (
-            CopyCoaFromCompanyRequest req,
-            ICurrentUserService currentUser,
-            ITenantContext tenantContext,
-            CoreAccountingDbContext db,
-            CancellationToken ct) =>
-        {
-            if (currentUser.OriginType == UserOriginType.ExternalClient) return Results.Forbid();
-
-            var targetCompanyId = tenantContext.CompanyId!.Value;
-            if (req.SourceCompanyId == targetCompanyId)
-                return Results.BadRequest(new { message = "Perusahaan sumber dan tujuan tidak boleh sama." });
-
-            if (!currentUser.IsInternalSupervisor)
-            {
-                var canReadSource = await db.UserCompanyAccesses
-                    .AnyAsync(a => a.UserId == currentUser.UserId && a.CompanyId == req.SourceCompanyId, ct);
-                if (!canReadSource) return Results.Forbid();
-            }
-
-            // Temporarily switch RLS session to read source company accounts
-            tenantContext.SetCompany(req.SourceCompanyId);
-            await db.Database.CloseConnectionAsync();
-            var sourceAccounts = await db.Accounts
-                .Include(a => a.Parent)
-                .AsNoTracking()
-                .OrderBy(a => a.Code)
-                .ToListAsync(ct);
-
-            // Restore RLS session back to target company
-            tenantContext.SetCompany(targetCompanyId);
-            await db.Database.CloseConnectionAsync();
-
-            if (sourceAccounts.Count == 0)
-                return Results.BadRequest(new { message = "Perusahaan sumber belum memiliki daftar akun." });
-
-            var existingByCode = await db.Accounts.ToDictionaryAsync(a => a.Code, a => a, ct);
-            var now = DateTimeOffset.UtcNow;
-            var added = 0;
-            var skipped = 0;
-
-            foreach (var src in sourceAccounts.OrderBy(a => a.ParentId != null).ThenBy(a => a.Code))
-            {
-                if (existingByCode.ContainsKey(src.Code))
-                {
-                    skipped++;
-                    continue;
-                }
-
-                Guid? parentId = src.Parent != null && existingByCode.TryGetValue(src.Parent.Code, out var p) ? p.Id : null;
-                var clone = new Account
-                {
-                    Id = Guid.NewGuid(),
-                    CompanyId = targetCompanyId,
-                    Code = src.Code,
-                    ParentId = parentId,
-                    NameId = src.NameId,
-                    NameZh = src.NameZh,
-                    AccountTypeId = src.AccountTypeId,
-                    NormalBalance = src.NormalBalance,
-                    IsHeader = src.IsHeader,
-                    FiscalCategory = src.FiscalCategory,
-                    SptMappingId = src.SptMappingId,
-                    IsActive = src.IsActive,
-                    CreatedAt = now
-                };
-
-                existingByCode[clone.Code] = clone;
-                db.Accounts.Add(clone);
-                added++;
-            }
-
-            db.AuditLogs.Add(new AuditLog
-            {
-                Id = Guid.NewGuid(),
-                CompanyId = targetCompanyId,
-                UserId = currentUser.UserId,
-                ActorName = currentUser.FullName,
-                ActorOrigin = currentUser.OriginType,
-                Action = "COA_COPIED",
-                EntityName = "Account",
-                EntityId = req.SourceCompanyId.ToString(),
-                Summary = $"Salin CoA dari entitas lain: {added} akun ditambahkan, {skipped} dilewati",
-                CreatedAt = now
-            });
-
-            await db.SaveChangesAsync(ct);
-            return Results.Ok(new CoaBulkResultDto(added, skipped));
-        });
+        group.MapAccountBulkEndpoints();
     }
 
     private static async Task<AccountDto?> MapSingleAsync(CoreAccountingDbContext db, Guid id, CancellationToken ct) =>

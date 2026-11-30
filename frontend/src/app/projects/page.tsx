@@ -1,10 +1,12 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { Pencil, Plus } from "lucide-react";
+import { Pencil, Plus, Trash2 } from "lucide-react";
 import { WorkspaceShell } from "@/components/WorkspaceShell";
 import { ProjectFormDialog } from "@/components/projects/ProjectFormDialog";
 import { AlertBanner } from "@/components/ui/AlertBanner";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { useToast } from "@/context/ToastContext";
 import { apiFetch } from "@/lib/api";
 import { useWorkspace } from "@/context/WorkspaceContext";
 import { getDictionary } from "@/i18n";
@@ -12,6 +14,7 @@ import type { CompanyProjectDto } from "@/types/accounting";
 
 export default function ProjectsPage() {
   const { user, activeCompanyId, language } = useWorkspace();
+  const { showToast } = useToast();
   const t = getDictionary(language);
   const isInternal = user?.originType === "InternalFirm";
 
@@ -21,6 +24,8 @@ export default function ProjectsPage() {
   const [error, setError] = useState("");
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<CompanyProjectDto | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<CompanyProjectDto | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   const loadProjects = useCallback(async () => {
     if (!activeCompanyId) return;
@@ -132,14 +137,24 @@ export default function ProjectsPage() {
                     </td>
                     {isInternal && (
                       <td data-label={t.periods.action}>
-                        <button
-                          type="button"
-                          onClick={() => { setEditing(p); setModalOpen(true); }}
-                          className="inline-flex items-center gap-1 px-2 py-1 rounded text-[11px] font-semibold border border-[#cbd5e1] bg-white hover:bg-[#f1f5f9]"
-                        >
-                          <Pencil className="w-3 h-3" aria-hidden="true" />
-                          <span>{t.masterUx.editBtn}</span>
-                        </button>
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => { setEditing(p); setModalOpen(true); }}
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded text-[11px] font-semibold border border-[#cbd5e1] bg-white hover:bg-[#f1f5f9]"
+                          >
+                            <Pencil className="w-3 h-3" aria-hidden="true" />
+                            <span>{t.masterUx.editBtn}</span>
+                          </button>
+                          <button
+                            type="button"
+                            aria-label={`${t.crud.deleteBtn} ${p.code}`}
+                            onClick={() => setPendingDelete(p)}
+                            className="p-1 rounded border border-red-200 text-[#b91c1c] bg-white hover:bg-red-50"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                          </button>
+                        </div>
                       </td>
                     )}
                   </tr>
@@ -160,6 +175,31 @@ export default function ProjectsPage() {
             onSaved={loadProjects}
           />
         )}
+
+        <ConfirmDialog
+          open={pendingDelete !== null}
+          title={t.crud.confirmDeleteProjectTitle}
+          message={pendingDelete ? `${pendingDelete.code} - ${pendingDelete.nameId}. ${t.crud.confirmDeleteProjectMsg}` : t.crud.confirmDeleteProjectMsg}
+          confirmLabel={t.ux.confirmProceed}
+          cancelLabel={t.companies.cancel}
+          busy={deleting}
+          onCancel={() => setPendingDelete(null)}
+          onConfirm={async () => {
+            if (!activeCompanyId || !pendingDelete) return;
+            setDeleting(true);
+            try {
+              await apiFetch(`/projects/${pendingDelete.id}`, { method: "DELETE", companyId: activeCompanyId });
+              setPendingDelete(null);
+              showToast(t.crud.toastProjectDeleted, "success");
+              await loadProjects();
+            } catch (err) {
+              setPendingDelete(null);
+              setError(err instanceof Error ? err.message : "Error");
+            } finally {
+              setDeleting(false);
+            }
+          }}
+        />
       </div>
     </WorkspaceShell>
   );

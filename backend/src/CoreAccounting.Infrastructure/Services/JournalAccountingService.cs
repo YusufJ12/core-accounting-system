@@ -1,3 +1,4 @@
+using CoreAccounting.Application.Common.Interfaces;
 using CoreAccounting.Application.Common.Models;
 using CoreAccounting.Domain.Entities;
 using CoreAccounting.Domain.Enums;
@@ -25,33 +26,57 @@ public static class JournalAccountingService
     public static bool CanMutateTransactions(CompanyRole? role) =>
         role is CompanyRole.FirmSupervisor or CompanyRole.FirmAccountant or CompanyRole.ClientInput;
 
+    public static async Task<bool> CanInternalFirmMutateAsync(
+        CoreAccountingDbContext db,
+        ICurrentUserService currentUser,
+        Guid companyId,
+        CancellationToken ct)
+    {
+        if (currentUser.OriginType != UserOriginType.InternalFirm) return false;
+        var role = await GetEffectiveCompanyRoleAsync(db, currentUser.UserId, currentUser.IsInternalSupervisor, companyId, ct);
+        return role is CompanyRole.FirmSupervisor or CompanyRole.FirmAccountant;
+    }
+
+    public static async Task<string?> ValidateActiveLeafAccountsAndProjectAsync(
+        CoreAccountingDbContext db,
+        IEnumerable<Guid> accountIds,
+        Guid? projectId,
+        CancellationToken ct)
+    {
+        var distinctIds = accountIds.Distinct().ToList();
+        var validCount = await db.Accounts
+            .AsNoTracking()
+            .CountAsync(a => distinctIds.Contains(a.Id) && !a.IsHeader && a.IsActive, ct);
+        if (validCount != distinctIds.Count)
+            return "Satu atau lebih akun tidak ditemukan, berstatus header, atau nonaktif pada perusahaan ini.";
+
+        if (projectId.HasValue)
+        {
+            var projValid = await db.CompanyProjects
+                .AsNoTracking()
+                .AnyAsync(p => p.Id == projectId.Value && p.IsActive, ct);
+            if (!projValid)
+                return "Kode proyek/unit tidak ditemukan atau nonaktif pada perusahaan ini.";
+        }
+
+        return null;
+    }
+
     public static async Task EnsureYearPeriodsExistAsync(
         CoreAccountingDbContext db,
         Guid companyId,
         int year,
         CancellationToken ct)
     {
-        var count = await db.FiscalPeriods.CountAsync(p => p.Year == year, ct);
+        var count = await db.FiscalPeriods.AsNoTracking().CountAsync(p => p.Year == year, ct);
         if (count >= 12) return;
 
-        var existingMonths = await db.FiscalPeriods
-            .Where(p => p.Year == year)
-            .Select(p => p.Month)
-            .ToListAsync(ct);
-
-        for (var m = 1; m <= 12; m++)
-        {
-            if (existingMonths.Contains(m)) continue;
-            db.FiscalPeriods.Add(new FiscalPeriod
-            {
-                Id = Guid.NewGuid(),
-                CompanyId = companyId,
-                Year = year,
-                Month = m,
-                Status = FiscalPeriodStatus.Open
-            });
-        }
-        await db.SaveChangesAsync(ct);
+        await db.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO fiscal_periods (id, company_id, year, month, status)
+            SELECT gen_random_uuid(), {companyId}, {year}, m, 'Open'
+            FROM generate_series(1, 12) AS m
+            ON CONFLICT (company_id, year, month) DO NOTHING;
+            """, ct);
     }
 
     public static async Task<string?> CheckPeriodOpenAsync(
@@ -91,13 +116,20 @@ public static class JournalAccountingService
         string prefix,
         int year,
         int month,
-        CancellationToken ct)
+        CancellationToken ct,
+        Guid? companyId = null)
     {
         var basePrefix = prefix == "OB"
             ? $"{prefix}-{year}-"
             : $"{prefix}-{year}{month:D2}-";
 
+        var lockKey = $"jv_{companyId?.ToString("N") ?? "tenant"}_{basePrefix}";
+        await db.Database.ExecuteSqlInterpolatedAsync(
+            $"SELECT pg_advisory_xact_lock(hashtextextended({lockKey}, 0));",
+            ct);
+
         var existing = await db.JournalEntries
+            .AsNoTracking()
             .Where(j => j.JournalNumber.StartsWith(basePrefix))
             .Select(j => j.JournalNumber)
             .ToListAsync(ct);
@@ -117,16 +149,19 @@ public static class JournalAccountingService
         Guid entryId,
         IReadOnlyList<SaveJournalLineInput> inputs,
         bool requireBalanced,
-        CancellationToken ct)
+        CancellationToken ct,
+        bool allowFiscalOverride = true,
+        IReadOnlyDictionary<Guid, Account>? preloadedAccounts = null,
+        IReadOnlySet<Guid>? preloadedActiveProjectIds = null)
     {
         if (inputs.Count == 0)
             return ("Minimal harus terdapat 1 baris akun.", [], 0m, 0m);
 
-        var accounts = await db.Accounts
+        var accounts = preloadedAccounts ?? await db.Accounts
             .AsNoTracking()
             .ToDictionaryAsync(a => a.Id, ct);
 
-        var projectIds = await db.CompanyProjects
+        var projectIds = preloadedActiveProjectIds ?? await db.CompanyProjects
             .AsNoTracking()
             .Where(p => p.IsActive)
             .Select(p => p.Id)
@@ -175,7 +210,7 @@ public static class JournalAccountingService
                 Description = (item.Description ?? string.Empty).Trim(),
                 Debit = debit,
                 Credit = credit,
-                FiscalOverrideCategory = item.FiscalOverrideCategory
+                FiscalOverrideCategory = allowFiscalOverride ? item.FiscalOverrideCategory : null
             });
         }
 

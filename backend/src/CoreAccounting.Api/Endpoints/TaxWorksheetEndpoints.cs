@@ -39,8 +39,9 @@ public static class TaxWorksheetEndpoints
             CoreAccountingDbContext db,
             CancellationToken ct) =>
         {
-            if (currentUser.OriginType == UserOriginType.ExternalClient) return Results.Forbid();
             var companyId = tenantContext.CompanyId!.Value;
+            if (!await JournalAccountingService.CanInternalFirmMutateAsync(db, currentUser, companyId, ct))
+                return Results.Forbid();
             var y = year ?? DateTime.UtcNow.Year;
 
             var ws = await db.AnnualTaxWorksheets.FirstOrDefaultAsync(w => w.TaxYear == y, ct);
@@ -110,13 +111,18 @@ public static class TaxWorksheetEndpoints
             if (role == CompanyRole.ClientInput) return Results.Forbid();
 
             var list = await db.TaxLossCarryforwards
+                .Include(l => l.Utilizations)
                 .OrderBy(l => l.LossYear)
-                .Select(l => new TaxLossCarryforwardDto(
-                    l.Id, l.LossYear, l.ExpiresInYear, l.InitialLossAmount, l.UsedAmountPriorYears,
-                    Math.Max(0m, l.InitialLossAmount - l.UsedAmountPriorYears), l.Notes))
+                .AsNoTracking()
                 .ToListAsync(ct);
 
-            return Results.Ok(list);
+            return Results.Ok(list.Select(l =>
+            {
+                var totalUsed = l.UsedAmountPriorYears + l.Utilizations.Sum(u => u.UsedAmount);
+                return new TaxLossCarryforwardDto(
+                    l.Id, l.LossYear, l.ExpiresInYear, l.InitialLossAmount, totalUsed,
+                    Math.Max(0m, l.InitialLossAmount - totalUsed), l.Notes);
+            }).ToList());
         });
 
         group.MapPost("/loss-carryforwards", async (
@@ -126,11 +132,12 @@ public static class TaxWorksheetEndpoints
             CoreAccountingDbContext db,
             CancellationToken ct) =>
         {
-            if (currentUser.OriginType == UserOriginType.ExternalClient) return Results.Forbid();
+            var companyId = tenantContext.CompanyId!.Value;
+            if (!await JournalAccountingService.CanInternalFirmMutateAsync(db, currentUser, companyId, ct))
+                return Results.Forbid();
             if (req.InitialLossAmount <= 0m || req.UsedAmountPriorYears < 0m)
                 return Results.BadRequest(new { message = "Nilai rugi fiskal awal harus > 0." });
 
-            var companyId = tenantContext.CompanyId!.Value;
             var existing = await db.TaxLossCarryforwards.FirstOrDefaultAsync(l => l.LossYear == req.LossYear, ct);
             var isUpdate = existing != null;
             if (existing != null)
@@ -176,13 +183,68 @@ public static class TaxWorksheetEndpoints
                 existing.UsedAmountPriorYears, Math.Max(0m, existing.InitialLossAmount - existing.UsedAmountPriorYears), existing.Notes));
         });
 
-        group.MapDelete("/loss-carryforwards/{id:guid}", async (
+        group.MapPut("/loss-carryforwards/{id:guid}", async (
             Guid id,
+            SaveTaxLossCarryforwardRequest req,
             ICurrentUserService currentUser,
+            ITenantContext tenantContext,
             CoreAccountingDbContext db,
             CancellationToken ct) =>
         {
-            if (currentUser.OriginType == UserOriginType.ExternalClient) return Results.Forbid();
+            var companyId = tenantContext.CompanyId!.Value;
+            if (!await JournalAccountingService.CanInternalFirmMutateAsync(db, currentUser, companyId, ct))
+                return Results.Forbid();
+            if (req.InitialLossAmount <= 0m || req.UsedAmountPriorYears < 0m)
+                return Results.BadRequest(new { message = "Nilai rugi fiskal awal harus > 0 dan nilai terpakai tidak boleh negatif." });
+
+            var item = await db.TaxLossCarryforwards.Include(l => l.Utilizations).FirstOrDefaultAsync(l => l.Id == id, ct);
+            if (item is null) return Results.NotFound();
+            if (item.LossYear != req.LossYear && await db.TaxLossCarryforwards.AnyAsync(l => l.LossYear == req.LossYear && l.Id != id, ct))
+                return Results.Conflict(new { message = $"Kompensasi rugi fiskal tahun {req.LossYear} sudah terdaftar." });
+
+            var utilSum = item.Utilizations.Sum(u => u.UsedAmount);
+            if (req.UsedAmountPriorYears + utilSum > req.InitialLossAmount)
+                return Results.BadRequest(new { message = "Total rugi terpakai melebihi nilai rugi fiskal awal." });
+
+            var before = new { item.LossYear, item.InitialLossAmount, item.UsedAmountPriorYears, item.Notes };
+            item.LossYear = req.LossYear;
+            item.ExpiresInYear = req.LossYear + 5;
+            item.InitialLossAmount = req.InitialLossAmount;
+            item.UsedAmountPriorYears = req.UsedAmountPriorYears;
+            item.Notes = req.Notes?.Trim();
+
+            db.AuditLogs.Add(new AuditLog
+            {
+                Id = Guid.NewGuid(),
+                CompanyId = companyId,
+                UserId = currentUser.UserId,
+                ActorName = currentUser.FullName,
+                ActorOrigin = currentUser.OriginType,
+                Action = "TAX_LOSS_CF_UPDATED",
+                EntityName = "TaxLossCarryforward",
+                EntityId = item.Id.ToString(),
+                Summary = $"Perbarui kompensasi rugi fiskal tahun {item.LossYear} (Awal Rp {item.InitialLossAmount:N2})",
+                DetailJson = JsonSerializer.Serialize(new { before, after = new { item.LossYear, item.InitialLossAmount, item.UsedAmountPriorYears, item.Notes } }),
+                CreatedAt = DateTimeOffset.UtcNow
+            });
+            await db.SaveChangesAsync(ct);
+
+            var totalUsed = item.UsedAmountPriorYears + utilSum;
+            return Results.Ok(new TaxLossCarryforwardDto(
+                item.Id, item.LossYear, item.ExpiresInYear, item.InitialLossAmount,
+                totalUsed, Math.Max(0m, item.InitialLossAmount - totalUsed), item.Notes));
+        });
+
+        group.MapDelete("/loss-carryforwards/{id:guid}", async (
+            Guid id,
+            ICurrentUserService currentUser,
+            ITenantContext tenantContext,
+            CoreAccountingDbContext db,
+            CancellationToken ct) =>
+        {
+            var companyId = tenantContext.CompanyId!.Value;
+            if (!await JournalAccountingService.CanInternalFirmMutateAsync(db, currentUser, companyId, ct))
+                return Results.Forbid();
             var item = await db.TaxLossCarryforwards.FirstOrDefaultAsync(l => l.Id == id, ct);
             if (item is null) return Results.NotFound();
             db.TaxLossCarryforwards.Remove(item);

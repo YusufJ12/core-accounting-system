@@ -46,7 +46,11 @@ load_env() {
       elif [[ "$val" =~ ^\'(.*)\'$ ]]; then
         val="${BASH_REMATCH[1]}"
       fi
-      export "$key=$val"
+      case "$key" in
+        POSTGRES_USER|POSTGRES_PASSWORD|POSTGRES_DB|JWT_SECRET|FRONTEND_ORIGIN|SEED_SAMPLE_DATA|SEED_ADMIN_USERNAME|SEED_ADMIN_EMAIL|SEED_ADMIN_NAME|SEED_ADMIN_PASSWORD|BACKUP_DIR|RETENTION_DAYS)
+          export "$key=$val"
+          ;;
+      esac
     fi
   done < "$ENV_FILE"
 }
@@ -57,6 +61,12 @@ validate_env() {
   [[ -n "${JWT_SECRET:-}" ]] || fail "JWT_SECRET kosong di $ENV_FILE"
   [[ "${JWT_SECRET}" != GantiDengan* ]] || fail "JWT_SECRET masih memakai nilai contoh di $ENV_FILE"
   [[ ${#JWT_SECRET} -ge 32 ]] || fail "JWT_SECRET minimal 32 karakter agar token JWT aman."
+  if [[ "${SEED_SAMPLE_DATA:-false}" != "true" ]]; then
+    [[ -n "${SEED_ADMIN_EMAIL:-}" ]] || fail "SEED_ADMIN_EMAIL kosong di $ENV_FILE"
+    [[ -n "${SEED_ADMIN_PASSWORD:-}" ]] || fail "SEED_ADMIN_PASSWORD kosong di $ENV_FILE"
+    [[ "${SEED_ADMIN_PASSWORD}" != GantiDengan* && "${SEED_ADMIN_PASSWORD}" != "Pajak#2026!" ]] || fail "SEED_ADMIN_PASSWORD masih memakai nilai contoh/bawaan di $ENV_FILE"
+    [[ ${#SEED_ADMIN_PASSWORD} -ge 8 ]] || fail "SEED_ADMIN_PASSWORD minimal 8 karakter."
+  fi
 }
 
 cmd_init() {

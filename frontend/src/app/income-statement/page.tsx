@@ -1,10 +1,13 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import Link from "next/link";
 import { WorkspaceShell } from "@/components/WorkspaceShell";
 import { ReportExportToolbar } from "@/components/reports/ReportExportToolbar";
+import { IncomeStatement12mTable } from "@/components/reports/IncomeStatement12mTable";
 import { AlertBanner } from "@/components/ui/AlertBanner";
 import { SearchableSelect } from "@/components/ui/SearchableSelect";
+import { UnderlineTabs } from "@/components/ui/UnderlineTabs";
 import { apiFetch } from "@/lib/api";
 import { formatIdr } from "@/lib/format";
 import { useWorkspace } from "@/context/WorkspaceContext";
@@ -23,54 +26,60 @@ export default function IncomeStatementPage() {
   const [tab, setTab] = useState<"std" | "matrix">("std");
   const [fromMonth, setFromMonth] = useState(1);
   const [toMonth, setToMonth] = useState(12);
-  const [projectId, setProjectId] = useState("");
-  const [projects, setProjects] = useState<CompanyProjectDto[]>([]);
-  const [stdData, setStdData] = useState<IncomeStatementReportDto | null>(null);
-  const [matrixData, setMatrixData] = useState<IncomeStatement12MonthDto | null>(null);
-  const [error, setError] = useState("");
+  const [projectState, setProjectState] = useState<{ co: string; id: string }>({ co: "", id: "" });
+  const [projectsState, setProjectsState] = useState<{ co: string; list: CompanyProjectDto[] }>({ co: "", list: [] });
+  const [stdLoaded, setStdLoaded] = useState<{ key: string; data: IncomeStatementReportDto } | null>(null);
+  const [matrixLoaded, setMatrixLoaded] = useState<{ key: string; data: IncomeStatement12MonthDto } | null>(null);
+  const [errorState, setErrorState] = useState<{ key: string; msg: string } | null>(null);
+  const tm = Math.max(fromMonth, toMonth);
+  const projectId = projectState.co === (activeCompanyId ?? "") ? projectState.id : "";
+  const projects = projectsState.co === (activeCompanyId ?? "") ? projectsState.list : [];
+  const stdKey = activeCompanyId ? `${activeCompanyId}:${fiscalYear}:${fromMonth}:${tm}:${projectId}` : "";
+  const matrixKey = activeCompanyId ? `${activeCompanyId}:${fiscalYear}` : "";
+  const activeKey = tab === "std" ? stdKey : matrixKey;
+  const stdData = stdLoaded?.key === stdKey ? stdLoaded.data : null;
+  const matrixData = matrixLoaded?.key === matrixKey ? matrixLoaded.data : null;
+  const error = errorState?.key === activeKey ? errorState.msg : "";
 
   useEffect(() => {
     if (!activeCompanyId) return;
     let active = true;
     apiFetch<CompanyProjectDto[]>("/projects", { companyId: activeCompanyId })
-      .then((list) => active && setProjects(list))
-      .catch(() => {});
-    return () => {
-      active = false;
-    };
+      .then((list) => active && setProjectsState({ co: activeCompanyId, list }))
+      .catch((err) => console.error("Failed loading projects for income statement:", err));
+    return () => { active = false; };
   }, [activeCompanyId]);
 
   useEffect(() => {
     if (!activeCompanyId) return;
     let active = true;
     if (tab === "std") {
-      const params = new URLSearchParams({
-        year: String(fiscalYear),
-        fromMonth: String(fromMonth),
-        toMonth: String(Math.max(fromMonth, toMonth)),
-      });
+      const params = new URLSearchParams({ year: String(fiscalYear), fromMonth: String(fromMonth), toMonth: String(tm) });
       if (projectId) params.set("projectId", projectId);
       apiFetch<IncomeStatementReportDto>(`/reports/income-statement?${params.toString()}`, { companyId: activeCompanyId })
-        .then((res) => active && (setStdData(res), setError("")))
-        .catch((err) => active && setError(err instanceof Error ? err.message : "Error"));
+        .then((res) => active && (setStdLoaded({ key: stdKey, data: res }), setErrorState(null)))
+        .catch((err) => active && setErrorState({ key: stdKey, msg: err instanceof Error ? err.message : "Error" }));
     } else {
       apiFetch<IncomeStatement12MonthDto>(`/reports/income-statement-12m?year=${fiscalYear}`, { companyId: activeCompanyId })
-        .then((res) => active && (setMatrixData(res), setError("")))
-        .catch((err) => active && setError(err instanceof Error ? err.message : "Error"));
+        .then((res) => active && (setMatrixLoaded({ key: matrixKey, data: res }), setErrorState(null)))
+        .catch((err) => active && setErrorState({ key: matrixKey, msg: err instanceof Error ? err.message : "Error" }));
     }
-    return () => {
-      active = false;
-    };
-  }, [activeCompanyId, fiscalYear, tab, fromMonth, toMonth, projectId]);
+    return () => { active = false; };
+  }, [activeCompanyId, fiscalYear, tab, fromMonth, tm, projectId, stdKey, matrixKey]);
 
   const renderLines = (lines: ReportAccountLineDto[], negateOther = false) =>
     lines
       .filter((l) => l.amount !== 0)
       .map((l) => {
         const display = negateOther && l.section === "OtherExpense" ? -l.amount : l.amount;
+        const glHref = `/general-ledger?accountId=${encodeURIComponent(l.accountId)}&fromMonth=${fromMonth}&toMonth=${tm}${projectId ? `&projectId=${encodeURIComponent(projectId)}` : ""}`;
         return (
           <tr key={l.accountId}>
-            <td className="font-mono-num text-[#1e3a8a] w-28">{l.accountCode}</td>
+            <td className="font-mono-num text-[#1e3a8a] w-28">
+              <Link href={glHref} title={t.auditUx.viewLedgerLink} className="hover:underline">
+                {l.accountCode}
+              </Link>
+            </td>
             <td>
               <span className="text-[#0f172a]">{language === "zh" ? l.nameZh : l.nameId}</span>
               <span className="ml-2 px-1.5 py-0.5 rounded bg-slate-50 border border-[#e2e8f0] text-[10px] text-[#475569]">
@@ -104,31 +113,16 @@ export default function IncomeStatementPage() {
           )}
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#e2e8f0] pb-2" role="tablist">
-          <div className="flex gap-2">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={tab === "std"}
-              onClick={() => setTab("std")}
-              className={`px-3 py-1.5 rounded-md text-xs font-semibold ${
-                tab === "std" ? "bg-[#1e3a8a] text-white" : "bg-white border border-[#cbd5e1] text-[#334155]"
-              }`}
-            >
-              {t.reports.tabStandardPl}
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={tab === "matrix"}
-              onClick={() => setTab("matrix")}
-              className={`px-3 py-1.5 rounded-md text-xs font-semibold ${
-                tab === "matrix" ? "bg-[#1e3a8a] text-white" : "bg-white border border-[#cbd5e1] text-[#334155]"
-              }`}
-            >
-              {t.reports.tabMatrix12m}
-            </button>
-          </div>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <UnderlineTabs
+            activeKey={tab}
+            onChange={setTab}
+            ariaLabel={t.reports.plTitle}
+            items={[
+              { key: "std", label: t.reports.tabStandardPl },
+              { key: "matrix", label: t.reports.tabMatrix12m },
+            ]}
+          />
 
           {tab === "std" && (
             <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -150,7 +144,7 @@ export default function IncomeStatementPage() {
                   searchText: `${p.nameId} ${p.nameZh ?? ""}`,
                 }))}
                 value={projectId}
-                onChange={setProjectId}
+                onChange={(id) => setProjectState({ co: activeCompanyId ?? "", id })}
                 language={language}
                 ariaLabel={t.journals.lineProject}
                 className="w-44"
@@ -161,6 +155,12 @@ export default function IncomeStatementPage() {
         </div>
 
         {error && <AlertBanner tone="error">{error}</AlertBanner>}
+        {tab === "std" && stdData?.isFrozenSnapshot && (
+          <AlertBanner tone="info">{t.auditUx.frozenSnapshotNotice}</AlertBanner>
+        )}
+        {((tab === "std" && !stdData) || (tab === "matrix" && !matrixData)) && !error && (
+          <div className="bg-white border border-[#e2e8f0] rounded-md p-6 text-center text-xs text-[#475569]">{t.common.loading}</div>
+        )}
 
         {tab === "std" && stdData && (
           <div className="table-wrapper">
@@ -170,7 +170,7 @@ export default function IncomeStatementPage() {
                 {renderLines(stdData.revenueLines)}
                 <tr className="bg-[#f8fafc] font-semibold">
                   <td colSpan={2}>{t.reports.secRevenue}</td>
-                  <td className="text-right font-mono-num">{formatIdr(stdData.totalOperatingRevenue)}</td>
+                  <td className={`text-right font-mono-num ${stdData.totalOperatingRevenue < 0 ? "text-[#b91c1c]" : ""}`}>{formatIdr(stdData.totalOperatingRevenue)}</td>
                 </tr>
 
                 <tr className="bg-[#f1f5f9] font-semibold"><td colSpan={3}>{t.reports.secCogs}</td></tr>
@@ -229,47 +229,7 @@ export default function IncomeStatementPage() {
         )}
 
         {tab === "matrix" && matrixData && (
-          <div tabIndex={0} role="region" aria-label={t.reports.tabMatrix12m} className="table-wrapper">
-            <table className="fin-table min-w-[1280px]">
-              <thead>
-                <tr>
-                  <th scope="col" className="sticky-col bg-[#f1f5f9]">{t.coa.code}</th>
-                  <th scope="col">{t.coa.nameId}</th>
-                  {t.periods.months.map((m) => (
-                    <th key={m} scope="col" className="text-right">{m.slice(0, 3)}</th>
-                  ))}
-                  <th scope="col" className="text-right">{t.reports.annualTotal}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {matrixData.rows
-                  .filter((r) => r.annualTotal !== 0)
-                  .map((r) => (
-                    <tr key={r.accountId}>
-                      <td className="sticky-col bg-white font-mono-num font-semibold text-[#1e3a8a]">{r.accountCode}</td>
-                      <td className="whitespace-nowrap">{language === "zh" ? r.nameZh : r.nameId}</td>
-                      {r.months.map((val, idx) => (
-                        <td key={idx} className={`text-right font-mono-num ${val < 0 ? "text-[#b91c1c]" : ""}`}>
-                          {val === 0 ? "-" : formatIdr(val)}
-                        </td>
-                      ))}
-                      <td className="text-right font-mono-num font-semibold">{formatIdr(r.annualTotal)}</td>
-                    </tr>
-                  ))}
-                <tr className="bg-[#eff6ff] font-semibold">
-                  <td colSpan={2}>{t.reports.netProfit}</td>
-                  {matrixData.monthlyNetProfitTotals.map((val, idx) => (
-                    <td key={idx} className={`text-right font-mono-num ${val < 0 ? "text-[#b91c1c]" : "text-[#0f766e]"}`}>
-                      {val === 0 ? "-" : formatIdr(val)}
-                    </td>
-                  ))}
-                  <td className={`text-right font-mono-num ${matrixData.annualNetProfit < 0 ? "text-[#b91c1c]" : "text-[#0f766e]"}`}>
-                    {formatIdr(matrixData.annualNetProfit)}
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
+          <IncomeStatement12mTable matrixData={matrixData} language={language} />
         )}
       </div>
     </WorkspaceShell>

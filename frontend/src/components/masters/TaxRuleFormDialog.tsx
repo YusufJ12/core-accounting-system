@@ -87,7 +87,7 @@ export function TaxRuleFormDialog({ open, initial, language, onClose, onSaved }:
             {t.companies.cancel}
           </button>
           <button type="submit" form="tax-rule-form" disabled={saving} className="h-9 px-4 rounded-md bg-[#1e3a8a] text-white font-semibold disabled:opacity-50">
-            {t.coa.save}
+            {t.polish.saveBtn}
           </button>
         </>
       }
@@ -132,11 +132,11 @@ export function TaxRuleFormDialog({ open, initial, language, onClose, onSaved }:
             <input id="tr-rate" name="rate" type="number" step="0.01" required value={rate} onChange={(e) => setRate(e.target.value)} className="w-full h-9 px-2.5 border border-[#cbd5e1] rounded-md font-mono-num" />
           </div>
           <div>
-            <label htmlFor="tr-dpp-n" className="block font-medium text-[#334155] mb-1">DPP Pembilang</label>
+            <label htmlFor="tr-dpp-n" className="block font-medium text-[#334155] mb-1">{t.polish.dppNumerator}</label>
             <input id="tr-dpp-n" name="dppNum" type="number" min={1} value={dppNum} onChange={(e) => setDppNum(e.target.value)} className="w-full h-9 px-2.5 border border-[#cbd5e1] rounded-md font-mono-num" />
           </div>
           <div>
-            <label htmlFor="tr-dpp-d" className="block font-medium text-[#334155] mb-1">DPP Penyebut</label>
+            <label htmlFor="tr-dpp-d" className="block font-medium text-[#334155] mb-1">{t.polish.dppDenominator}</label>
             <input id="tr-dpp-d" name="dppDen" type="number" min={1} value={dppDen} onChange={(e) => setDppDen(e.target.value)} className="w-full h-9 px-2.5 border border-[#cbd5e1] rounded-md font-mono-num" />
           </div>
         </div>

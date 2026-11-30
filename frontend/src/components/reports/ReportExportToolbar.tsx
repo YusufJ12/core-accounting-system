@@ -21,7 +21,8 @@ export type ExportReportType =
   | "journals"
   | "coa"
   | "opening-balances"
-  | "fixed-assets";
+  | "fixed-assets"
+  | "audit-logs";
 
 interface Props {
   companyId: string;
@@ -33,7 +34,15 @@ interface Props {
   asOfMonth?: number;
   month?: number;
   status?: string;
+  sourceType?: string;
+  position?: string;
+  fiscalCategory?: string;
+  hideZero?: boolean;
   search?: string;
+  fromDate?: string;
+  toDate?: string;
+  action?: string;
+  tzOffsetMinutes?: number;
   accountId?: string;
   projectId?: string;
   language: Language;
@@ -50,7 +59,15 @@ export function ReportExportToolbar({
   asOfMonth = 12,
   month,
   status,
+  sourceType,
+  position,
+  fiscalCategory,
+  hideZero,
   search,
+  fromDate,
+  toDate,
+  action,
+  tzOffsetMinutes,
   accountId,
   projectId,
   language,
@@ -79,7 +96,7 @@ export function ReportExportToolbar({
     setLangState({ base: language, baseMode: systemSettings.defaultExportLangMode, chosen });
 
   const [busy, setBusy] = useState(false);
-  const [statusMsg, setStatusMsg] = useState("");
+  const [statusState, setStatusState] = useState<{ msg: string; isError: boolean } | null>(null);
   const [previewOpen, setPreviewOpen] = useState(false);
 
   useEffect(() => {
@@ -136,7 +153,15 @@ export function ReportExportToolbar({
     });
     if (month !== undefined) params.set("month", String(month));
     if (status) params.set("status", status);
+    if (sourceType) params.set("sourceType", sourceType);
+    if (position) params.set("position", position);
+    if (fiscalCategory) params.set("fiscalCategory", fiscalCategory);
+    if (hideZero !== undefined) params.set("hideZero", String(hideZero));
     if (search) params.set("search", search);
+    if (fromDate) params.set("fromDate", fromDate);
+    if (toDate) params.set("toDate", toDate);
+    if (action) params.set("action", action);
+    if (tzOffsetMinutes !== undefined) params.set("tzOffsetMinutes", String(tzOffsetMinutes));
     if (accountId) params.set("accountId", accountId);
     if (projectId) params.set("projectId", projectId);
     return `/exports/${reportType}/${format}?${params.toString()}`;
@@ -148,12 +173,12 @@ export function ReportExportToolbar({
   const triggerDownload = async (format: "pdf" | "xlsx") => {
     if (busy) return;
     setBusy(true);
-    setStatusMsg("");
+    setStatusState(null);
     try {
       await apiDownloadFile(buildExportPath(format), buildFileName(format), companyId);
-      setStatusMsg(format === "pdf" ? t.exports.donePdf : t.exports.doneExcel);
-    } catch {
-      setStatusMsg(t.exports.failed);
+      setStatusState({ msg: format === "pdf" ? t.exports.donePdf : t.exports.doneExcel, isError: false });
+    } catch (err) {
+      setStatusState({ msg: err instanceof Error && err.message ? err.message : t.exports.failed, isError: true });
     } finally {
       setBusy(false);
     }
@@ -199,7 +224,7 @@ export function ReportExportToolbar({
         </div>
       </div>
 
-      {statusMsg && <AlertBanner tone="info">{statusMsg}</AlertBanner>}
+      {statusState && <AlertBanner tone={statusState.isError ? "error" : "success"}>{statusState.msg}</AlertBanner>}
 
       <DocumentPreviewModal
         open={previewOpen}

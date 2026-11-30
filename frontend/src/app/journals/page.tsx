@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Plus } from "lucide-react";
 import { WorkspaceShell } from "@/components/WorkspaceShell";
 import { JournalFormModal } from "@/components/journals/JournalFormModal";
@@ -9,67 +9,90 @@ import { JournalListTable } from "@/components/journals/JournalListTable";
 import { ReportExportToolbar } from "@/components/reports/ReportExportToolbar";
 import { CompanySetupBanner } from "@/components/shell/CompanySetupBanner";
 import { AlertBanner } from "@/components/ui/AlertBanner";
+import { useUrlSearch } from "@/hooks/useUrlQueryParams";
 import { apiFetch } from "@/lib/api";
 import { formatIdr, isImeComposingKey } from "@/lib/format";
 import { useWorkspace } from "@/context/WorkspaceContext";
 import { getDictionary } from "@/i18n";
 import type { AccountDto, CompanyProjectDto, JournalEntryDto, JournalListSummaryDto } from "@/types/accounting";
 
+const VALID_STATUSES = new Set(["Posted", "PendingReview", "Draft", "Rejected"]);
+const VALID_SOURCES = new Set(["GeneralJournal", "OpeningBalance", "CashBankWorksheet", "BulkImport", "DepreciationAuto", "InventoryClosing", "YearEndRollover"]);
+
 export default function JournalsPage() {
   const { user, activeCompany, activeCompanyId, fiscalYear, language, refreshCompanies } = useWorkspace();
   const t = getDictionary(language);
   const isInternal = user?.originType === "InternalFirm";
   const canMutate = activeCompany?.effectiveRole !== "ClientViewer";
+  const urlSearch = useUrlSearch();
+  const urlParams = useMemo(() => new URLSearchParams(urlSearch), [urlSearch]);
 
-  const [summary, setSummary] = useState<JournalListSummaryDto | null>(null);
-  const [accounts, setAccounts] = useState<AccountDto[]>([]);
-  const [projects, setProjects] = useState<CompanyProjectDto[]>([]);
-  const [monthFilter, setMonthFilter] = useState<string>("ALL");
-  const [statusFilter, setStatusFilter] = useState<string>("ALL");
-  const [searchTerm, setSearchTerm] = useState("");
-  const [appliedSearch, setAppliedSearch] = useState("");
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(100);
-  const [error, setError] = useState("");
+  const filterScope = `${activeCompanyId ?? ""}|${urlSearch}`;
+  const [ov, setOv] = useState<{
+    scope: string;
+    month?: string;
+    status?: string;
+    source?: string;
+    search?: string;
+    appliedSearch?: string;
+    page?: number;
+    pageSize?: number;
+    formOpen?: boolean;
+    editing?: JournalEntryDto | null;
+    inspecting?: JournalEntryDto | null;
+  }>({ scope: "" });
+  const cur = ov.scope === filterScope ? ov : null;
+  const patch = useCallback(
+    (p: Omit<typeof ov, "scope">) => setOv((prev) => ({ ...(prev.scope === filterScope ? prev : { scope: filterScope }), ...p })),
+    [filterScope]
+  );
 
-  const [formOpen, setFormOpen] = useState(false);
-  const [editing, setEditing] = useState<JournalEntryDto | null>(null);
-  const [inspecting, setInspecting] = useState<JournalEntryDto | null>(null);
+  const rawStatus = urlParams.get("status");
+  const rawMonth = urlParams.get("month");
+  const rawSource = urlParams.get("sourceType");
+  const rawSearch = urlParams.get("search") ?? "";
+  const monthFilter = cur?.month ?? (rawMonth && Number(rawMonth) >= 1 && Number(rawMonth) <= 12 ? String(Number(rawMonth)) : "ALL");
+  const statusFilter = cur?.status ?? (rawStatus && VALID_STATUSES.has(rawStatus) ? rawStatus : "ALL");
+  const sourceFilter = cur?.source ?? (rawSource && VALID_SOURCES.has(rawSource) ? rawSource : "ALL");
+  const searchTerm = cur?.search ?? rawSearch;
+  const appliedSearch = cur?.appliedSearch ?? rawSearch;
+  const page = cur?.page ?? 1;
+  const pageSize = cur?.pageSize ?? 100;
+  const formOpen = cur?.formOpen ?? (canMutate && urlParams.get("action") === "new");
+  const editing = cur?.editing ?? null;
+  const inspecting = cur?.inspecting ?? null;
 
-  const buildQueryParams = useCallback(() => {
-    const params = new URLSearchParams({
-      year: String(fiscalYear),
-      page: String(page),
-      pageSize: String(pageSize),
-    });
+  const [meta, setMeta] = useState<{ co: string; accounts: AccountDto[]; projects: CompanyProjectDto[] }>({ co: "", accounts: [], projects: [] });
+  const [loaded, setLoaded] = useState<{ key: string; summary: JournalListSummaryDto } | null>(null);
+  const [errorState, setErrorState] = useState<{ key: string; msg: string } | null>(null);
+  const [reloadTick, setReloadTick] = useState(0);
+
+  const accounts = meta.co === (activeCompanyId ?? "") ? meta.accounts : [];
+  const projects = meta.co === (activeCompanyId ?? "") ? meta.projects : [];
+
+  const queryString = useMemo(() => {
+    const params = new URLSearchParams({ year: String(fiscalYear), page: String(page), pageSize: String(pageSize) });
     if (monthFilter !== "ALL") params.set("month", monthFilter);
     if (statusFilter !== "ALL") params.set("status", statusFilter);
+    if (sourceFilter !== "ALL") params.set("sourceType", sourceFilter);
     if (appliedSearch.trim()) params.set("search", appliedSearch.trim());
-    return params;
-  }, [fiscalYear, page, pageSize, monthFilter, statusFilter, appliedSearch]);
+    return params.toString();
+  }, [fiscalYear, page, pageSize, monthFilter, statusFilter, sourceFilter, appliedSearch]);
+
+  const queryKey = activeCompanyId ? `${activeCompanyId}|${queryString}|${reloadTick}` : "";
+  const summary = loaded?.key === queryKey ? loaded.summary : null;
+  const error = errorState?.key === queryKey ? errorState.msg : "";
 
   const loadJournals = useCallback(async () => {
-    if (!activeCompanyId) return;
-    try {
-      const data = await apiFetch<JournalListSummaryDto>(`/journals?${buildQueryParams().toString()}`, {
-        companyId: activeCompanyId,
-      });
-      setSummary(data);
-      setError("");
-      await refreshCompanies();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Error");
-    }
-  }, [activeCompanyId, buildQueryParams, refreshCompanies]);
+    setReloadTick((v) => v + 1);
+    await refreshCompanies();
+  }, [refreshCompanies]);
 
   useEffect(() => {
     if (searchTerm === appliedSearch) return;
-    const timer = window.setTimeout(() => {
-      setAppliedSearch(searchTerm);
-      setPage(1);
-    }, 300);
+    const timer = window.setTimeout(() => patch({ appliedSearch: searchTerm, page: 1 }), 300);
     return () => window.clearTimeout(timer);
-  }, [searchTerm, appliedSearch]);
+  }, [searchTerm, appliedSearch, patch]);
 
   useEffect(() => {
     if (!activeCompanyId) return;
@@ -78,34 +101,19 @@ export default function JournalsPage() {
       apiFetch<AccountDto[]>("/accounts", { companyId: activeCompanyId }),
       apiFetch<CompanyProjectDto[]>("/projects", { companyId: activeCompanyId }),
     ])
-      .then(([accs, projs]) => {
-        if (!active) return;
-        setAccounts(accs);
-        setProjects(projs);
-      })
-      .catch((err) => {
-        if (active) setError(err instanceof Error ? err.message : "Error");
-      });
-    return () => {
-      active = false;
-    };
-  }, [activeCompanyId]);
+      .then(([accs, projs]) => active && setMeta({ co: activeCompanyId, accounts: accs, projects: projs }))
+      .catch((err) => active && setErrorState({ key: queryKey, msg: err instanceof Error ? err.message : "Error" }));
+    return () => { active = false; };
+  }, [activeCompanyId, queryKey]);
 
   useEffect(() => {
     if (!activeCompanyId) return;
     let active = true;
-    apiFetch<JournalListSummaryDto>(`/journals?${buildQueryParams().toString()}`, { companyId: activeCompanyId })
-      .then((data) => {
-        if (active) {
-          setSummary(data);
-          setError("");
-        }
-      })
-      .catch((err) => active && setError(err instanceof Error ? err.message : "Error"));
-    return () => {
-      active = false;
-    };
-  }, [activeCompanyId, buildQueryParams]);
+    apiFetch<JournalListSummaryDto>(`/journals?${queryString}`, { companyId: activeCompanyId })
+      .then((data) => active && (setLoaded({ key: queryKey, summary: data }), setErrorState(null)))
+      .catch((err) => active && setErrorState({ key: queryKey, msg: err instanceof Error ? err.message : "Error" }));
+    return () => { active = false; };
+  }, [activeCompanyId, queryString, queryKey]);
 
   return (
     <WorkspaceShell>
@@ -124,6 +132,7 @@ export default function JournalsPage() {
                 year={fiscalYear}
                 month={monthFilter !== "ALL" ? Number(monthFilter) : undefined}
                 status={statusFilter !== "ALL" ? statusFilter : undefined}
+                sourceType={sourceFilter !== "ALL" ? sourceFilter : undefined}
                 search={appliedSearch.trim() || undefined}
                 language={language}
               />
@@ -131,10 +140,7 @@ export default function JournalsPage() {
             {canMutate && activeCompanyId && (
               <button
                 type="button"
-                onClick={() => {
-                  setEditing(null);
-                  setFormOpen(true);
-                }}
+                onClick={() => patch({ editing: null, formOpen: true })}
                 className="inline-flex items-center gap-1.5 h-9 px-3 rounded-md bg-[#1e3a8a] hover:bg-[#172554] text-white text-xs font-semibold"
               >
                 <Plus className="w-4 h-4" aria-hidden="true" />
@@ -154,10 +160,19 @@ export default function JournalsPage() {
               <div className="text-[#475569]">{t.journals.postedCredit}</div>
               <div className="text-base font-mono-num font-semibold text-[#0f172a] mt-0.5">{formatIdr(summary.totalPostedCredit)}</div>
             </div>
-            <div className="bg-white border border-[#e2e8f0] rounded-md p-3">
+            <button
+              type="button"
+              title={t.auditUx.clickToFilterPending}
+              onClick={() => patch({ status: statusFilter === "PendingReview" ? "ALL" : "PendingReview", page: 1 })}
+              className={`text-left border rounded-md p-3 transition-colors ${
+                statusFilter === "PendingReview"
+                  ? "bg-[#eff6ff] border-[#1e3a8a]"
+                  : "bg-white border-[#e2e8f0] hover:border-[#94a3b8]"
+              }`}
+            >
               <div className="text-[#475569]">{t.journals.pendingQueue}</div>
               <div className="text-base font-mono-num font-semibold text-[#1e3a8a] mt-0.5">{summary.pendingReviewCount}</div>
-            </div>
+            </button>
           </div>
         )}
 
@@ -169,45 +184,44 @@ export default function JournalsPage() {
               type="search"
               value={searchTerm}
               onChange={(e) => {
-                setSearchTerm(e.target.value);
-                if (!e.target.value) {
-                  setAppliedSearch("");
-                  setPage(1);
-                }
+                const v = e.target.value;
+                patch(v ? { search: v } : { search: "", appliedSearch: "", page: 1 });
               }}
               onKeyDown={(e) => {
                 if (e.key === "Enter") {
                   e.preventDefault();
-                  if (!isImeComposingKey(e)) {
-                    setAppliedSearch(searchTerm);
-                    setPage(1);
-                  }
+                  if (!isImeComposingKey(e)) patch({ appliedSearch: searchTerm, page: 1 });
                 }
               }}
               placeholder={t.journals.searchPlaceholder}
               className="w-full h-9 px-3 border border-[#cbd5e1] rounded-md"
             />
           </div>
-          <select aria-label={t.periods.month} value={monthFilter} onChange={(e) => { setMonthFilter(e.target.value); setPage(1); }} className="h-9 px-2 border border-[#cbd5e1] rounded-md bg-white">
+          <select aria-label={t.periods.month} value={monthFilter} onChange={(e) => patch({ month: e.target.value, page: 1 })} className="h-9 px-2 border border-[#cbd5e1] rounded-md bg-white">
             <option value="ALL">{t.journals.allMonths}</option>
-            {t.periods.months.map((mName, idx) => (
-              <option key={mName} value={String(idx + 1)}>{mName}</option>
-            ))}
+            {t.periods.months.map((mName, idx) => <option key={mName} value={String(idx + 1)}>{mName}</option>)}
           </select>
-          <select aria-label={t.journals.status} value={statusFilter} onChange={(e) => { setStatusFilter(e.target.value); setPage(1); }} className="h-9 px-2 border border-[#cbd5e1] rounded-md bg-white">
+          <select aria-label={t.journals.status} value={statusFilter} onChange={(e) => patch({ status: e.target.value, page: 1 })} className="h-9 px-2 border border-[#cbd5e1] rounded-md bg-white">
             <option value="ALL">{t.journals.allStatuses}</option>
             <option value="Posted">{t.journals.statuses.Posted}</option>
             <option value="PendingReview">{t.journals.statuses.PendingReview}</option>
             <option value="Draft">{t.journals.statuses.Draft}</option>
             <option value="Rejected">{t.journals.statuses.Rejected}</option>
           </select>
+          <select aria-label={t.journals.source} value={sourceFilter} onChange={(e) => patch({ source: e.target.value, page: 1 })} className="h-9 px-2 border border-[#cbd5e1] rounded-md bg-white">
+            <option value="ALL">{t.journals.allSources}</option>
+            <option value="GeneralJournal">{t.journals.sources.GeneralJournal}</option>
+            <option value="OpeningBalance">{t.journals.sources.OpeningBalance}</option>
+            <option value="CashBankWorksheet">{t.journals.sources.CashBankWorksheet}</option>
+            <option value="BulkImport">{t.journals.sources.BulkImport}</option>
+            <option value="DepreciationAuto">{t.journals.sources.DepreciationAuto}</option>
+            <option value="InventoryClosing">{t.journals.sources.InventoryClosing}</option>
+            <option value="YearEndRollover">{t.journals.sources.YearEndRollover}</option>
+          </select>
         </search>
 
         {error && <AlertBanner tone="error">{error}</AlertBanner>}
-
-        {activeCompany && activeCompany.accountsCount === 0 && (
-          <CompanySetupBanner company={activeCompany} language={language} />
-        )}
+        {activeCompany && activeCompany.accountsCount === 0 && <CompanySetupBanner company={activeCompany} language={language} />}
 
         <JournalListTable
           items={summary?.items ?? []}
@@ -218,16 +232,10 @@ export default function JournalsPage() {
           language={language}
           canMutate={canMutate}
           isInternal={Boolean(isInternal)}
-          onInspect={setInspecting}
-          onEdit={(j) => {
-            setEditing(j);
-            setFormOpen(true);
-          }}
-          onPageChange={setPage}
-          onPageSizeChange={(sz) => {
-            setPageSize(sz);
-            setPage(1);
-          }}
+          onInspect={(j) => patch({ inspecting: j })}
+          onEdit={(j) => patch({ editing: j, formOpen: true })}
+          onPageChange={(p) => patch({ page: p })}
+          onPageSizeChange={(sz) => patch({ pageSize: sz, page: 1 })}
         />
 
         {activeCompanyId && canMutate && (
@@ -238,20 +246,23 @@ export default function JournalsPage() {
             companyId={activeCompanyId}
             fiscalYear={fiscalYear}
             language={language}
+            isInternal={Boolean(isInternal)}
             accounts={accounts}
             projects={projects}
-            onClose={() => setFormOpen(false)}
+            onClose={() => patch({ formOpen: false })}
             onSaved={loadJournals}
           />
         )}
 
         {activeCompanyId && (
           <JournalDetailDialog
+            key={inspecting?.id ?? "none"}
             journal={inspecting}
             companyId={activeCompanyId}
             language={language}
             isInternal={Boolean(isInternal)}
-            onClose={() => setInspecting(null)}
+            currentUserId={user?.id}
+            onClose={() => patch({ inspecting: null })}
             onUpdated={loadJournals}
           />
         )}

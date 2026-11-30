@@ -25,3 +25,11 @@ public sealed record AuditLogDto(
     string? DetailJson,
     DateTimeOffset CreatedAt
 );
+
+public sealed record AuditLogPageDto(
+    IReadOnlyList<AuditLogDto> Items,
+    int TotalCount,
+    int Page,
+    int PageSize,
+    IReadOnlyList<string> AvailableActions
+);

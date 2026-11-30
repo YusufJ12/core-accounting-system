@@ -34,6 +34,14 @@ export const phase5ZhDict = {
     estGainLoss: "预计处置净损益",
     buildingSlOnly: "房屋及建筑物按印尼所得税法第11条仅可采用直线法。",
     emptyHistory: "该资产尚无已过账的月度折旧记录。",
+    initAccumDep: "期初迁移累计折旧 (IDR)",
+    initDepMonths: "期初已折旧月数",
+    salvageCommercial: "会计预计净残值（参考）",
+    salvageCommercialHint: "仅作会计参考（印尼所得税法第11条全额折旧，不扣残值）。",
+    undoDisposeBtn: "撤销处置",
+    confirmUndoDisposeTitle: "确认撤销资产处置？",
+    confirmUndoDisposeMsg: "该资产的处置凭证将被删除，资产状态将恢复为在用。",
+    undoDisposeToast: "已撤销该固定资产处置记录。",
   },
   taxWorksheets: {
     title: "纳税调整工作底稿与企业所得税计算",
@@ -67,6 +75,7 @@ export const phase5ZhDict = {
     statuses: {
       KurangBayar_PPh29: "需补缴税款 (PPh Pasal 29)",
       LebihBayar_PPh28A: "多缴待退税 (PPh Pasal 28A)",
+      Final_UMKM_PP55: "小微企业最终所得税 0.5% (PP 55)",
       Nihil: "零申报 / 持平",
     },
   },

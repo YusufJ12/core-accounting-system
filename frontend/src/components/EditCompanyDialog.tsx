@@ -35,6 +35,7 @@ export function EditCompanyDialog({ company, fiscalYear, language, onUpdated }: 
   const [signatoryName, setSignatoryName] = useState(company.signatoryName ?? "");
   const [signatoryTitleId, setSignatoryTitleId] = useState(company.signatoryTitleId ?? "Direktur Utama");
   const [signatoryTitleZh, setSignatoryTitleZh] = useState(company.signatoryTitleZh ?? "总经理");
+  const [isActive, setIsActive] = useState(company.isActive);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
 
@@ -53,6 +54,7 @@ export function EditCompanyDialog({ company, fiscalYear, language, onUpdated }: 
     setSignatoryName(company.signatoryName ?? "");
     setSignatoryTitleId(company.signatoryTitleId ?? "Direktur Utama");
     setSignatoryTitleZh(company.signatoryTitleZh ?? "总经理");
+    setIsActive(company.isActive);
     setError("");
     setOpen(true);
   };
@@ -79,7 +81,7 @@ export function EditCompanyDialog({ company, fiscalYear, language, onUpdated }: 
           signatoryName: signatoryName.trim(),
           signatoryTitleId: signatoryTitleId.trim() || "Direktur Utama",
           signatoryTitleZh: signatoryTitleZh.trim() || "总经理",
-          isActive: true,
+          isActive,
         }),
       });
       await onUpdated();
@@ -181,6 +183,10 @@ export function EditCompanyDialog({ company, fiscalYear, language, onUpdated }: 
             <div className="flex items-center gap-2">
               <input id={`ec-rev-${company.id}`} name="requireClientReview" type="checkbox" checked={requireClientReview} onChange={(e) => setRequireClientReview(e.target.checked)} />
               <label htmlFor={`ec-rev-${company.id}`} className="text-[#0f172a]">{t.companies.reviewRequired}</label>
+            </div>
+            <div className="flex items-center gap-2">
+              <input id={`ec-act-${company.id}`} name="isActive" type="checkbox" checked={isActive} onChange={(e) => setIsActive(e.target.checked)} />
+              <label htmlFor={`ec-act-${company.id}`} className="text-[#0f172a]">{t.crud.companyActiveLabel}</label>
             </div>
           </div>
 

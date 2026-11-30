@@ -31,6 +31,44 @@ public static class ImportEndpoints
             return job is null ? Results.NotFound() : Results.Ok(ToDto(job));
         });
 
+        group.MapDelete("/{id:guid}", async (
+            Guid id,
+            ICurrentUserService currentUser,
+            ITenantContext tenantContext,
+            CoreAccountingDbContext db,
+            CancellationToken ct) =>
+        {
+            var companyId = tenantContext.CompanyId!.Value;
+            var isInternal = await JournalAccountingService.CanInternalFirmMutateAsync(db, currentUser, companyId, ct);
+            var role = isInternal
+                ? CompanyRole.FirmAccountant
+                : await JournalAccountingService.GetEffectiveCompanyRoleAsync(db, currentUser.UserId, currentUser.IsInternalSupervisor, companyId, ct);
+            if (!isInternal && role != CompanyRole.ClientInput) return Results.Forbid();
+
+            var job = await db.ImportJobs.FirstOrDefaultAsync(j => j.Id == id, ct);
+            if (job is null) return Results.NotFound();
+            if (!isInternal && job.UploadedByUserId != currentUser.UserId) return Results.Forbid();
+            if (job.Status is ImportJobStatus.Queued or ImportJobStatus.Processing)
+                return Results.BadRequest(new { message = "Riwayat import yang sedang diproses tidak dapat dihapus." });
+
+            db.ImportJobs.Remove(job);
+            db.AuditLogs.Add(new AuditLog
+            {
+                Id = Guid.NewGuid(),
+                CompanyId = companyId,
+                UserId = currentUser.UserId,
+                ActorName = currentUser.FullName,
+                ActorOrigin = currentUser.OriginType,
+                Action = "IMPORT_JOB_DELETED",
+                EntityName = "ImportJob",
+                EntityId = job.Id.ToString(),
+                Summary = $"Hapus riwayat import {job.FileName} (Status: {job.Status})",
+                CreatedAt = DateTimeOffset.UtcNow
+            });
+            await db.SaveChangesAsync(ct);
+            return Results.NoContent();
+        });
+
         group.MapPost("/journals", async (
             HttpRequest httpReq,
             ICurrentUserService currentUser,
@@ -52,13 +90,16 @@ public static class ImportEndpoints
             if (file is null || file.Length == 0)
                 return Results.BadRequest(new { message = "Berkas Excel (.xlsx) atau CSV wajib dilampirkan." });
 
-            var ext = Path.GetExtension(file.FileName).ToLowerInvariant();
-            if (ext is not (".xlsx" or ".csv" or ".tsv"))
-                return Results.BadRequest(new { message = "Format berkas harus .xlsx, .csv, atau .tsv." });
+            if (file.Length > UploadSecurityValidator.MaxUploadBytes)
+                return Results.BadRequest(new { message = "Ukuran berkas melebihi batas maksimum 5 MB." });
 
-            using var ms = new MemoryStream();
-            await file.CopyToAsync(ms, ct);
-            var bytes = ms.ToArray();
+            await using var stream = file.OpenReadStream();
+            var (bytes, readErr) = await UploadSecurityValidator.ReadBoundedAsync(stream, UploadSecurityValidator.MaxUploadBytes, ct);
+            if (readErr != null || bytes is null)
+                return Results.BadRequest(new { message = readErr ?? "Berkas tidak valid." });
+
+            if (!UploadSecurityValidator.TryValidateUpload(file.FileName, bytes, allowCsv: true, out var valErr))
+                return Results.BadRequest(new { message = valErr });
 
             var job = new ImportJob
             {
@@ -86,20 +127,23 @@ public static class ImportEndpoints
 
         group.MapGet("/template-csv", async (string? lang, int? year, CoreAccountingDbContext db, CancellationToken ct) =>
         {
-            var bytes = await MasterExcelImportService.BuildJournalTemplateCsvAsync(db, year ?? DateTime.UtcNow.Year, lang ?? "id", ct);
-            return Results.File(bytes, "text/csv; charset=utf-8", $"template-import-jurnal-{lang ?? "id"}.csv");
+            var safeLang = UploadSecurityValidator.NormalizeTemplateLang(lang);
+            var bytes = await MasterExcelImportService.BuildJournalTemplateCsvAsync(db, year ?? DateTime.UtcNow.Year, safeLang, ct);
+            return Results.File(bytes, "text/csv; charset=utf-8", $"template-import-jurnal-{safeLang}.csv");
         });
 
         group.MapGet("/template-xlsx", async (string? lang, int? year, CoreAccountingDbContext db, CancellationToken ct) =>
         {
-            var bytes = await MasterExcelImportService.BuildJournalTemplateXlsxAsync(db, year ?? DateTime.UtcNow.Year, lang ?? "id", ct);
-            return Results.File(bytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", $"template-import-jurnal-{lang ?? "id"}.xlsx");
+            var safeLang = UploadSecurityValidator.NormalizeTemplateLang(lang);
+            var bytes = await MasterExcelImportService.BuildJournalTemplateXlsxAsync(db, year ?? DateTime.UtcNow.Year, safeLang, ct);
+            return Results.File(bytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", $"template-import-jurnal-{safeLang}.xlsx");
         });
 
         group.MapGet("/coa-template-xlsx", async (string? lang, CoreAccountingDbContext db, CancellationToken ct) =>
         {
-            var bytes = await MasterExcelImportService.BuildCoaTemplateXlsxAsync(db, lang ?? "id", ct);
-            return Results.File(bytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", $"template-import-coa-{lang ?? "id"}.xlsx");
+            var safeLang = UploadSecurityValidator.NormalizeTemplateLang(lang);
+            var bytes = await MasterExcelImportService.BuildCoaTemplateXlsxAsync(db, safeLang, ct);
+            return Results.File(bytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", $"template-import-coa-{safeLang}.xlsx");
         });
 
         group.MapPost("/coa", async (
@@ -109,29 +153,49 @@ public static class ImportEndpoints
             CoreAccountingDbContext db,
             CancellationToken ct) =>
         {
-            if (currentUser.OriginType == UserOriginType.ExternalClient) return Results.Forbid();
-            if (!httpReq.HasFormContentType) return Results.BadRequest(new { message = "multipart/form-data wajib digunakan." });
+            var companyId = tenantContext.CompanyId!.Value;
+            if (!await JournalAccountingService.CanInternalFirmMutateAsync(db, currentUser, companyId, ct))
+                return Results.Forbid();
+
+            if (!httpReq.HasFormContentType)
+                return Results.BadRequest(new { message = "multipart/form-data wajib digunakan." });
+
             var file = (await httpReq.ReadFormAsync(ct)).Files.FirstOrDefault();
-            if (file is null || file.Length == 0 || !file.FileName.EndsWith(".xlsx", StringComparison.OrdinalIgnoreCase))
+            if (file is null || file.Length == 0)
                 return Results.BadRequest(new { message = "Unggah berkas Excel (.xlsx) yang valid." });
 
-            using var stream = file.OpenReadStream();
-            var (err, res) = await MasterExcelImportService.ImportCoaXlsxAsync(db, tenantContext.CompanyId!.Value, stream, currentUser, ct);
-            return err != null ? Results.BadRequest(new { message = err }) : Results.Ok(res);
+            if (file.Length > UploadSecurityValidator.MaxUploadBytes)
+                return Results.BadRequest(new { message = "Ukuran berkas melebihi batas maksimum 5 MB." });
+
+            await using var rawStream = file.OpenReadStream();
+            var (bytes, readErr) = await UploadSecurityValidator.ReadBoundedAsync(rawStream, UploadSecurityValidator.MaxUploadBytes, ct);
+            if (readErr != null || bytes is null)
+                return Results.BadRequest(new { message = readErr ?? "Berkas tidak valid." });
+
+            if (!UploadSecurityValidator.TryValidateUpload(file.FileName, bytes, allowCsv: false, out var valErr))
+                return Results.BadRequest(new { message = valErr });
+
+            try
+            {
+                using var ms = new MemoryStream(bytes, writable: false);
+                var (err, res) = await MasterExcelImportService.ImportCoaXlsxAsync(db, companyId, ms, currentUser, ct);
+                return err != null ? Results.BadRequest(new { message = err }) : Results.Ok(res);
+            }
+            catch (Exception ex) when (ex is InvalidDataException or FormatException or ArgumentException)
+            {
+                return Results.BadRequest(new { message = "Berkas Excel CoA rusak atau tidak sesuai format standar (.xlsx)." });
+            }
         }).DisableAntiforgery();
 
         group.MapGet("/opening-balance-template-xlsx", async (
             string? lang, ITenantContext tenantContext, CoreAccountingDbContext db, CancellationToken ct) =>
         {
+            var safeLang = UploadSecurityValidator.NormalizeTemplateLang(lang);
             var companyId = tenantContext.CompanyId!.Value;
-            tenantContext.SetBypassRls(true);
-            await db.Database.CloseConnectionAsync();
             var company = await db.Companies.AsNoTracking().FirstAsync(c => c.Id == companyId, ct);
-            tenantContext.SetCompany(companyId);
-            await db.Database.CloseConnectionAsync();
 
-            var bytes = await MasterExcelImportService.BuildOpeningBalanceTemplateXlsxAsync(db, company, lang ?? "id", ct);
-            return Results.File(bytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", $"{company.Code}-saldo-awal-{lang ?? "id"}.xlsx");
+            var bytes = await MasterExcelImportService.BuildOpeningBalanceTemplateXlsxAsync(db, company, safeLang, ct);
+            return Results.File(bytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", $"{company.Code}-saldo-awal-{safeLang}.xlsx");
         });
 
         group.MapPost("/opening-balances", async (
@@ -146,20 +210,44 @@ public static class ImportEndpoints
                 db, currentUser.UserId, currentUser.IsInternalSupervisor, companyId, ct);
             if (!JournalAccountingService.CanMutateTransactions(role)) return Results.Forbid();
 
-            if (!httpReq.HasFormContentType) return Results.BadRequest(new { message = "multipart/form-data wajib digunakan." });
+            if (currentUser.OriginType == UserOriginType.ExternalClient)
+            {
+                var hasPostedOpening = await db.JournalEntries
+                    .AsNoTracking()
+                    .AnyAsync(j => j.SourceType == JournalSourceType.OpeningBalance && j.Status == JournalStatus.Posted, ct);
+                if (hasPostedOpening) return Results.Forbid();
+            }
+
+            if (!httpReq.HasFormContentType)
+                return Results.BadRequest(new { message = "multipart/form-data wajib digunakan." });
+
             var file = (await httpReq.ReadFormAsync(ct)).Files.FirstOrDefault();
-            if (file is null || file.Length == 0 || !file.FileName.EndsWith(".xlsx", StringComparison.OrdinalIgnoreCase))
+            if (file is null || file.Length == 0)
                 return Results.BadRequest(new { message = "Unggah berkas Excel (.xlsx) yang valid." });
 
-            tenantContext.SetBypassRls(true);
-            await db.Database.CloseConnectionAsync();
-            var company = await db.Companies.AsNoTracking().FirstAsync(c => c.Id == companyId, ct);
-            tenantContext.SetCompany(companyId);
-            await db.Database.CloseConnectionAsync();
+            if (file.Length > UploadSecurityValidator.MaxUploadBytes)
+                return Results.BadRequest(new { message = "Ukuran berkas melebihi batas maksimum 5 MB." });
 
-            using var stream = file.OpenReadStream();
-            var (err, res) = await MasterExcelImportService.ImportOpeningBalanceXlsxAsync(db, company, stream, currentUser, ct);
-            return err != null ? Results.BadRequest(new { message = err }) : Results.Ok(res);
+            await using var rawStream = file.OpenReadStream();
+            var (bytes, readErr) = await UploadSecurityValidator.ReadBoundedAsync(rawStream, UploadSecurityValidator.MaxUploadBytes, ct);
+            if (readErr != null || bytes is null)
+                return Results.BadRequest(new { message = readErr ?? "Berkas tidak valid." });
+
+            if (!UploadSecurityValidator.TryValidateUpload(file.FileName, bytes, allowCsv: false, out var valErr))
+                return Results.BadRequest(new { message = valErr });
+
+            var company = await db.Companies.AsNoTracking().FirstAsync(c => c.Id == companyId, ct);
+
+            try
+            {
+                using var ms = new MemoryStream(bytes, writable: false);
+                var (err, res) = await MasterExcelImportService.ImportOpeningBalanceXlsxAsync(db, company, ms, currentUser, ct);
+                return err != null ? Results.BadRequest(new { message = err }) : Results.Ok(res);
+            }
+            catch (Exception ex) when (ex is InvalidDataException or FormatException or ArgumentException)
+            {
+                return Results.BadRequest(new { message = "Berkas Excel Saldo Awal rusak atau tidak sesuai format standar (.xlsx)." });
+            }
         }).DisableAntiforgery();
     }
 

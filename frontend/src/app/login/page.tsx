@@ -47,6 +47,8 @@ export default function LoginPage() {
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
         setErrorMsg(t.login.invalidCredentials);
+      } else if (err instanceof ApiError && err.status === 429) {
+        setErrorMsg(err.message);
       } else {
         setErrorMsg(t.login.networkError);
       }

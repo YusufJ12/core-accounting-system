@@ -7,7 +7,7 @@ import { AmountInput } from "@/components/ui/AmountInput";
 import { SearchableSelect } from "@/components/ui/SearchableSelect";
 import { parseAmountInput } from "@/lib/format";
 import { getDictionary } from "@/i18n";
-import type { AccountDto, CompanyProjectDto, Language } from "@/types/accounting";
+import type { AccountDto, CompanyProjectDto, FiscalCategory, Language } from "@/types/accounting";
 
 export interface JournalLineDraft {
   key: string;
@@ -16,6 +16,7 @@ export interface JournalLineDraft {
   description: string;
   debit: string;
   credit: string;
+  fiscalOverrideCategory?: FiscalCategory | "";
 }
 
 interface Props {
@@ -23,6 +24,7 @@ interface Props {
   accounts: AccountDto[];
   projects: CompanyProjectDto[];
   language: Language;
+  isInternal?: boolean;
   onLineEnter: (e: React.KeyboardEvent<HTMLInputElement>, idx: number) => void;
   onChangeLines: React.Dispatch<React.SetStateAction<JournalLineDraft[]>>;
 }
@@ -32,6 +34,7 @@ export function JournalLinesGrid({
   accounts,
   projects,
   language,
+  isInternal = false,
   onLineEnter,
   onChangeLines,
 }: Props) {
@@ -48,16 +51,17 @@ export function JournalLinesGrid({
   );
 
   return (
-    <div className="table-wrapper max-h-72 overflow-visible">
-      <table className="fin-table">
+    <div className="table-wrapper max-h-80 overflow-y-auto overflow-x-auto">
+      <table className="fin-table [&_th]:px-2 [&_td]:px-2">
         <thead>
           <tr>
             <th scope="col">{t.journals.lineAccount}</th>
             <th scope="col">{t.journals.lineProject}</th>
             <th scope="col">{t.journals.lineDesc}</th>
+            {isInternal && <th scope="col">{t.crud.fiscalOverrideCol}</th>}
             <th scope="col" className="text-right">{t.journals.debit}</th>
             <th scope="col" className="text-right">{t.journals.credit}</th>
-            <th scope="col" className="w-10"></th>
+            <th scope="col" className="w-8"></th>
           </tr>
         </thead>
         <tbody>
@@ -72,7 +76,7 @@ export function JournalLinesGrid({
                   onChange={(accId) =>
                     onChangeLines((prev) => prev.map((x, i) => (i === idx ? { ...x, accountId: accId } : x)))
                   }
-                  className="w-60"
+                  className="w-48"
                 />
               </td>
               <td>
@@ -88,7 +92,7 @@ export function JournalLinesGrid({
                   }
                   language={language}
                   ariaLabel={`${t.journals.lineProject} ${idx + 1}`}
-                  className="w-32"
+                  className="w-28"
                   dropdownMinWidth={220}
                 />
               </td>
@@ -103,14 +107,38 @@ export function JournalLinesGrid({
                       prev.map((x, i) => (i === idx ? { ...x, description: e.target.value } : x))
                     )
                   }
-                  className="w-40 h-8 px-2 border border-[#cbd5e1] rounded"
+                  className="w-32 h-8 px-2 border border-[#cbd5e1] rounded"
                 />
               </td>
+              {isInternal && (
+                <td>
+                  <select
+                    aria-label={`${t.crud.fiscalOverrideCol} ${idx + 1}`}
+                    value={line.fiscalOverrideCategory ?? ""}
+                    onChange={(e) =>
+                      onChangeLines((prev) =>
+                        prev.map((x, i) =>
+                          i === idx ? { ...x, fiscalOverrideCategory: (e.target.value as FiscalCategory | "") } : x
+                        )
+                      )
+                    }
+                    className="w-28 h-8 px-1.5 border border-[#cbd5e1] rounded bg-white text-[11px]"
+                  >
+                    <option value="">{t.crud.fiscalDefaultOption}</option>
+                    <option value="DeductibleNormal">{t.coa.fiscalLabels.DeductibleNormal}</option>
+                    <option value="NonDeductible100">{t.coa.fiscalLabels.NonDeductible100}</option>
+                    <option value="NonDeductible50">{t.coa.fiscalLabels.NonDeductible50}</option>
+                    <option value="FinalTax">{t.coa.fiscalLabels.FinalTax}</option>
+                    <option value="NonTaxable">{t.coa.fiscalLabels.NonTaxable}</option>
+                  </select>
+                </td>
+              )}
               <td className="text-right">
                 <AmountInput
                   ariaLabel={`${t.journals.debit} ${idx + 1}`}
                   value={line.debit}
                   onKeyDown={(e) => onLineEnter(e, idx)}
+                  className="w-28 h-8 px-2 text-right font-mono-num border border-[#cbd5e1] rounded bg-white"
                   onChange={(val) =>
                     onChangeLines((prev) =>
                       prev.map((x, i) => {
@@ -128,6 +156,7 @@ export function JournalLinesGrid({
                   ariaLabel={`${t.journals.credit} ${idx + 1}`}
                   value={line.credit}
                   onKeyDown={(e) => onLineEnter(e, idx)}
+                  className="w-28 h-8 px-2 text-right font-mono-num border border-[#cbd5e1] rounded bg-white"
                   onChange={(val) =>
                     onChangeLines((prev) =>
                       prev.map((x, i) => {

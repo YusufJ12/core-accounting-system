@@ -29,7 +29,8 @@ public sealed record InventoryClosingDto(
     string? JournalNumber,
     string? Notes,
     string CreatedByName,
-    DateTimeOffset CreatedAt);
+    DateTimeOffset CreatedAt,
+    string CogsAccountNameZh = "");
 
 public sealed record InventoryClosingOverviewDto(
     IReadOnlyList<InventoryAccountBalanceDto> InventoryAccounts,
@@ -40,6 +41,10 @@ public sealed record SaveInventoryClosingRequest(
     int Month,
     Guid InventoryAccountId,
     Guid CogsAccountId,
+    decimal EndingStockValue,
+    string? Notes);
+
+public sealed record UpdateInventoryClosingRequest(
     decimal EndingStockValue,
     string? Notes);
 

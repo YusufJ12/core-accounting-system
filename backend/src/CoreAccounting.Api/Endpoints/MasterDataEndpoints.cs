@@ -238,6 +238,9 @@ public static class MasterDataEndpoints
             await db.SaveChangesAsync(ct);
             return Results.Ok(new SptAccountMappingDto(entity.Id, entity.Code, entity.NameId, entity.NameZh, entity.ReportPosition, entity.SortOrder));
         });
+
+        group.MapMasterDeleteEndpoints();
+        group.MapCoaTemplateCrudEndpoints();
     }
 
     private static bool IsValidSectionForPosition(ReportPosition pos, ReportSection sec) => pos switch

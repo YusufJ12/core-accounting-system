@@ -26,7 +26,7 @@ export const phase4ZhDict = {
     tabStandardPl: "标准利润表",
     tabMatrix12m: "12 个月损益矩阵（税务核对）",
     secRevenue: "一、营业收入",
-    secCogs: "二、营业成本与生产成本 (HPP)",
+    secCogs: "二、营业成本与生产成本 (COGS)",
     cogsRm: "直接材料消耗",
     cogsDl: "直接人工费用 (BTKL)",
     cogsOh: "制造费用 (BOP)",

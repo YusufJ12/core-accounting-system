@@ -27,7 +27,8 @@ public static class FinancialStatementCalculator
 
         foreach (var r in rollups.Where(x => x.Account.AccountType!.ReportPosition == ReportPosition.IncomeStatement))
         {
-            var netDebitMinusCredit = (r.OpeningDebit - r.OpeningCredit) + (r.MutationDebit - r.MutationCredit);
+            // Period income statement strictly reflects mutations within fromMonth..toMonth (not YTD Opening + Mutation).
+            var netDebitMinusCredit = r.MutationDebit - r.MutationCredit;
             var sec = r.Account.AccountType!.ReportSection;
             var signedAmount = sec is ReportSection.OperatingRevenue or ReportSection.OtherIncome
                 ? -netDebitMinusCredit
@@ -106,7 +107,7 @@ public static class FinancialStatementCalculator
     {
         var accounts = await db.Accounts
             .Include(a => a.AccountType)
-            .Where(a => !a.IsHeader && a.IsActive && a.AccountType!.ReportPosition == ReportPosition.IncomeStatement)
+            .Where(a => !a.IsHeader && a.AccountType!.ReportPosition == ReportPosition.IncomeStatement)
             .OrderBy(a => a.Code)
             .AsNoTracking()
             .ToListAsync(ct);
@@ -122,6 +123,7 @@ public static class FinancialStatementCalculator
         var mRev = new decimal[12];
         var mCogs = new decimal[12];
         var mExp = new decimal[12];
+        var mOther = new decimal[12];
         var mNet = new decimal[12];
 
         foreach (var acc in accounts)
@@ -129,22 +131,30 @@ public static class FinancialStatementCalculator
             var sec = acc.AccountType!.ReportSection;
             var isRevSide = sec is ReportSection.OperatingRevenue or ReportSection.OtherIncome;
             var months = new decimal[12];
+            var hasAnyMonth = false;
 
             for (var m = 1; m <= 12; m++)
             {
                 if (!byAccMonth.TryGetValue((acc.Id, m), out var v)) continue;
                 var amt = isRevSide ? (v.Credit - v.Debit) : (v.Debit - v.Credit);
+                if (amt != 0m) hasAnyMonth = true;
                 months[m - 1] = amt;
 
-                if (sec == ReportSection.OperatingRevenue) mRev[m - 1] += amt;
+                if (sec == ReportSection.OperatingRevenue)
+                    mRev[m - 1] += amt;
                 else if (sec is ReportSection.CogsRawMaterial or ReportSection.CogsDirectLabor or ReportSection.CogsOverhead or ReportSection.CogsPurchase or ReportSection.CogsDirect)
                     mCogs[m - 1] += amt;
-                else if (sec is ReportSection.SellingExpense or ReportSection.GeneralAdminExpense or ReportSection.OtherExpense or ReportSection.IncomeTaxExpense)
+                else if (sec is ReportSection.SellingExpense or ReportSection.GeneralAdminExpense)
                     mExp[m - 1] += amt;
+                else if (sec == ReportSection.OtherIncome)
+                    mOther[m - 1] += amt;
+                else if (sec is ReportSection.OtherExpense or ReportSection.IncomeTaxExpense)
+                    mOther[m - 1] -= amt;
 
                 mNet[m - 1] += isRevSide ? amt : -amt;
             }
 
+            if (!acc.IsActive && !hasAnyMonth) continue;
             rows.Add(new MonthlyMatrixRowDto(acc.Id, acc.Code, acc.NameId, acc.NameZh, sec, months, months.Sum()));
         }
 
@@ -158,7 +168,9 @@ public static class FinancialStatementCalculator
             mRev.Sum(),
             mCogs.Sum(),
             mExp.Sum(),
-            mNet.Sum());
+            mNet.Sum(),
+            mOther,
+            mOther.Sum());
     }
 
     public static async Task<BalanceSheetReportDto> BuildBalanceSheetAsync(

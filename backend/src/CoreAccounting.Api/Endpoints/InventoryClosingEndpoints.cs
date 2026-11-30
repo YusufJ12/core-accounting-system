@@ -17,8 +17,14 @@ public static class InventoryClosingEndpoints
     {
         var group = app.MapGroup("/api/inventory-closings").RequireAuthorization();
 
-        group.MapGet("/", async (int? year, int? asOfMonth, CoreAccountingDbContext db, CancellationToken ct) =>
+        group.MapGet("/", async (
+            int? year,
+            int? asOfMonth,
+            ICurrentUserService currentUser,
+            CoreAccountingDbContext db,
+            CancellationToken ct) =>
         {
+            if (currentUser.OriginType == UserOriginType.ExternalClient) return Results.Forbid();
             var y = year ?? DateTime.UtcNow.Year;
             var m = Math.Clamp(asOfMonth ?? 12, 1, 12);
             var cutoff = new DateOnly(y, m, DateTime.DaysInMonth(y, m));
@@ -52,7 +58,7 @@ public static class InventoryClosingEndpoints
                     x.CogsAccountId, x.CogsAccount!.Code, x.CogsAccount.NameId,
                     x.OpeningBookValue, x.EndingStockValue, x.AdjustmentAmount,
                     x.JournalEntryId, x.JournalEntry != null ? x.JournalEntry.JournalNumber : null,
-                    x.Notes, x.CreatedByName, x.CreatedAt))
+                    x.Notes, x.CreatedByName, x.CreatedAt, x.CogsAccount.NameZh))
                 .ToListAsync(ct);
 
             return Results.Ok(new InventoryClosingOverviewDto(invDtos, history));
@@ -65,8 +71,9 @@ public static class InventoryClosingEndpoints
             CoreAccountingDbContext db,
             CancellationToken ct) =>
         {
-            if (currentUser.OriginType == UserOriginType.ExternalClient) return Results.Forbid();
             var companyId = tenantContext.CompanyId!.Value;
+            if (!await JournalAccountingService.CanInternalFirmMutateAsync(db, currentUser, companyId, ct))
+                return Results.Forbid();
             if (req.EndingStockValue < 0m)
                 return Results.BadRequest(new { message = "Nilai stok akhir tidak boleh negatif." });
 
@@ -78,6 +85,26 @@ public static class InventoryClosingEndpoints
             var cogsAcc = await db.Accounts.Include(a => a.AccountType).FirstOrDefaultAsync(a => a.Id == req.CogsAccountId && !a.IsHeader && a.IsActive, ct);
             if (invAcc is null || cogsAcc is null)
                 return Results.BadRequest(new { message = "Akun Persediaan atau Akun HPP tidak valid." });
+            if (invAcc.Id == cogsAcc.Id)
+                return Results.BadRequest(new { message = "Akun Persediaan dan Akun HPP tidak boleh sama." });
+
+            var isValidInv = InventoryTypeCodes.Contains(invAcc.AccountType!.Code)
+                || InventorySections.Contains(invAcc.AccountType.ReportSection);
+            if (!isValidInv)
+                return Results.BadRequest(new { message = $"Akun {invAcc.Code} bukan akun Persediaan / Aset Lancar." });
+
+            var isValidCogs = cogsAcc.AccountType!.ReportSection is
+                ReportSection.CogsPurchase or ReportSection.CogsDirect or ReportSection.CogsRawMaterial
+                or ReportSection.CogsDirectLabor or ReportSection.CogsOverhead;
+            if (!isValidCogs)
+                return Results.BadRequest(new { message = $"Akun {cogsAcc.Code} bukan akun Harga Pokok Penjualan (HPP/COGS)." });
+
+            var hasLaterClosing = await db.InventoryClosings.AnyAsync(
+                x => x.InventoryAccountId == invAcc.Id && (x.Year > req.Year || (x.Year == req.Year && x.Month > req.Month)), ct);
+            if (hasLaterClosing)
+                return Results.BadRequest(new { message = $"Sudah terdapat penyesuaian persediaan setelah {req.Month:D2}/{req.Year} untuk akun {invAcc.Code}. Hapus penyesuaian bulan terbaru terlebih dahulu agar saldo HPP konsisten." });
+
+            await using var tx = await db.Database.BeginTransactionAsync(ct);
 
             // Remove previous closing & its journal if re-running for the same period & inventory account
             var existing = await db.InventoryClosings
@@ -105,7 +132,7 @@ public static class InventoryClosingEndpoints
             if (delta != 0m)
             {
                 var eId = Guid.NewGuid();
-                var num = await JournalAccountingService.NextJournalNumberAsync(db, "INV", req.Year, req.Month, ct);
+                var num = await JournalAccountingService.NextJournalNumberAsync(db, "INV", req.Year, req.Month, ct, companyId);
                 var absDelta = Math.Abs(delta);
                 var isIncrease = delta > 0m;
 
@@ -185,19 +212,34 @@ public static class InventoryClosingEndpoints
                 CreatedAt = now
             });
             await db.SaveChangesAsync(ct);
+            await tx.CommitAsync(ct);
 
             return Results.Created($"/api/inventory-closings/{closing.Id}", new { closing.Id, closing.OpeningBookValue, closing.EndingStockValue, closing.AdjustmentAmount, closing.JournalEntryId });
         });
 
-        group.MapDelete("/{id:guid}", async (Guid id, ICurrentUserService currentUser, CoreAccountingDbContext db, CancellationToken ct) =>
+        group.MapDelete("/{id:guid}", async (
+            Guid id,
+            ICurrentUserService currentUser,
+            ITenantContext tenantContext,
+            CoreAccountingDbContext db,
+            CancellationToken ct) =>
         {
-            if (currentUser.OriginType == UserOriginType.ExternalClient) return Results.Forbid();
+            var companyId = tenantContext.CompanyId!.Value;
+            if (!await JournalAccountingService.CanInternalFirmMutateAsync(db, currentUser, companyId, ct))
+                return Results.Forbid();
             var closing = await db.InventoryClosings.FirstOrDefaultAsync(x => x.Id == id, ct);
             if (closing is null) return Results.NotFound();
 
             var pErr = await JournalAccountingService.CheckPeriodOpenAsync(db, closing.CompanyId, closing.ClosingDate, ct);
             if (pErr != null) return Results.BadRequest(new { message = pErr });
 
+            var hasLater = await db.InventoryClosings.AnyAsync(
+                x => x.InventoryAccountId == closing.InventoryAccountId
+                     && (x.Year > closing.Year || (x.Year == closing.Year && x.Month > closing.Month)), ct);
+            if (hasLater)
+                return Results.BadRequest(new { message = $"Tidak dapat menghapus penyesuaian {closing.Month:D2}/{closing.Year} karena sudah ada penyesuaian pada bulan lebih baru." });
+
+            await using var tx = await db.Database.BeginTransactionAsync(ct);
             if (closing.JournalEntryId.HasValue)
             {
                 var jv = await db.JournalEntries.FirstOrDefaultAsync(j => j.Id == closing.JournalEntryId.Value, ct);
@@ -218,7 +260,10 @@ public static class InventoryClosingEndpoints
                 CreatedAt = DateTimeOffset.UtcNow
             });
             await db.SaveChangesAsync(ct);
+            await tx.CommitAsync(ct);
             return Results.NoContent();
         });
+
+        group.MapInventoryClosingMutationEndpoints();
     }
 }

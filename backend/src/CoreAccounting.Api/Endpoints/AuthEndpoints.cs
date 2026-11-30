@@ -1,3 +1,4 @@
+using System.Text;
 using CoreAccounting.Application.Common.Interfaces;
 using CoreAccounting.Application.Common.Models;
 using CoreAccounting.Domain.Enums;
@@ -8,6 +9,9 @@ namespace CoreAccounting.Api.Endpoints;
 
 public static class AuthEndpoints
 {
+    private const int MaxFailedLoginAttempts = 5;
+    private static readonly TimeSpan LockoutDuration = TimeSpan.FromMinutes(15);
+
     public static void MapAuthEndpoints(this IEndpointRouteBuilder app)
     {
         var group = app.MapGroup("/api/auth");
@@ -18,6 +22,7 @@ public static class AuthEndpoints
             ITenantContext tenantContext,
             IPasswordHasher hasher,
             IJwtTokenGenerator jwt,
+            IUserSessionCache sessionCache,
             CancellationToken ct) =>
         {
             tenantContext.SetBypassRls(true);
@@ -29,13 +34,56 @@ public static class AuthEndpoints
                 return Results.Unauthorized();
             }
 
+            var now = DateTimeOffset.UtcNow;
             var user = await db.Users
                 .Include(u => u.CompanyAccesses)
                 .ThenInclude(a => a.Company)
                 .FirstOrDefaultAsync(u => u.Email.ToLower() == identifier || u.Username.ToLower() == identifier, ct);
 
-            if (user is null || !user.IsActive || !hasher.Verify(req.Password, user.PasswordHash))
+            if (user is { IsActive: true, LockoutUntil: var lockedUntil } && lockedUntil > now)
             {
+                return Results.Json(
+                    new { message = "Akun terkunci sementara karena terlalu banyak percobaan login gagal. Coba lagi dalam beberapa menit." },
+                    statusCode: StatusCodes.Status429TooManyRequests);
+            }
+
+            var rawPassword = req.Password ?? string.Empty;
+            var passwordWithinLimit = rawPassword.Length > 0
+                && Encoding.UTF8.GetByteCount(rawPassword) <= PasswordPolicyValidation.MaxUtf8Bytes;
+            var hashToVerify = user is { IsActive: true } ? user.PasswordHash : hasher.DummyHash;
+            var candidateForBcrypt = passwordWithinLimit ? rawPassword : "invalid-password-length-guard";
+            var passwordOk = hasher.Verify(candidateForBcrypt, hashToVerify) && passwordWithinLimit;
+
+            if (user is null || !user.IsActive || !passwordOk)
+            {
+                if (user is { IsActive: true })
+                {
+                    user.FailedLoginCount += 1;
+                    var lockedNow = user.FailedLoginCount >= MaxFailedLoginAttempts;
+                    if (lockedNow)
+                    {
+                        user.LockoutUntil = now.Add(LockoutDuration);
+                        user.FailedLoginCount = 0;
+                    }
+
+                    db.AuditLogs.Add(new Domain.Entities.AuditLog
+                    {
+                        Id = Guid.NewGuid(),
+                        CompanyId = null,
+                        UserId = user.Id,
+                        ActorName = user.FullName,
+                        ActorOrigin = user.OriginType,
+                        Action = lockedNow ? "LOGIN_LOCKED" : "LOGIN_FAILED",
+                        EntityName = "User",
+                        EntityId = user.Id.ToString(),
+                        Summary = lockedNow
+                            ? $"Akun {user.Email} terkunci selama 15 menit setelah {MaxFailedLoginAttempts} kali gagal login."
+                            : $"Percobaan login gagal ke-{user.FailedLoginCount} untuk akun {user.Email}.",
+                        CreatedAt = now
+                    });
+                    await db.SaveChangesAsync(ct);
+                }
+
                 return Results.Unauthorized();
             }
 
@@ -43,15 +91,28 @@ public static class AuthEndpoints
             {
                 user.Username = UsernameValidation.DeriveFromEmail(user.Email);
             }
-            user.LastLoginAt = DateTimeOffset.UtcNow;
+
+            user.FailedLoginCount = 0;
+            user.LockoutUntil = null;
+            user.LastLoginAt = now;
             await db.SaveChangesAsync(ct);
 
+            sessionCache.Set(
+                user.Id,
+                new LiveUserSessionState(user.IsActive, user.OriginType, user.SystemRole, user.TokenVersion));
+
             var companies = await BuildAccessibleCompaniesAsync(db, user, ct);
-            var token = jwt.GenerateToken(user.Id, user.Email, user.FullName, user.OriginType, user.SystemRole);
+            var token = jwt.GenerateToken(
+                user.Id,
+                user.Email,
+                user.FullName,
+                user.OriginType,
+                user.SystemRole,
+                user.TokenVersion);
 
             return Results.Ok(new AuthResponse(
                 token,
-                DateTimeOffset.UtcNow.AddHours(12),
+                now.AddHours(12),
                 new UserProfileDto(
                     user.Id,
                     user.Email,
@@ -61,9 +122,41 @@ public static class AuthEndpoints
                     user.PreferredLanguage,
                     companies,
                     user.AvatarDataUrl,
-                    user.Username
-                )));
-        });
+                    user.Username)));
+        }).RequireRateLimiting("auth-login");
+
+        group.MapPost("/logout", async (
+            ICurrentUserService currentUser,
+            CoreAccountingDbContext db,
+            ITenantContext tenantContext,
+            IUserSessionCache sessionCache,
+            CancellationToken ct) =>
+        {
+            if (!currentUser.IsAuthenticated) return Results.Unauthorized();
+
+            tenantContext.SetBypassRls(true);
+            var user = await db.Users.FirstOrDefaultAsync(u => u.Id == currentUser.UserId && u.IsActive, ct);
+            if (user is null) return Results.Unauthorized();
+
+            user.TokenVersion += 1;
+            db.AuditLogs.Add(new Domain.Entities.AuditLog
+            {
+                Id = Guid.NewGuid(),
+                CompanyId = null,
+                UserId = user.Id,
+                ActorName = user.FullName,
+                ActorOrigin = user.OriginType,
+                Action = "USER_LOGOUT",
+                EntityName = "User",
+                EntityId = user.Id.ToString(),
+                Summary = $"Logout sesi aktif akun {user.Email}",
+                CreatedAt = DateTimeOffset.UtcNow
+            });
+
+            await db.SaveChangesAsync(ct);
+            sessionCache.Invalidate(user.Id);
+            return Results.NoContent();
+        }).RequireAuthorization();
 
         group.MapGet("/me", async (
             ICurrentUserService currentUser,
@@ -100,160 +193,10 @@ public static class AuthEndpoints
                 user.Username));
         }).RequireAuthorization();
 
-        group.MapPut("/language", async (
-            ChangeLanguageRequest req,
-            ICurrentUserService currentUser,
-            CoreAccountingDbContext db,
-            ITenantContext tenantContext,
-            CancellationToken ct) =>
-        {
-            var lang = req.PreferredLanguage == "zh" ? "zh" : "id";
-            tenantContext.SetBypassRls(true);
-            var user = await db.Users.FirstOrDefaultAsync(u => u.Id == currentUser.UserId, ct);
-            if (user is null) return Results.NotFound();
-
-            user.PreferredLanguage = lang;
-            await db.SaveChangesAsync(ct);
-            return Results.Ok(new { preferredLanguage = lang });
-        }).RequireAuthorization();
-
-        group.MapPut("/profile", async (
-            UpdateMyProfileRequest req,
-            ICurrentUserService currentUser,
-            CoreAccountingDbContext db,
-            ITenantContext tenantContext,
-            IJwtTokenGenerator jwt,
-            CancellationToken ct) =>
-        {
-            if (!currentUser.IsAuthenticated) return Results.Unauthorized();
-            var fullName = req.FullName.Trim();
-            var email = req.Email.Trim().ToLowerInvariant();
-            if (string.IsNullOrWhiteSpace(fullName) || string.IsNullOrWhiteSpace(email))
-            {
-                return Results.BadRequest(new { message = "Nama lengkap dan email wajib diisi." });
-            }
-
-            tenantContext.SetBypassRls(true);
-            var user = await db.Users
-                .Include(u => u.CompanyAccesses)
-                .ThenInclude(a => a.Company)
-                .FirstOrDefaultAsync(u => u.Id == currentUser.UserId && u.IsActive, ct);
-            if (user is null) return Results.Unauthorized();
-
-            var duplicate = await db.Users.AnyAsync(u => u.Id != user.Id && u.Email.ToLower() == email, ct);
-            if (duplicate)
-            {
-                return Results.Conflict(new { message = $"Email {email} sudah digunakan oleh akun lain." });
-            }
-
-            if (req.Username is not null)
-            {
-                if (!UsernameValidation.TryNormalize(req.Username, out var uname, out var uErr))
-                {
-                    return Results.BadRequest(new { message = uErr });
-                }
-                if (await db.Users.AnyAsync(u => u.Id != user.Id && u.Username.ToLower() == uname, ct))
-                {
-                    return Results.Conflict(new { message = $"Username {uname} sudah digunakan oleh akun lain." });
-                }
-                user.Username = uname;
-            }
-            else if (string.IsNullOrWhiteSpace(user.Username))
-            {
-                user.Username = UsernameValidation.DeriveFromEmail(email);
-            }
-
-            var oldName = user.FullName;
-            if (req.UpdateAvatar)
-            {
-                if (!AvatarValidation.TryNormalize(req.AvatarDataUrl, out var normalizedAvatar, out var avatarErr))
-                {
-                    return Results.BadRequest(new { message = avatarErr });
-                }
-                user.AvatarDataUrl = normalizedAvatar;
-            }
-            user.FullName = fullName;
-            user.Email = email;
-            user.PreferredLanguage = req.PreferredLanguage == "zh" ? "zh" : "id";
-
-            db.AuditLogs.Add(new Domain.Entities.AuditLog
-            {
-                Id = Guid.NewGuid(),
-                CompanyId = null,
-                UserId = user.Id,
-                ActorName = user.FullName,
-                ActorOrigin = user.OriginType,
-                Action = "USER_PROFILE_UPDATED",
-                EntityName = "User",
-                EntityId = user.Id.ToString(),
-                Summary = $"Memperbarui profil akun @{user.Username} ({oldName} -> {user.FullName})",
-                CreatedAt = DateTimeOffset.UtcNow
-            });
-
-            await db.SaveChangesAsync(ct);
-
-            var companies = await BuildAccessibleCompaniesAsync(db, user, ct);
-            var token = jwt.GenerateToken(user.Id, user.Email, user.FullName, user.OriginType, user.SystemRole);
-
-            return Results.Ok(new AuthResponse(
-                token,
-                DateTimeOffset.UtcNow.AddHours(12),
-                new UserProfileDto(
-                    user.Id,
-                    user.Email,
-                    user.FullName,
-                    user.OriginType,
-                    user.SystemRole,
-                    user.PreferredLanguage,
-                    companies,
-                    user.AvatarDataUrl,
-                    user.Username)));
-        }).RequireAuthorization();
-
-        group.MapPut("/password", async (
-            ChangeMyPasswordRequest req,
-            ICurrentUserService currentUser,
-            CoreAccountingDbContext db,
-            ITenantContext tenantContext,
-            IPasswordHasher hasher,
-            CancellationToken ct) =>
-        {
-            if (!currentUser.IsAuthenticated) return Results.Unauthorized();
-            if (string.IsNullOrWhiteSpace(req.NewPassword) || req.NewPassword.Length < 6)
-            {
-                return Results.BadRequest(new { message = "Kata sandi baru minimal 6 karakter." });
-            }
-
-            tenantContext.SetBypassRls(true);
-            var user = await db.Users.FirstOrDefaultAsync(u => u.Id == currentUser.UserId && u.IsActive, ct);
-            if (user is null) return Results.Unauthorized();
-
-            if (!hasher.Verify(req.CurrentPassword, user.PasswordHash))
-            {
-                return Results.BadRequest(new { message = "Kata sandi saat ini tidak sesuai." });
-            }
-
-            user.PasswordHash = hasher.Hash(req.NewPassword);
-            db.AuditLogs.Add(new Domain.Entities.AuditLog
-            {
-                Id = Guid.NewGuid(),
-                CompanyId = null,
-                UserId = user.Id,
-                ActorName = user.FullName,
-                ActorOrigin = user.OriginType,
-                Action = "USER_PASSWORD_CHANGED",
-                EntityName = "User",
-                EntityId = user.Id.ToString(),
-                Summary = $"Mengubah kata sandi akun {user.Email}",
-                CreatedAt = DateTimeOffset.UtcNow
-            });
-
-            await db.SaveChangesAsync(ct);
-            return Results.Ok(new { updated = true });
-        }).RequireAuthorization();
+        group.MapAuthProfileEndpoints();
     }
 
-    private static async Task<IReadOnlyList<CompanyAccessDto>> BuildAccessibleCompaniesAsync(
+    internal static async Task<IReadOnlyList<CompanyAccessDto>> BuildAccessibleCompaniesAsync(
         CoreAccountingDbContext db,
         Domain.Entities.User user,
         CancellationToken ct)

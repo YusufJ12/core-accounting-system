@@ -7,12 +7,13 @@ import type { Language, RolloverPreviewDto } from "@/types/accounting";
 
 interface Props {
   targetYear: number;
+  yearOptions: number[];
   rollover: RolloverPreviewDto | null;
   language: Language;
   onChangeYear: (y: number) => void;
 }
 
-export function OpeningRolloverPanel({ targetYear, rollover, language, onChangeYear }: Props) {
+export function OpeningRolloverPanel({ targetYear, yearOptions, rollover, language, onChangeYear }: Props) {
   const t = getDictionary(language);
 
   return (
@@ -28,9 +29,9 @@ export function OpeningRolloverPanel({ targetYear, rollover, language, onChangeY
             onChange={(e) => onChangeYear(Number(e.target.value))}
             className="h-8 px-2 border border-[#cbd5e1] rounded-md font-mono-num bg-white"
           >
-            <option value={2026}>2026</option>
-            <option value={2027}>2027</option>
-            <option value={2028}>2028</option>
+            {yearOptions.map((y) => (
+              <option key={y} value={y}>{y}</option>
+            ))}
           </select>
         </div>
         {rollover && (

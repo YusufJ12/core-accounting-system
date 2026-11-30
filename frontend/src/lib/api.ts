@@ -21,7 +21,7 @@ export function setStoredToken(token: string | null) {
 
 function handleMidSessionUnauthorized(path: string) {
   if (typeof window === "undefined") return;
-  if (path.startsWith("/auth/login")) return;
+  if (path.startsWith("/auth/login") || path.startsWith("/auth/logout")) return;
   setStoredToken(null);
   window.dispatchEvent(new CustomEvent("coreacc:unauthorized"));
   if (!window.location.pathname.startsWith("/login")) {

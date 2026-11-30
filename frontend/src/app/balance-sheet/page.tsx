@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import Link from "next/link";
 import { WorkspaceShell } from "@/components/WorkspaceShell";
 import { ReportExportToolbar } from "@/components/reports/ReportExportToolbar";
 import { AlertBanner } from "@/components/ui/AlertBanner";
@@ -15,8 +16,12 @@ export default function BalanceSheetPage() {
   const t = getDictionary(language);
 
   const [asOfMonth, setAsOfMonth] = useState(12);
-  const [data, setData] = useState<BalanceSheetReportDto | null>(null);
-  const [error, setError] = useState("");
+  const [loaded, setLoaded] = useState<{ key: string; data: BalanceSheetReportDto } | null>(null);
+  const [errorState, setErrorState] = useState<{ key: string; msg: string } | null>(null);
+
+  const queryKey = activeCompanyId ? `${activeCompanyId}:${fiscalYear}:${asOfMonth}` : "";
+  const data = loaded?.key === queryKey ? loaded.data : null;
+  const error = errorState?.key === queryKey ? errorState.msg : "";
 
   useEffect(() => {
     if (!activeCompanyId) return;
@@ -24,12 +29,25 @@ export default function BalanceSheetPage() {
     apiFetch<BalanceSheetReportDto>(`/reports/balance-sheet?year=${fiscalYear}&asOfMonth=${asOfMonth}`, {
       companyId: activeCompanyId,
     })
-      .then((res) => active && (setData(res), setError("")))
-      .catch((err) => active && setError(err instanceof Error ? err.message : "Error"));
+      .then((res) => active && (setLoaded({ key: queryKey, data: res }), setErrorState(null)))
+      .catch((err) => active && setErrorState({ key: queryKey, msg: err instanceof Error ? err.message : "Error" }));
     return () => {
       active = false;
     };
-  }, [activeCompanyId, fiscalYear, asOfMonth]);
+  }, [activeCompanyId, fiscalYear, asOfMonth, queryKey]);
+
+  const renderCode = (l: ReportAccountLineDto) =>
+    l.accountId === "00000000-0000-0000-0000-000000000000" ? (
+      l.accountCode
+    ) : (
+      <Link
+        href={`/general-ledger?accountId=${encodeURIComponent(l.accountId)}&fromMonth=1&toMonth=${asOfMonth}`}
+        title={t.auditUx.viewLedgerLink}
+        className="hover:underline"
+      >
+        {l.accountCode}
+      </Link>
+    );
 
   const renderSection = (title: string, lines: ReportAccountLineDto[], subtotalLabel: string, subtotalVal: number) => (
     <>
@@ -38,7 +56,7 @@ export default function BalanceSheetPage() {
       </tr>
       {lines.map((l) => (
         <tr key={l.accountId}>
-          <td className="font-mono-num text-[#1e3a8a] w-24">{l.accountCode}</td>
+          <td className="font-mono-num text-[#1e3a8a] w-24">{renderCode(l)}</td>
           <td>{language === "zh" ? l.nameZh : l.nameId}</td>
           <td className={`text-right font-mono-num ${l.amount < 0 ? "text-[#b91c1c]" : ""}`}>{formatIdr(l.amount)}</td>
         </tr>
@@ -79,6 +97,10 @@ export default function BalanceSheetPage() {
         </div>
 
         {error && <AlertBanner tone="error">{error}</AlertBanner>}
+        {data?.isFrozenSnapshot && <AlertBanner tone="info">{t.auditUx.frozenSnapshotNotice}</AlertBanner>}
+        {!data && !error && (
+          <div className="bg-white border border-[#e2e8f0] rounded-md p-6 text-center text-xs text-[#475569]">{t.common.loading}</div>
+        )}
 
         {data && (
           <>
@@ -120,14 +142,14 @@ export default function BalanceSheetPage() {
                       renderSection(t.reports.longTermLiab, data.longTermLiabilities, t.reports.longTermLiab, data.totalLongTermLiabilities)}
                     <tr className="bg-[#f8fafc] font-semibold">
                       <td colSpan={2}>{t.reports.totalLiab}</td>
-                      <td className="text-right font-mono-num">{formatIdr(data.totalLiabilities)}</td>
+                      <td className={`text-right font-mono-num ${data.totalLiabilities < 0 ? "text-[#b91c1c]" : ""}`}>{formatIdr(data.totalLiabilities)}</td>
                     </tr>
                     <tr className="bg-[#f1f5f9] font-semibold">
                       <td colSpan={3}>{t.reports.equityHeading}</td>
                     </tr>
                     {data.equityLines.map((l) => (
                       <tr key={l.accountId}>
-                        <td className="font-mono-num text-[#1e3a8a] w-24">{l.accountCode}</td>
+                        <td className="font-mono-num text-[#1e3a8a] w-24">{renderCode(l)}</td>
                         <td>{language === "zh" ? l.nameZh : l.nameId}</td>
                         <td className={`text-right font-mono-num ${l.amount < 0 ? "text-[#b91c1c]" : ""}`}>{formatIdr(l.amount)}</td>
                       </tr>

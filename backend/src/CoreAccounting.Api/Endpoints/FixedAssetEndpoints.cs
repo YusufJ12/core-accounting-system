@@ -46,8 +46,9 @@ public static class FixedAssetEndpoints
             CoreAccountingDbContext db,
             CancellationToken ct) =>
         {
-            if (currentUser.OriginType == UserOriginType.ExternalClient) return Results.Forbid();
             var companyId = tenantContext.CompanyId!.Value;
+            if (!await JournalAccountingService.CanInternalFirmMutateAsync(db, currentUser, companyId, ct))
+                return Results.Forbid();
 
             var code = req.AssetCode.Trim().ToUpperInvariant();
             if (string.IsNullOrWhiteSpace(code) || string.IsNullOrWhiteSpace(req.NameId) || req.AcquisitionCost <= 0m)
@@ -62,6 +63,17 @@ public static class FixedAssetEndpoints
             if (grp.AssetKind == DepreciationAssetKind.Building && req.DepreciationMethod == DepreciationMethod.DecliningBalance)
                 return Results.BadRequest(new { message = "Sesuai Pasal 11 UU PPh, Bangunan hanya dapat menggunakan metode Garis Lurus." });
 
+            var fkErr = await JournalAccountingService.ValidateActiveLeafAccountsAndProjectAsync(
+                db, [req.AssetAccountId, req.AccumDepAccountId, req.DepExpenseAccountId], req.ProjectId, ct);
+            if (fkErr != null) return Results.BadRequest(new { message = fkErr });
+
+            var initAccum = Math.Round(req.InitialAccumulatedDepreciation, 4, MidpointRounding.AwayFromZero);
+            var acqCost = Math.Round(req.AcquisitionCost, 4, MidpointRounding.AwayFromZero);
+            if (initAccum < 0m || initAccum > acqCost)
+                return Results.BadRequest(new { message = "Akumulasi penyusutan awal harus berada di antara 0 dan Harga Perolehan." });
+            if (req.InitialDepreciatedMonths < 0 || req.InitialDepreciatedMonths > grp.UsefulLifeYears * 12)
+                return Results.BadRequest(new { message = $"Jumlah bulan penyusutan awal tidak boleh melebihi masa manfaat ({grp.UsefulLifeYears * 12} bulan)." });
+
             var asset = new FixedAsset
             {
                 Id = Guid.NewGuid(),
@@ -73,8 +85,10 @@ public static class FixedAssetEndpoints
                 DepreciationMethod = req.DepreciationMethod,
                 Allocation = req.Allocation,
                 AcquisitionDate = req.AcquisitionDate,
-                AcquisitionCost = Math.Round(req.AcquisitionCost, 4, MidpointRounding.AwayFromZero),
+                AcquisitionCost = acqCost,
                 SalvageValue = Math.Round(Math.Max(0m, req.SalvageValue), 4, MidpointRounding.AwayFromZero),
+                InitialAccumulatedDepreciation = initAccum,
+                InitialDepreciatedMonths = req.InitialDepreciatedMonths,
                 AssetAccountId = req.AssetAccountId,
                 AccumDepAccountId = req.AccumDepAccountId,
                 DepExpenseAccountId = req.DepExpenseAccountId,
@@ -118,9 +132,11 @@ public static class FixedAssetEndpoints
             CoreAccountingDbContext db,
             CancellationToken ct) =>
         {
-            if (currentUser.OriginType == UserOriginType.ExternalClient) return Results.Forbid();
+            var companyId = tenantContext.CompanyId!.Value;
+            if (!await JournalAccountingService.CanInternalFirmMutateAsync(db, currentUser, companyId, ct))
+                return Results.Forbid();
             var (err, res) = await FixedAssetDepreciationService.RunMonthlyDepreciationAsync(
-                db, tenantContext.CompanyId!.Value, req.Year, req.Month,
+                db, companyId, req.Year, req.Month,
                 currentUser.UserId, currentUser.FullName, currentUser.OriginType, ct);
 
             return err != null ? Results.BadRequest(new { message = err }) : Results.Ok(res);
@@ -134,11 +150,9 @@ public static class FixedAssetEndpoints
             CoreAccountingDbContext db,
             CancellationToken ct) =>
         {
-            if (currentUser.OriginType == UserOriginType.ExternalClient) return Results.Forbid();
             var companyId = tenantContext.CompanyId!.Value;
-            var role = await JournalAccountingService.GetEffectiveCompanyRoleAsync(
-                db, currentUser.UserId, currentUser.IsInternalSupervisor, companyId, ct);
-            if (!JournalAccountingService.CanMutateTransactions(role)) return Results.Forbid();
+            if (!await JournalAccountingService.CanInternalFirmMutateAsync(db, currentUser, companyId, ct))
+                return Results.Forbid();
             if (month is < 1 or > 12) return Results.BadRequest(new { message = "Bulan tidak valid." });
 
             var cutoff = new DateOnly(year, month, DateTime.DaysInMonth(year, month));
@@ -164,6 +178,7 @@ public static class FixedAssetEndpoints
                 .ToListAsync(ct);
             var reversedTotal = entries.Sum(e => e.DepreciationAmount);
 
+            await using var tx = await db.Database.BeginTransactionAsync(ct);
             db.AssetDepreciationEntries.RemoveRange(entries);
             db.JournalEntries.RemoveRange(jvs);
             db.AuditLogs.Add(new AuditLog
@@ -176,6 +191,7 @@ public static class FixedAssetEndpoints
                 CreatedAt = DateTimeOffset.UtcNow
             });
             await db.SaveChangesAsync(ct);
+            await tx.CommitAsync(ct);
             return Results.Ok(new { reversedCount = entries.Count });
         });
 
@@ -187,9 +203,11 @@ public static class FixedAssetEndpoints
             CoreAccountingDbContext db,
             CancellationToken ct) =>
         {
-            if (currentUser.OriginType == UserOriginType.ExternalClient) return Results.Forbid();
+            var companyId = tenantContext.CompanyId!.Value;
+            if (!await JournalAccountingService.CanInternalFirmMutateAsync(db, currentUser, companyId, ct))
+                return Results.Forbid();
             var (err, asset) = await FixedAssetDepreciationService.DisposeAssetAsync(
-                db, tenantContext.CompanyId!.Value, id, req,
+                db, companyId, id, req,
                 currentUser.UserId, currentUser.FullName, currentUser.OriginType, ct);
 
             return err != null ? Results.BadRequest(new { message = err }) : Results.Ok(asset);

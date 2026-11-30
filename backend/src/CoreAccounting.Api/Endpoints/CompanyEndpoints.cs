@@ -1,3 +1,4 @@
+using System.Text.Json;
 using CoreAccounting.Application.Common.Interfaces;
 using CoreAccounting.Application.Common.Models;
 using CoreAccounting.Domain.Entities;
@@ -14,60 +15,68 @@ public static class CompanyEndpoints
         var group = app.MapGroup("/api/companies").RequireAuthorization();
 
         group.MapGet("/", async (
+            bool? includeInactive,
             ICurrentUserService currentUser,
             CoreAccountingDbContext db,
             ITenantContext tenantContext,
             CancellationToken ct) =>
         {
             tenantContext.SetBypassRls(true);
-
-            IQueryable<Company> query = db.Companies.Where(c => c.IsActive);
-            Dictionary<Guid, CompanyRole> roleMap = new();
-
-            if (!currentUser.IsInternalSupervisor)
+            try
             {
-                var accesses = await db.UserCompanyAccesses.Where(a => a.UserId == currentUser.UserId).ToListAsync(ct);
-                roleMap = accesses.ToDictionary(a => a.CompanyId, a => a.CompanyRole);
-                var allowedIds = roleMap.Keys.ToList();
-                query = query.Where(c => allowedIds.Contains(c.Id));
-            }
+                var showInactive = includeInactive == true && currentUser.IsInternalSupervisor;
+                IQueryable<Company> query = showInactive ? db.Companies : db.Companies.Where(c => c.IsActive);
+                Dictionary<Guid, CompanyRole> roleMap = new();
 
-            var companies = await query.OrderBy(c => c.Code).Include(c => c.FiscalPeriods).ToListAsync(ct);
-            var companyIds = companies.Select(c => c.Id).ToList();
-
-            var accountCounts = await db.Accounts
-                .AsNoTracking()
-                .Where(a => companyIds.Contains(a.CompanyId) && a.IsActive)
-                .GroupBy(a => a.CompanyId)
-                .Select(g => new { CompanyId = g.Key, Count = g.Count() })
-                .ToDictionaryAsync(x => x.CompanyId, x => x.Count, ct);
-
-            var journalStats = await db.JournalEntries
-                .AsNoTracking()
-                .Where(j => companyIds.Contains(j.CompanyId))
-                .GroupBy(j => j.CompanyId)
-                .Select(g => new
+                if (!currentUser.IsInternalSupervisor)
                 {
-                    CompanyId = g.Key,
-                    HasOpening = g.Any(j => j.SourceType == JournalSourceType.OpeningBalance && j.Status != JournalStatus.Rejected && j.TotalDebit > 0m),
-                    PostedCount = g.Count(j => j.Status == JournalStatus.Posted),
-                    PendingCount = g.Count(j => j.Status == JournalStatus.PendingReview)
-                })
-                .ToDictionaryAsync(x => x.CompanyId, ct);
+                    var accesses = await db.UserCompanyAccesses.Where(a => a.UserId == currentUser.UserId).ToListAsync(ct);
+                    roleMap = accesses.ToDictionary(a => a.CompanyId, a => a.CompanyRole);
+                    var allowedIds = roleMap.Keys.ToList();
+                    query = query.Where(c => allowedIds.Contains(c.Id));
+                }
 
-            var result = companies.Select(c =>
+                var companies = await query.OrderBy(c => c.Code).Include(c => c.FiscalPeriods).ToListAsync(ct);
+                var companyIds = companies.Select(c => c.Id).ToList();
+
+                var accountCounts = await db.Accounts
+                    .AsNoTracking()
+                    .Where(a => companyIds.Contains(a.CompanyId) && a.IsActive)
+                    .GroupBy(a => a.CompanyId)
+                    .Select(g => new { CompanyId = g.Key, Count = g.Count() })
+                    .ToDictionaryAsync(x => x.CompanyId, x => x.Count, ct);
+
+                var journalStats = await db.JournalEntries
+                    .AsNoTracking()
+                    .Where(j => companyIds.Contains(j.CompanyId))
+                    .GroupBy(j => j.CompanyId)
+                    .Select(g => new
+                    {
+                        CompanyId = g.Key,
+                        HasOpening = g.Any(j => j.SourceType == JournalSourceType.OpeningBalance && j.Status != JournalStatus.Rejected && j.TotalDebit > 0m),
+                        PostedCount = g.Count(j => j.Status == JournalStatus.Posted),
+                        PendingCount = g.Count(j => j.Status == JournalStatus.PendingReview)
+                    })
+                    .ToDictionaryAsync(x => x.CompanyId, ct);
+
+                var result = companies.Select(c =>
+                {
+                    var effectiveRole = currentUser.IsInternalSupervisor ? CompanyRole.FirmSupervisor : roleMap[c.Id];
+                    var openCount = c.FiscalPeriods.Count(p => p.Status == FiscalPeriodStatus.Open);
+                    var lockedCount = c.FiscalPeriods.Count(p => p.Status == FiscalPeriodStatus.Locked);
+                    accountCounts.TryGetValue(c.Id, out var accCount);
+                    journalStats.TryGetValue(c.Id, out var jStat);
+                    return ToDto(
+                        c, effectiveRole, openCount, lockedCount,
+                        accCount, jStat?.HasOpening ?? false, jStat?.PostedCount ?? 0, jStat?.PendingCount ?? 0);
+                }).ToList();
+
+                return Results.Ok(result);
+            }
+            finally
             {
-                var effectiveRole = currentUser.IsInternalSupervisor ? CompanyRole.FirmSupervisor : roleMap[c.Id];
-                var openCount = c.FiscalPeriods.Count(p => p.Status == FiscalPeriodStatus.Open);
-                var lockedCount = c.FiscalPeriods.Count(p => p.Status == FiscalPeriodStatus.Locked);
-                accountCounts.TryGetValue(c.Id, out var accCount);
-                journalStats.TryGetValue(c.Id, out var jStat);
-                return ToDto(
-                    c, effectiveRole, openCount, lockedCount,
-                    accCount, jStat?.HasOpening ?? false, jStat?.PostedCount ?? 0, jStat?.PendingCount ?? 0);
-            }).ToList();
-
-            return Results.Ok(result);
+                tenantContext.SetBypassRls(false);
+            }
         });
 
         group.MapPost("/", async (
@@ -171,6 +180,7 @@ public static class CompanyEndpoints
             company.SignatoryName = (req.SignatoryName ?? string.Empty).Trim();
             company.SignatoryTitleId = string.IsNullOrWhiteSpace(req.SignatoryTitleId) ? "Direktur Utama" : req.SignatoryTitleId.Trim();
             company.SignatoryTitleZh = string.IsNullOrWhiteSpace(req.SignatoryTitleZh) ? "总经理" : req.SignatoryTitleZh.Trim();
+            var prevActive = company.IsActive;
             company.IsActive = req.IsActive;
 
             db.AuditLogs.Add(new AuditLog
@@ -180,10 +190,19 @@ public static class CompanyEndpoints
                 UserId = currentUser.UserId,
                 ActorName = currentUser.FullName,
                 ActorOrigin = currentUser.OriginType,
-                Action = "COMPANY_UPDATED",
+                Action = prevActive != company.IsActive
+                    ? (company.IsActive ? "COMPANY_REACTIVATED" : "COMPANY_ARCHIVED")
+                    : "COMPANY_UPDATED",
                 EntityName = "Company",
                 EntityId = company.Id.ToString(),
                 Summary = $"Memperbarui profil {company.Code} - {company.Name}",
+                DetailJson = JsonSerializer.Serialize(new
+                {
+                    beforeActive = prevActive,
+                    afterActive = company.IsActive,
+                    taxRegime = company.TaxRegime.ToString(),
+                    isPkp = company.IsPkp
+                }),
                 CreatedAt = DateTimeOffset.UtcNow
             });
 

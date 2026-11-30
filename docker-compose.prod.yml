@@ -4,6 +4,8 @@ services:
     container_name: coreacc-postgres
     restart: unless-stopped
     mem_limit: 1536m
+    security_opt:
+      - no-new-privileges:true
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-coreacc}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
@@ -17,8 +19,6 @@ services:
       - "effective_cache_size=1GB"
       - "-c"
       - "max_connections=80"
-    ports:
-      - "127.0.0.1:5438:5432"
     volumes:
       - coreacc_pgdata:/var/lib/postgresql
     networks:
@@ -36,6 +36,8 @@ services:
     container_name: coreacc-api
     restart: unless-stopped
     mem_limit: 512m
+    security_opt:
+      - no-new-privileges:true
     depends_on:
       postgres:
         condition: service_healthy
@@ -46,12 +48,12 @@ services:
       Jwt__Secret: ${JWT_SECRET:?Set JWT_SECRET (min 32 chars) in .env}
       Jwt__Issuer: CoreAccountingSystem
       Jwt__Audience: CoreAccountingSystemUsers
-      Cors__AllowedOrigins__0: ${FRONTEND_ORIGIN:-https://accounting.example.com}
+      Cors__AllowedOrigins__0: ${FRONTEND_ORIGIN:?Set FRONTEND_ORIGIN in .env}
       Seed__SampleData: ${SEED_SAMPLE_DATA:-false}
       Seed__AdminUsername: ${SEED_ADMIN_USERNAME:-}
-      Seed__AdminEmail: ${SEED_ADMIN_EMAIL:-supervisor@kkp-nusantara.id}
+      Seed__AdminEmail: ${SEED_ADMIN_EMAIL:?Set SEED_ADMIN_EMAIL in .env}
       Seed__AdminFullName: ${SEED_ADMIN_NAME:-Administrator Utama KKP}
-      Seed__AdminPassword: ${SEED_ADMIN_PASSWORD:-Pajak#2026!}
+      Seed__AdminPassword: ${SEED_ADMIN_PASSWORD:?Set SEED_ADMIN_PASSWORD (min 8 chars) in .env}
     ports:
       - "127.0.0.1:5180:8080"
     networks:
@@ -72,15 +74,17 @@ services:
     container_name: coreacc-web
     restart: unless-stopped
     mem_limit: 64m
+    security_opt:
+      - no-new-privileges:true
     depends_on:
       api:
         condition: service_healthy
     ports:
-      - "127.0.0.1:3180:80"
+      - "127.0.0.1:3180:8080"
     networks:
       - coreacc_internal
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:80/ >/dev/null || exit 1"]
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/ >/dev/null || exit 1"]
       interval: 15s
       timeout: 5s
       retries: 5

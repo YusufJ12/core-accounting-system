@@ -99,18 +99,16 @@ public static class JournalEndpoints
             var periodErr = await JournalAccountingService.CheckPeriodOpenAsync(db, companyId, req.EntryDate, ct);
             if (periodErr != null) return Results.BadRequest(new { message = periodErr });
 
-            tenantContext.SetBypassRls(true);
-            await db.Database.CloseConnectionAsync();
             var company = await db.Companies.AsNoTracking().FirstAsync(c => c.Id == companyId, ct);
-            tenantContext.SetCompany(companyId);
-            await db.Database.CloseConnectionAsync();
 
             var entryId = Guid.NewGuid();
+            var allowOverride = currentUser.OriginType == UserOriginType.InternalFirm;
             var (err, lines, totalDebit, totalCredit) = await JournalAccountingService.BuildValidatedLinesAsync(
-                db, companyId, entryId, req.Lines, requireBalanced: req.SubmitForPosting, ct);
+                db, companyId, entryId, req.Lines, requireBalanced: req.SubmitForPosting, ct, allowOverride);
             if (err != null) return Results.BadRequest(new { message = err });
 
-            var jnum = await JournalAccountingService.NextJournalNumberAsync(db, "JV", req.EntryDate.Year, req.EntryDate.Month, ct);
+            await using var tx = await db.Database.BeginTransactionAsync(ct);
+            var jnum = await JournalAccountingService.NextJournalNumberAsync(db, "JV", req.EntryDate.Year, req.EntryDate.Month, ct, companyId);
             var status = req.SubmitForPosting
                 ? JournalAccountingService.ResolveSubmittedStatus(currentUser.OriginType, company.RequireClientReview)
                 : JournalStatus.Draft;
@@ -156,6 +154,7 @@ public static class JournalEndpoints
                 CreatedAt = now
             });
             await db.SaveChangesAsync(ct);
+            await tx.CommitAsync(ct);
 
             var saved = await db.JournalEntries
                 .Include(j => j.Lines).ThenInclude(l => l.Account)
@@ -196,14 +195,10 @@ public static class JournalEndpoints
                 if (newPeriodErr != null) return Results.BadRequest(new { message = newPeriodErr });
             }
 
-            tenantContext.SetBypassRls(true);
-            await db.Database.CloseConnectionAsync();
             var company = await db.Companies.AsNoTracking().FirstAsync(c => c.Id == companyId, ct);
-            tenantContext.SetCompany(companyId);
-            await db.Database.CloseConnectionAsync();
-
+            var allowOverride = currentUser.OriginType == UserOriginType.InternalFirm;
             var (err, lines, totalDebit, totalCredit) = await JournalAccountingService.BuildValidatedLinesAsync(
-                db, companyId, entry.Id, req.Lines, requireBalanced: req.SubmitForPosting, ct);
+                db, companyId, entry.Id, req.Lines, requireBalanced: req.SubmitForPosting, ct, allowOverride);
             if (err != null) return Results.BadRequest(new { message = err });
 
             var oldSnapshot = new

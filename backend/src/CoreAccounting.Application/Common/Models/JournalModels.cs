@@ -68,3 +68,5 @@ public sealed record SaveJournalEntryRequest(
     IReadOnlyList<SaveJournalLineInput> Lines);
 
 public sealed record ReviewJournalRequest(string? ReviewNote);
+
+public sealed record ReverseJournalRequest(DateOnly ReversalDate, string? Description = null);

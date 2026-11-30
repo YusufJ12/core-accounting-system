@@ -214,7 +214,7 @@ export function AddUserDialog({ language, companies, onCreated }: Props) {
             <div>
               <label htmlFor="u-pass" className="block font-medium text-[#334155] mb-1">{t.users.password} *</label>
               <div className="relative flex items-center">
-                <input id="u-pass" name="password" type={showPass ? "text" : "password"} required minLength={6} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} className="w-full h-9 pl-2.5 pr-9 border border-[#cbd5e1] rounded-md" />
+                <input id="u-pass" name="password" type={showPass ? "text" : "password"} required minLength={8} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} className="w-full h-9 pl-2.5 pr-9 border border-[#cbd5e1] rounded-md" />
                 <button type="button" aria-pressed={showPass} aria-label={showPass ? t.settings.hidePassword : t.settings.showPassword} onClick={() => setShowPass((v) => !v)} className="absolute right-1.5 p-1 text-[#475569] hover:text-[#0f172a] rounded">
                   {showPass ? <EyeOff className="w-4 h-4" aria-hidden="true" /> : <Eye className="w-4 h-4" aria-hidden="true" />}
                 </button>

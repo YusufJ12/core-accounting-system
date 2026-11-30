@@ -69,7 +69,8 @@ public sealed record Worksheet10ReportDto(
     decimal FinalIncomeDebit,
     decimal FinalIncomeCredit,
     decimal FinalBalanceDebit,
-    decimal FinalBalanceCredit);
+    decimal FinalBalanceCredit,
+    bool IsFrozenSnapshot = false);
 
 public sealed record ReportAccountLineDto(
     Guid AccountId,
@@ -104,7 +105,8 @@ public sealed record IncomeStatementReportDto(
     decimal ProfitBeforeTax,
     IReadOnlyList<ReportAccountLineDto> TaxExpenseLines,
     decimal TotalTaxExpense,
-    decimal NetProfit);
+    decimal NetProfit,
+    bool IsFrozenSnapshot = false);
 
 public sealed record MonthlyMatrixRowDto(
     Guid AccountId,
@@ -125,7 +127,9 @@ public sealed record IncomeStatement12MonthDto(
     decimal AnnualRevenue,
     decimal AnnualCogs,
     decimal AnnualExpense,
-    decimal AnnualNetProfit);
+    decimal AnnualNetProfit,
+    IReadOnlyList<decimal>? MonthlyOtherNetTotals = null,
+    decimal AnnualOtherNet = 0m);
 
 public sealed record BalanceSheetReportDto(
     int Year,
@@ -147,4 +151,5 @@ public sealed record BalanceSheetReportDto(
     decimal TotalEquity,
     decimal TotalLiabilitiesAndEquity,
     decimal Difference,
-    bool IsBalanced);
+    bool IsBalanced,
+    bool IsFrozenSnapshot = false);

@@ -16,9 +16,6 @@ public static class CorporateTaxCalculationService
         int taxYear,
         CancellationToken ct)
     {
-        tenantContext.SetBypassRls(true);
-        await db.Database.CloseConnectionAsync();
-
         var company = await db.Companies.AsNoTracking().FirstAsync(c => c.Id == companyId, ct);
         var yearEnd = new DateOnly(taxYear, 12, 31);
 
@@ -34,9 +31,6 @@ public static class CorporateTaxCalculationService
             .OrderByDescending(r => r.EffectiveFrom)
             .FirstOrDefaultAsync(ct);
 
-        tenantContext.SetCompany(companyId);
-        await db.Database.CloseConnectionAsync();
-
         var existingWs = await db.AnnualTaxWorksheets.AsNoTracking().FirstOrDefaultAsync(w => w.TaxYear == taxYear, ct);
         if (existingWs is { IsLocked: true } && !string.IsNullOrWhiteSpace(existingWs.SnapshotJson))
         {
@@ -47,7 +41,8 @@ public static class CorporateTaxCalculationService
 
         var accounts = await db.Accounts
             .Include(a => a.AccountType)
-            .Where(a => !a.IsHeader && a.IsActive)
+            .Include(a => a.SptMapping)
+            .Where(a => !a.IsHeader)
             .OrderBy(a => a.Code)
             .AsNoTracking()
             .ToListAsync(ct);
@@ -59,18 +54,21 @@ public static class CorporateTaxCalculationService
                 l.AccountId,
                 l.Debit,
                 l.Credit,
-                l.FiscalOverrideCategory
+                l.FiscalOverrideCategory,
+                l.JournalEntry!.SourceType
             })
             .ToListAsync(ct);
 
-        var accById = accounts.ToDictionary(a => a.Id);
         var lineByAcc = lines.GroupBy(l => l.AccountId).ToDictionary(g => g.Key, g => g.ToList());
 
-        decimal turnover = 0m, finalTurnover = 0m, nonFinalTurnover = 0m, commercialProfit = 0m;
+        decimal turnover = 0m, finalTurnover = 0m, nonFinalTurnover = 0m, art31EGrossTurnover = 0m, commercialProfit = 0m;
         decimal autoPos = 0m, autoNeg = 0m;
         var reconciliations = new List<FiscalReconciliationAccountLineDto>();
 
-        foreach (var acc in accounts.Where(a => a.AccountType!.ReportPosition == ReportPosition.IncomeStatement))
+        // Exclude IncomeTaxExpense (e.g., 911 Beban PPh Badan) from CommercialProfitBeforeTax per SPT 1771 Lampiran I.
+        foreach (var acc in accounts.Where(a =>
+            a.AccountType!.ReportPosition == ReportPosition.IncomeStatement
+            && a.AccountType.ReportSection != ReportSection.IncomeTaxExpense))
         {
             if (!lineByAcc.TryGetValue(acc.Id, out var accLines)) continue;
             var sec = acc.AccountType!.ReportSection;
@@ -84,6 +82,18 @@ public static class CorporateTaxCalculationService
                 comTotal += amt;
                 var fc = l.FiscalOverrideCategory ?? acc.FiscalCategory;
 
+                if (sec == ReportSection.OperatingRevenue)
+                {
+                    turnover += amt;
+                    if (fc == FiscalCategory.FinalTax) finalTurnover += amt;
+                    else if (fc != FiscalCategory.NonTaxable) nonFinalTurnover += amt;
+                    if (fc != FiscalCategory.NonTaxable) art31EGrossTurnover += amt;
+                }
+                else if (sec == ReportSection.OtherIncome && fc != FiscalCategory.NonTaxable)
+                {
+                    art31EGrossTurnover += amt;
+                }
+
                 if (isRevSide)
                 {
                     if (fc is FiscalCategory.FinalTax or FiscalCategory.NonTaxable) neg += amt;
@@ -95,14 +105,7 @@ public static class CorporateTaxCalculationService
                 }
             }
 
-            if (comTotal == 0m) continue;
-
-            if (sec == ReportSection.OperatingRevenue)
-            {
-                turnover += comTotal;
-                if (acc.FiscalCategory == FiscalCategory.FinalTax) finalTurnover += comTotal;
-                else nonFinalTurnover += comTotal;
-            }
+            if (comTotal == 0m && pos == 0m && neg == 0m) continue;
 
             commercialProfit += isRevSide ? comTotal : -comTotal;
             autoPos += pos;
@@ -110,43 +113,50 @@ public static class CorporateTaxCalculationService
 
             var fiscalAmt = isRevSide ? (comTotal - neg) : (comTotal - pos);
             var effectiveFc = accLines.Select(x => x.FiscalOverrideCategory).FirstOrDefault(x => x.HasValue) ?? acc.FiscalCategory;
-            var reasonCode = effectiveFc switch
-            {
-                FiscalCategory.FinalTax => isRevSide ? "Koreksi Negatif PPh Final 4(2)" : "Koreksi Positif Biaya Terkait Penghasilan Final",
-                FiscalCategory.NonTaxable => "Bukan Objek Pajak (Pasal 4 ayat 3)",
-                FiscalCategory.NonDeductible100 => "Koreksi Positif +100% (Pasal 9 UU PPh)",
-                FiscalCategory.NonDeductible50 => "Koreksi Positif +50% (KEP-220/PJ./2002)",
-                _ => "Fiskal Normal (Deductible)"
-            };
+            var (reasonCode, reasonZh) = ExportLocalizationHelper.FiscalReasonPair(effectiveFc, sec);
 
             reconciliations.Add(new FiscalReconciliationAccountLineDto(
-                acc.Id, acc.Code, acc.NameId, acc.NameZh, sec, effectiveFc, comTotal, pos, neg, fiscalAmt, reasonCode));
+                acc.Id, acc.Code, acc.NameId, acc.NameZh, sec, effectiveFc, comTotal, pos, neg, fiscalAmt, reasonCode, reasonZh));
         }
 
-        // Prepayments recorded in GL (e.g., 116-2, 116-3, 116-4)
+        // Prepayments recorded in GL (any TAX_PREPAID account, excluding OpeningBalance rollover lines)
         decimal ledger22 = 0m, ledger23 = 0m, ledger25 = 0m;
-        foreach (var acc in accounts.Where(a => a.AccountType!.Code == "TAX_PREPAID" && a.Code.StartsWith("116-")))
+        foreach (var acc in accounts.Where(a => a.AccountType!.Code == "TAX_PREPAID"))
         {
             if (!lineByAcc.TryGetValue(acc.Id, out var accLines)) continue;
-            var net = accLines.Sum(l => l.Debit - l.Credit);
-            if (acc.Code == "116-2" || acc.NameId.Contains("22")) ledger22 += net;
-            else if (acc.Code == "116-3" || acc.NameId.Contains("23")) ledger23 += net;
-            else if (acc.Code == "116-4" || acc.NameId.Contains("25")) ledger25 += net;
+            var net = accLines.Where(l => l.SourceType != JournalSourceType.OpeningBalance).Sum(l => l.Debit - l.Credit);
+            if (net == 0m) continue;
+            switch (CorporateTaxRegimeHelper.DetectPrepaidPphArticle(acc))
+            {
+                case 22: ledger22 += net; break;
+                case 23: ledger23 += net; break;
+                case 25: ledger25 += net; break;
+            }
         }
 
-        var ws = await db.AnnualTaxWorksheets.AsNoTracking().FirstOrDefaultAsync(w => w.TaxYear == taxYear, ct);
-        var manualAdjustments = new List<ManualFiscalAdjustmentDto>();
-        if (ws != null && !string.IsNullOrWhiteSpace(ws.ManualAdjustmentsJson))
-        {
-            manualAdjustments = JsonSerializer.Deserialize<List<ManualFiscalAdjustmentDto>>(ws.ManualAdjustmentsJson) ?? [];
-        }
+        var manualAdjustments = existingWs != null && !string.IsNullOrWhiteSpace(existingWs.ManualAdjustmentsJson)
+            ? JsonSerializer.Deserialize<List<ManualFiscalAdjustmentDto>>(existingWs.ManualAdjustmentsJson) ?? []
+            : [];
 
         var totalPos = autoPos + manualAdjustments.Sum(m => m.PositiveCorrection);
         var totalNeg = autoNeg + manualAdjustments.Sum(m => m.NegativeCorrection);
         var fiscalNetIncome = commercialProfit + totalPos - totalNeg;
 
-        // 5-Year Fiscal Loss Compensation (FIFO)
+        var roundUnit = pphUmumRule?.PkpRoundingUnit ?? 1000m;
+        var stdRate = pphUmumRule?.StandardRatePercent ?? 22m;
+        var facDiscount = pphUmumRule?.FacilityDiscountPercent ?? 50m;
+        var facRate = stdRate * (100m - facDiscount) / 100m;
+        var smallLimit = pphUmumRule?.SmallTurnoverLimit ?? 4_800_000_000m;
+        var capLimit = pphUmumRule?.FacilityTurnoverCap ?? 50_000_000_000m;
+        var umkmRatePercent = umkmRule?.StandardRatePercent ?? 0.5m;
+
+        var regimeRes = CorporateTaxRegimeHelper.ResolveEffectiveRegime(
+            company, taxYear, art31EGrossTurnover, smallLimit, pphUmumRule, umkmRule);
+        var effectiveRegime = regimeRes.EffectiveRegime;
+
+        // 5-Year Fiscal Loss Compensation (FIFO) accounting for prior closed-year utilizations
         var lossRows = await db.TaxLossCarryforwards
+            .Include(l => l.Utilizations)
             .Where(l => l.LossYear < taxYear && l.ExpiresInYear >= taxYear)
             .OrderBy(l => l.LossYear)
             .AsNoTracking()
@@ -158,95 +168,67 @@ public static class CorporateTaxCalculationService
 
         foreach (var lr in lossRows)
         {
-            var available = Math.Max(0m, lr.InitialLossAmount - lr.UsedAmountPriorYears);
-            var used = company.TaxRegime == TaxRegime.UmkmFinalPp55 ? 0m : Math.Min(available, remainingFiscalIncome);
+            var priorUtilized = lr.UsedAmountPriorYears + lr.Utilizations.Where(u => u.TaxYear < taxYear).Sum(u => u.UsedAmount);
+            var available = Math.Max(0m, lr.InitialLossAmount - priorUtilized);
+            var used = effectiveRegime == TaxRegime.UmkmFinalPp55 ? 0m : Math.Min(available, remainingFiscalIncome);
             remainingFiscalIncome -= used;
             totalLossCompensated += used;
-            lossUsages.Add(new LossCompensationUsageDto(lr.LossYear, lr.ExpiresInYear, available, used, available - used));
+            lossUsages.Add(new LossCompensationUsageDto(lr.LossYear, lr.ExpiresInYear, available, used, available - used, lr.Id));
         }
 
-        var roundUnit = pphUmumRule?.PkpRoundingUnit ?? 1000m;
         var pkpRounded = remainingFiscalIncome <= 0m
             ? 0m
             : Math.Floor(remainingFiscalIncome / roundUnit) * roundUnit;
 
-        var stdRate = pphUmumRule?.StandardRatePercent ?? 22m;
-        var facDiscount = pphUmumRule?.FacilityDiscountPercent ?? 50m;
-        var facRate = stdRate * (100m - facDiscount) / 100m;
-        var smallLimit = pphUmumRule?.SmallTurnoverLimit ?? 4_800_000_000m;
-        var capLimit = pphUmumRule?.FacilityTurnoverCap ?? 50_000_000_000m;
-
         decimal facPkp = 0m, nonFacPkp = pkpRounded, corporateTax = 0m, umkmEstimate = 0m;
-        string appliedRef = pphUmumRule?.RegulationRef ?? "UU HPP (Pasal 17 & Pasal 31E)";
-
-        if (company.TaxRegime == TaxRegime.UmkmFinalPp55)
+        if (effectiveRegime == TaxRegime.UmkmFinalPp55)
         {
-            var umkmRate = (umkmRule?.StandardRatePercent ?? 0.5m) / 100m;
-            umkmEstimate = Math.Round(turnover * umkmRate, 2, MidpointRounding.AwayFromZero);
-            appliedRef = umkmRule?.RegulationRef ?? "PP No. 55 Tahun 2022";
+            umkmEstimate = Math.Round(Math.Max(0m, nonFinalTurnover) * (umkmRatePercent / 100m), 2, MidpointRounding.AwayFromZero);
             facPkp = 0m;
             nonFacPkp = 0m;
         }
         else if (pkpRounded > 0m)
         {
-            if (turnover <= smallLimit)
+            if (art31EGrossTurnover <= smallLimit)
             {
                 facPkp = pkpRounded;
                 nonFacPkp = 0m;
             }
-            else if (turnover <= capLimit)
+            else if (art31EGrossTurnover <= capLimit && art31EGrossTurnover > 0m)
             {
-                facPkp = Math.Round((smallLimit / turnover) * pkpRounded, 0, MidpointRounding.AwayFromZero);
+                facPkp = Math.Round((smallLimit / art31EGrossTurnover) * pkpRounded, 0, MidpointRounding.AwayFromZero);
                 nonFacPkp = Math.Max(0m, pkpRounded - facPkp);
             }
 
             corporateTax = Math.Round(facPkp * (facRate / 100m) + nonFacPkp * (stdRate / 100m), 2, MidpointRounding.AwayFromZero);
         }
 
-        var cr22 = ws?.CreditPph22 ?? ledger22;
-        var cr23 = ws?.CreditPph23 ?? ledger23;
-        var cr24 = ws?.CreditPph24 ?? 0m;
-        var cr25 = ws?.CreditPph25 ?? ledger25;
+        var cr22 = existingWs?.CreditPph22 ?? ledger22;
+        var cr23 = existingWs?.CreditPph23 ?? ledger23;
+        var cr24 = existingWs?.CreditPph24 ?? 0m;
+        var cr25 = existingWs?.CreditPph25 ?? ledger25;
         var totalCredits = cr22 + cr23 + cr24 + cr25;
-        var settlement = corporateTax - totalCredits;
-        var status = settlement > 0m ? "KurangBayar_PPh29" : settlement < 0m ? "LebihBayar_PPh28A" : "Nihil";
 
-        var basePph25Next = Math.Max(0m, corporateTax - cr22 - cr23 - cr24);
-        var estMonthlyPph25 = Math.Round(basePph25Next / 12m, 2, MidpointRounding.AwayFromZero);
+        var settlement = effectiveRegime == TaxRegime.UmkmFinalPp55
+            ? (totalCredits > 0m ? -totalCredits : 0m)
+            : corporateTax - totalCredits;
+        var status = effectiveRegime == TaxRegime.UmkmFinalPp55
+            ? (totalCredits > 0m ? "LebihBayar_PPh28A" : "Final_UMKM_PP55")
+            : (settlement > 0m ? "KurangBayar_PPh29" : settlement < 0m ? "LebihBayar_PPh28A" : "Nihil");
+
+        var estMonthlyPph25 = effectiveRegime == TaxRegime.UmkmFinalPp55
+            ? 0m
+            : Math.Round(Math.Max(0m, corporateTax - cr22 - cr23 - cr24) / 12m, 2, MidpointRounding.AwayFromZero);
 
         return new CorporateTaxComputationDto(
-            taxYear,
-            company.TaxRegime,
-            appliedRef,
-            turnover,
-            finalTurnover,
-            nonFinalTurnover,
-            commercialProfit,
-            reconciliations,
-            manualAdjustments,
-            totalPos,
-            totalNeg,
-            fiscalNetIncome,
-            lossUsages,
-            totalLossCompensated,
-            pkpRounded,
-            facPkp,
-            nonFacPkp,
-            stdRate,
-            facRate,
-            corporateTax,
-            umkmEstimate,
-            ledger22,
-            ledger23,
-            ledger25,
-            cr22,
-            cr23,
-            cr24,
-            cr25,
-            totalCredits,
-            settlement,
-            status,
-            estMonthlyPph25,
-            ws?.Notes);
+            taxYear, effectiveRegime, regimeRes.AppliedRegulationRef,
+            turnover, finalTurnover, nonFinalTurnover, commercialProfit,
+            reconciliations, manualAdjustments, totalPos, totalNeg, fiscalNetIncome,
+            lossUsages, totalLossCompensated, pkpRounded, facPkp, nonFacPkp,
+            stdRate, facRate, corporateTax, umkmEstimate,
+            ledger22, ledger23, ledger25, cr22, cr23, cr24, cr25, totalCredits,
+            settlement, status, estMonthlyPph25, existingWs?.Notes,
+            roundUnit, smallLimit, capLimit, umkmRatePercent, art31EGrossTurnover,
+            regimeRes.UmkmExpiredWarning, regimeRes.RegimeStatusNoteId, regimeRes.RegimeStatusNoteZh);
     }
 }

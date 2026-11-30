@@ -15,6 +15,8 @@ public sealed class FixedAsset
     public DateOnly AcquisitionDate { get; set; }
     public decimal AcquisitionCost { get; set; }
     public decimal SalvageValue { get; set; }
+    public decimal InitialAccumulatedDepreciation { get; set; }
+    public int InitialDepreciatedMonths { get; set; }
     public Guid AssetAccountId { get; set; }
     public Guid AccumDepAccountId { get; set; }
     public Guid DepExpenseAccountId { get; set; }

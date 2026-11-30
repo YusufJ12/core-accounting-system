@@ -27,6 +27,13 @@ export function UserProfileMenu({ user, language, isSupervisor, isExternalClient
 
   useEffect(() => {
     if (!open) return;
+    if (typeof HTMLElement !== "undefined" && !("focusGroup" in HTMLElement.prototype)) {
+      const list = menuListRef.current;
+      if (list) {
+        list.setAttribute("role", "menu");
+        list.querySelectorAll<HTMLButtonElement>("button").forEach((btn) => btn.setAttribute("role", "menuitem"));
+      }
+    }
     const onDocMouseDown = (e: MouseEvent) => {
       if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) {
         setOpen(false);

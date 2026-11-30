@@ -28,7 +28,8 @@ public sealed record FiscalReconciliationAccountLineDto(
     decimal PositiveCorrection,
     decimal NegativeCorrection,
     decimal FiscalAmount,
-    string ReasonCode);
+    string ReasonCode,
+    string ReasonZh = "");
 
 public sealed record ManualFiscalAdjustmentDto(
     string Id,
@@ -42,7 +43,8 @@ public sealed record LossCompensationUsageDto(
     int ExpiresInYear,
     decimal AvailableAmount,
     decimal UsedThisYear,
-    decimal RemainingAfter);
+    decimal RemainingAfter,
+    Guid TaxLossCarryforwardId = default);
 
 public sealed record CorporateTaxComputationDto(
     int TaxYear,
@@ -77,7 +79,15 @@ public sealed record CorporateTaxComputationDto(
     decimal UnderOrOverPaymentAmount,
     string SettlementStatus,
     decimal EstimatedNextYearMonthlyPph25,
-    string? Notes);
+    string? Notes,
+    decimal PkpRoundingUnit = 1000m,
+    decimal SmallTurnoverLimit = 4_800_000_000m,
+    decimal FacilityTurnoverCap = 50_000_000_000m,
+    decimal UmkmRatePercent = 0.5m,
+    decimal Art31EGrossTurnover = 0m,
+    string? UmkmExpiredWarning = null,
+    string? RegimeStatusNoteId = null,
+    string? RegimeStatusNoteZh = null);
 
 public sealed record SaveAnnualTaxWorksheetRequest(
     IReadOnlyList<ManualFiscalAdjustmentDto> ManualAdjustments,

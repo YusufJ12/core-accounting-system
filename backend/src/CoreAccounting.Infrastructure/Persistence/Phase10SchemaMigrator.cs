@@ -16,14 +16,6 @@ public static class Phase10SchemaMigrator
             ALTER TABLE system_settings ADD COLUMN IF NOT EXISTS show_pdf_addresses boolean NOT NULL DEFAULT true;
             ALTER TABLE system_settings ADD COLUMN IF NOT EXISTS show_pdf_signature_block boolean NOT NULL DEFAULT true;
             ALTER TABLE system_settings ADD COLUMN IF NOT EXISTS idle_timeout_minutes int NOT NULL DEFAULT 30;
-
-            UPDATE companies
-            SET city = 'Jakarta', signatory_name = 'Hendra Kusuma', signatory_title_id = 'Direktur Utama', signatory_title_zh = '总经理'
-            WHERE code = 'CKP' AND signatory_name = '';
-
-            UPDATE companies
-            SET city = 'Bekasi', signatory_name = 'Bambang Suryono', signatory_title_id = 'Direktur Utama', signatory_title_zh = '总经理'
-            WHERE code = 'SBM' AND signatory_name = '';
             """;
 
         await db.Database.ExecuteSqlRawAsync(sql, ct);

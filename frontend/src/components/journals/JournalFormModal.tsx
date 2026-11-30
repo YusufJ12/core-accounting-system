@@ -24,6 +24,7 @@ interface Props {
   companyId: string;
   fiscalYear: number;
   language: Language;
+  isInternal?: boolean;
   accounts: AccountDto[];
   projects: CompanyProjectDto[];
   onClose: () => void;
@@ -37,19 +38,39 @@ const newEmptyLine = (seed: number): JournalLineDraft => ({
   description: "",
   debit: "",
   credit: "",
+  fiscalOverrideCategory: "",
 });
+
+function draftHasContent(referenceNo?: string, description?: string, lines?: JournalLineDraft[]): boolean {
+  return (
+    Boolean(referenceNo?.trim()) ||
+    Boolean(description?.trim()) ||
+    Boolean(
+      lines?.some(
+        (l) =>
+          Boolean(l.accountId) ||
+          Boolean(l.projectId) ||
+          Boolean(l.description?.trim()) ||
+          Boolean(l.debit?.trim()) ||
+          Boolean(l.credit?.trim())
+      )
+    )
+  );
+}
 
 function readCachedDraft(draftKey: string): CachedJournalDraft | null {
   if (typeof window === "undefined") return null;
   try {
     const raw = localStorage.getItem(draftKey);
-    return raw ? (JSON.parse(raw) as CachedJournalDraft) : null;
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as CachedJournalDraft;
+    return draftHasContent(parsed.referenceNo, parsed.description, parsed.lines) ? parsed : null;
   } catch {
     return null;
   }
 }
 
-export function JournalFormModal({ open, editing, companyId, fiscalYear, language, accounts, projects, onClose, onSaved }: Props) {
+export function JournalFormModal({ open, editing, companyId, fiscalYear, language, isInternal = false, accounts, projects, onClose, onSaved }: Props) {
   const t = getDictionary(language);
   const { showToast } = useToast();
   const draftKey = `coreacc_jvdraft_${companyId}`;
@@ -63,6 +84,7 @@ export function JournalFormModal({ open, editing, companyId, fiscalYear, languag
       return editing.lines.map((l) => ({
         key: l.id, accountId: l.accountId, projectId: l.projectId ?? "", description: l.description,
         debit: numberToIdrInput(l.debit), credit: numberToIdrInput(l.credit),
+        fiscalOverrideCategory: l.fiscalOverrideCategory ?? "",
       }));
     }
     return initialCache?.lines && initialCache.lines.length >= 2 ? initialCache.lines : [newEmptyLine(1), newEmptyLine(2)];
@@ -74,7 +96,11 @@ export function JournalFormModal({ open, editing, companyId, fiscalYear, languag
 
   useEffect(() => {
     if (!open || editing) return;
-    localStorage.setItem(draftKey, JSON.stringify({ entryDate, referenceNo, description, lines }));
+    if (draftHasContent(referenceNo, description, lines)) {
+      localStorage.setItem(draftKey, JSON.stringify({ entryDate, referenceNo, description, lines }));
+    } else {
+      localStorage.removeItem(draftKey);
+    }
   }, [open, editing, draftKey, entryDate, referenceNo, description, lines]);
 
   const totals = useMemo(() => {
@@ -103,11 +129,21 @@ export function JournalFormModal({ open, editing, companyId, fiscalYear, languag
   const handleSave = useCallback(
     async (submitForPosting: boolean) => {
       if (submitting) return;
+      const hasMissingAccountLine = lines.some(
+        (l) => !l.accountId && (parseAmountInput(l.debit) > 0 || parseAmountInput(l.credit) > 0)
+      );
+      if (hasMissingAccountLine) {
+        setError(t.auditUx.jvMissingAccountErr);
+        showToast(t.auditUx.jvMissingAccountErr, "error");
+        return;
+      }
+
       const validLines = lines
         .filter((l) => l.accountId && (parseAmountInput(l.debit) > 0 || parseAmountInput(l.credit) > 0))
         .map((l) => ({
           accountId: l.accountId, projectId: l.projectId || null, description: l.description || description,
-          debit: parseAmountInput(l.debit), credit: parseAmountInput(l.credit), fiscalOverrideCategory: null,
+          debit: parseAmountInput(l.debit), credit: parseAmountInput(l.credit),
+          fiscalOverrideCategory: isInternal ? (l.fiscalOverrideCategory || null) : null,
         }));
 
       if (submitForPosting) {
@@ -142,7 +178,7 @@ export function JournalFormModal({ open, editing, companyId, fiscalYear, languag
         setSubmitting(false);
       }
     },
-    [submitting, lines, totals.debit, totals.diff, entryDate, referenceNo, description, editing, companyId, draftKey, showToast, t.ux, t.auditUx, onSaved, onClose]
+    [submitting, lines, totals.debit, totals.diff, entryDate, referenceNo, description, isInternal, editing, companyId, draftKey, showToast, t.ux, t.auditUx, onSaved, onClose]
   );
 
   const handleDiscardDraft = () => {
@@ -189,10 +225,12 @@ export function JournalFormModal({ open, editing, companyId, fiscalYear, languag
     >
       <form id="jv-form" onKeyDown={handleFormKeyDown} onSubmit={(e) => { e.preventDefault(); void handleSave(true); }} className="space-y-3">
         {restoredFromCache && (
-          <div className="p-2 rounded-md bg-blue-50 border border-blue-200 text-[#1e3a8a] flex items-center justify-between gap-2">
-            <span>{t.journals.localDraftRestored}</span>
-            <button type="button" onClick={handleDiscardDraft} className="px-2 py-0.5 rounded border border-blue-300 bg-white text-[11px] font-medium hover:bg-blue-100">{t.ux.discardDraft}</button>
-          </div>
+          <AlertBanner tone="info">
+            <div className="flex flex-wrap items-center justify-between gap-2 w-full">
+              <span>{t.journals.localDraftRestored}</span>
+              <button type="button" onClick={handleDiscardDraft} className="px-2 py-0.5 rounded border border-[#bfdbfe] bg-white text-[11px] font-medium hover:bg-[#eff6ff]">{t.ux.discardDraft}</button>
+            </div>
+          </AlertBanner>
         )}
         {error && <AlertBanner tone="error">{error}</AlertBanner>}
 
@@ -211,7 +249,7 @@ export function JournalFormModal({ open, editing, companyId, fiscalYear, languag
           </div>
         </div>
 
-        <JournalLinesGrid lines={lines} accounts={accounts} projects={projects} language={language} onLineEnter={handleLineEnter} onChangeLines={setLines} />
+        <JournalLinesGrid lines={lines} accounts={accounts} projects={projects} language={language} isInternal={isInternal} onLineEnter={handleLineEnter} onChangeLines={setLines} />
 
         <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
           <div className="flex flex-wrap items-center gap-2">

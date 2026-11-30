@@ -70,8 +70,9 @@ export default function UsersPage() {
 
   const getRoleBadgeLabel = (u: UserSummaryDto) => {
     if (u.originType === "ExternalClient") return t.roles.ExternalClient;
-    if (u.systemRole === "FirmOwner" || u.systemRole === "FirmSupervisor") return t.roles.FirmSupervisor;
-    return t.roles.FirmAccountant;
+    if (u.systemRole === "FirmOwner") return t.roles.FirmOwner;
+    if (u.systemRole === "FirmSupervisor") return t.roles.FirmSupervisor;
+    return t.roles.FirmStaff;
   };
 
   return (
@@ -131,7 +132,14 @@ export default function UsersPage() {
                             <div className="inline-flex items-center gap-2">
                               <UserAvatar fullName={u.fullName} avatarDataUrl={u.avatarDataUrl} size="sm" />
                               <div>
-                                <div>{u.fullName}</div>
+                                <div className="inline-flex flex-wrap items-center gap-1.5">
+                                  <span>{u.fullName}</span>
+                                  {!u.isActive && (
+                                    <span className="px-1.5 py-0.5 rounded bg-slate-200 text-[#475569] text-[10px] font-semibold">
+                                      {t.crud.inactiveBadge}
+                                    </span>
+                                  )}
+                                </div>
                                 {u.username && <div className="text-[11px] font-mono-num text-[#1e3a8a]">@{u.username}</div>}
                               </div>
                             </div>

@@ -17,11 +17,7 @@ public static class OpeningBalanceEndpoints
         group.MapGet("/", async (ITenantContext tenantContext, CoreAccountingDbContext db, CancellationToken ct) =>
         {
             var companyId = tenantContext.CompanyId!.Value;
-            tenantContext.SetBypassRls(true);
-            await db.Database.CloseConnectionAsync();
             var company = await db.Companies.AsNoTracking().FirstAsync(c => c.Id == companyId, ct);
-            tenantContext.SetCompany(companyId);
-            await db.Database.CloseConnectionAsync();
 
             var bsAccounts = await db.Accounts
                 .Include(a => a.AccountType)
@@ -65,11 +61,7 @@ public static class OpeningBalanceEndpoints
                 db, currentUser.UserId, currentUser.IsInternalSupervisor, companyId, ct);
             if (!JournalAccountingService.CanMutateTransactions(role)) return Results.Forbid();
 
-            tenantContext.SetBypassRls(true);
-            await db.Database.CloseConnectionAsync();
             var company = await db.Companies.AsNoTracking().FirstAsync(c => c.Id == companyId, ct);
-            tenantContext.SetCompany(companyId);
-            await db.Database.CloseConnectionAsync();
 
             var periodErr = await JournalAccountingService.CheckPeriodOpenAsync(db, companyId, company.OpeningBalanceDate, ct);
             if (periodErr != null) return Results.BadRequest(new { message = periodErr });
@@ -98,12 +90,16 @@ public static class OpeningBalanceEndpoints
                 .Include(j => j.Lines)
                 .FirstOrDefaultAsync(j => j.SourceType == JournalSourceType.OpeningBalance && j.Status != JournalStatus.Rejected, ct);
 
+            if (entry is { Status: JournalStatus.Posted } && currentUser.OriginType == UserOriginType.ExternalClient)
+                return Results.Forbid();
+
             var isNew = entry is null;
             var entryId = entry?.Id ?? Guid.NewGuid();
             var (err, lines, totalDebit, totalCredit) = await JournalAccountingService.BuildValidatedLinesAsync(
                 db, companyId, entryId, nonZeroInputs, requireBalanced: req.SubmitForPosting, ct);
             if (err != null) return Results.BadRequest(new { message = err });
 
+            await using var tx = await db.Database.BeginTransactionAsync(ct);
             var now = DateTimeOffset.UtcNow;
             var targetStatus = req.SubmitForPosting
                 ? JournalAccountingService.ResolveSubmittedStatus(currentUser.OriginType, company.RequireClientReview)
@@ -112,7 +108,7 @@ public static class OpeningBalanceEndpoints
             if (isNew)
             {
                 var num = await JournalAccountingService.NextJournalNumberAsync(
-                    db, "OB", company.OpeningBalanceDate.Year, company.OpeningBalanceDate.Month, ct);
+                    db, "OB", company.OpeningBalanceDate.Year, company.OpeningBalanceDate.Month, ct, companyId);
                 entry = new JournalEntry
                 {
                     Id = entryId,
@@ -170,6 +166,7 @@ public static class OpeningBalanceEndpoints
             });
 
             await db.SaveChangesAsync(ct);
+            await tx.CommitAsync(ct);
             return Results.Ok(new { entry.Id, entry.JournalNumber, entry.Status, entry.TotalDebit, entry.TotalCredit });
         });
 
@@ -180,7 +177,7 @@ public static class OpeningBalanceEndpoints
 
             var accounts = await db.Accounts
                 .Include(a => a.AccountType)
-                .Where(a => !a.IsHeader && a.IsActive)
+                .Where(a => !a.IsHeader)
                 .OrderBy(a => a.Code)
                 .ToListAsync(ct);
 
@@ -198,10 +195,7 @@ public static class OpeningBalanceEndpoints
                     priorNetProfit += (s.Credit - s.Debit);
             }
 
-            var retainedAcc = accounts.FirstOrDefault(a =>
-                a.AccountType!.ReportSection == ReportSection.Equity &&
-                (a.Code == "312" || a.NameId.Contains("Laba Ditahan", StringComparison.OrdinalIgnoreCase)));
-            retainedAcc ??= accounts.FirstOrDefault(a => a.AccountType!.ReportSection == ReportSection.Equity);
+            var retainedAcc = FinancialReportEngine.FindRetainedEarningsAccount(accounts);
 
             var rows = new List<RolloverPreviewRowDto>();
             foreach (var acc in accounts.Where(a => a.AccountType!.ReportPosition == ReportPosition.BalanceSheet))
@@ -221,6 +215,19 @@ public static class OpeningBalanceEndpoints
                     net > 0m ? net : 0m,
                     net < 0m ? Math.Abs(net) : 0m,
                     isRetained));
+            }
+
+            if (retainedAcc is null && priorNetProfit != 0m)
+            {
+                rows.Add(new RolloverPreviewRowDto(
+                    Guid.Empty,
+                    "312*",
+                    "Laba Ditahan Akumulasi (Buat Akun 312)",
+                    "累计留存收益（请先建立312科目）",
+                    NormalBalance.Credit,
+                    priorNetProfit < 0m ? Math.Abs(priorNetProfit) : 0m,
+                    priorNetProfit > 0m ? priorNetProfit : 0m,
+                    true));
             }
 
             return Results.Ok(new RolloverPreviewDto(

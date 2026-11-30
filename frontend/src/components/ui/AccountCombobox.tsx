@@ -150,10 +150,10 @@ export function AccountCombobox({
             setActiveIdx(0);
           }}
           onKeyDown={handleKeyDown}
-          className={`w-full ${heightCls} pl-2 pr-11 text-xs border border-[#cbd5e1] bg-white text-[#0f172a] truncate disabled:bg-[#f8fafc] disabled:text-[#64748b]`}
+          className={`w-full ${heightCls} pl-2 ${allowEmpty && value && !disabled ? "pr-11" : "pr-7"} text-xs border border-[#cbd5e1] bg-white text-[#0f172a] truncate disabled:bg-[#f8fafc] disabled:text-[#64748b]`}
         />
         <div className="absolute right-1 flex items-center gap-0.5">
-          {value && !disabled && (
+          {allowEmpty && value && !disabled && (
             <button
               type="button"
               tabIndex={-1}

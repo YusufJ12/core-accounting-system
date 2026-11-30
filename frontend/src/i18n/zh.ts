@@ -9,6 +9,8 @@ import { phase10ZhDict } from "./phase10Zh";
 import { phase11ZhDict } from "./phase11Zh";
 import { phase12ZhDict } from "./phase12Zh";
 import { phase14ZhDict } from "./phase14Zh";
+import { phase26ZhDict } from "./phase26Zh";
+import { phase27ZhDict } from "./phase27Zh";
 
 export const zhDict = {
   appName: "CoreAccounting",
@@ -45,7 +47,9 @@ export const zhDict = {
   roles: {
     InternalFirm: "事务所内部",
     ExternalClient: "客户企业外部",
+    FirmOwner: "事务所合伙人",
     FirmSupervisor: "事务所主管",
+    FirmStaff: "事务所会计",
     FirmAccountant: "事务所会计",
     ClientInput: "客户录入员",
     ClientViewer: "客户董事 / 只读",
@@ -70,7 +74,7 @@ export const zhDict = {
     clientDesc: "您的账号权限已严格锁定于以下所属企业。",
     addCompany: "新增客户企业",
     code: "代码",
-    name: "企业名称（印尼语）",
+    name: "企业名称",
     nameZh: "企业中文名称",
     npwp: "税号 (NPWP)",
     industry: "行业类型",
@@ -230,6 +234,8 @@ export const zhDict = {
   ...phase11ZhDict,
   ...phase12ZhDict,
   ...phase14ZhDict,
+  ...phase26ZhDict,
+  ...phase27ZhDict,
   common: {
     loading: "正在加载数据...",
     forbidden: "您没有权限访问此页面。",

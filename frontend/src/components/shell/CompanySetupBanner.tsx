@@ -35,8 +35,8 @@ export function CompanySetupBanner({ company, language }: Props) {
 
   const hasAccounts = company.accountsCount > 0;
   const hasOpening = company.hasOpeningBalance;
-  const hasJournals = company.postedJournalsCount > 0 || company.pendingReviewCount > 0;
-  const isComplete = hasAccounts && (hasOpening || hasJournals);
+  const hasJournals = company.postedJournalsCount > 0;
+  const isComplete = hasAccounts && hasOpening && hasJournals;
 
   if (isComplete || (hidden && hasAccounts)) return null;
 

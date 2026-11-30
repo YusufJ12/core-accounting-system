@@ -53,7 +53,7 @@ public class Phase9DocumentPrintExportImportTests(WebApplicationFactory<Program>
         using (var ms = new MemoryStream(await ws10Res.Content.ReadAsByteArrayAsync()))
         using (var wb = new XLWorkbook(ms))
         {
-            var ws = wb.Worksheet("NeracaLajur10");
+            var ws = wb.Worksheet("十栏工作底稿");
             Assert.Equal("期初借方", ws.Cell(4, 3).GetString());
         }
 

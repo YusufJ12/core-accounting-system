@@ -63,6 +63,9 @@ export function FixedAssetFormDialog({ open, editing, companyId, fiscalYear, lan
   const [allocation, setAllocation] = useState<AssetCostAllocation>(editing?.allocation ?? "GeneralAdmin");
   const [acqDate, setAcqDate] = useState(editing?.acquisitionDate ?? `${fiscalYear}-01-01`);
   const [acqCost, setAcqCost] = useState(editing ? numberToIdrInput(editing.acquisitionCost) : "");
+  const [salvageVal, setSalvageVal] = useState(editing?.salvageValue ? numberToIdrInput(editing.salvageValue) : "");
+  const [initAccum, setInitAccum] = useState(editing?.initialAccumulatedDepreciation ? numberToIdrInput(editing.initialAccumulatedDepreciation) : "");
+  const [initMonths, setInitMonths] = useState(String(editing?.initialDepreciatedMonths ?? 0));
   const [assetAccountId, setAssetAccountId] = useState(editing?.assetAccountId ?? assetAccs[0]?.id ?? "");
   const [accumDepAccountId, setAccumDepAccountId] = useState(editing?.accumDepAccountId ?? accumAccs[0]?.id ?? "");
   const [depExpenseAccountId, setDepExpenseAccountId] = useState(editing?.depExpenseAccountId ?? expAccs[0]?.id ?? "");
@@ -76,12 +79,12 @@ export function FixedAssetFormDialog({ open, editing, companyId, fiscalYear, lan
   const effectiveMethod: DepreciationMethod = isBuilding ? "StraightLine" : method;
 
   const syncControlAria = (el: HTMLInputElement | HTMLSelectElement, announce = false) => {
-    const invalid = el.matches(":user-invalid");
+    const invalid = !el.validity.valid && (el.matches(":user-invalid") || el.classList.contains("user-invalid-fallback"));
+    if (el.validity.valid) el.classList.remove("user-invalid-fallback");
     const errId = el.dataset.error;
     el.setAttribute("aria-invalid", invalid ? "true" : "false");
     if (errId) {
-      const hintId = el.dataset.hint;
-      const ids = [hintId, invalid ? errId : undefined].filter(Boolean).join(" ");
+      const ids = [el.dataset.hint, invalid ? errId : undefined].filter(Boolean).join(" ");
       if (ids) el.setAttribute("aria-describedby", ids);
       else el.removeAttribute("aria-describedby");
     }
@@ -96,13 +99,17 @@ export function FixedAssetFormDialog({ open, editing, companyId, fiscalYear, lan
     const form = formRef.current;
     if (form && !form.checkValidity()) {
       const firstInvalid = form.querySelector<HTMLElement>(":invalid");
-      form.querySelectorAll<HTMLInputElement | HTMLSelectElement>(".validated-input").forEach((el) => syncControlAria(el, false));
+      form.querySelectorAll<HTMLInputElement | HTMLSelectElement>(".validated-input").forEach((el) => {
+        if (!el.validity.valid) el.classList.add("user-invalid-fallback");
+        syncControlAria(el, false);
+      });
+      setError(t.polish.assetFormInvalidErr);
       firstInvalid?.focus();
       return;
     }
     const parsedCost = parseAmountInput(acqCost);
     if (parsedCost <= 0 || !assetAccountId || !accumDepAccountId || !depExpenseAccountId) {
-      setError(language === "zh" ? "请填写有效购置成本并选择完整的资产科目。" : "Isi nilai perolehan positif dan pilih seluruh akun aset tetap.");
+      setError(t.polish.assetCostAccErr);
       return;
     }
 
@@ -117,7 +124,9 @@ export function FixedAssetFormDialog({ open, editing, companyId, fiscalYear, lan
         allocation,
         acquisitionDate: acqDate,
         acquisitionCost: parsedCost,
-        salvageValue: editing?.salvageValue ?? 0,
+        salvageValue: parseAmountInput(salvageVal),
+        initialAccumulatedDepreciation: parseAmountInput(initAccum),
+        initialDepreciatedMonths: Math.max(0, Math.floor(Number(initMonths) || 0)),
         assetAccountId,
         accumDepAccountId,
         depExpenseAccountId,
@@ -149,7 +158,7 @@ export function FixedAssetFormDialog({ open, editing, companyId, fiscalYear, lan
       footer={
         <>
           <button type="button" onClick={onClose} className="h-9 px-3 rounded-md border border-[#cbd5e1] bg-white">{t.companies.cancel}</button>
-          <button type="submit" form="fixed-asset-form" disabled={saving} className="h-9 px-4 rounded-md bg-[#1e3a8a] text-white font-semibold disabled:opacity-50">{t.coa.save}</button>
+          <button type="submit" form="fixed-asset-form" disabled={saving} className="h-9 px-4 rounded-md bg-[#1e3a8a] text-white font-semibold disabled:opacity-50">{t.polish.saveBtn}</button>
         </>
       }
     >
@@ -161,26 +170,9 @@ export function FixedAssetFormDialog({ open, editing, companyId, fiscalYear, lan
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
           <div>
             <label htmlFor="fa-code" className="block font-medium mb-0.5">{t.fixedAssets.assetCode}</label>
-            <span id="fa-code-hint" className="block text-[11px] text-[#475569] mb-1">Format: FA-001</span>
-            <input
-              id="fa-code"
-              required
-              disabled={isEdit}
-              autoFocus={!isEdit}
-              pattern="[A-Za-z0-9-]{2,32}"
-              aria-invalid="false"
-              aria-describedby="fa-code-hint"
-              data-hint="fa-code-hint"
-              data-error="fa-code-err"
-              autoCorrect="off"
-              autoCapitalize="none"
-              spellCheck={false}
-              value={assetCode}
-              onChange={(e) => { setAssetCode(e.target.value); syncControlAria(e.currentTarget); }}
-              onBlur={(e) => syncControlAria(e.currentTarget, true)}
-              className="validated-input w-full h-9 px-2 border border-[#cbd5e1] rounded-md font-mono-num disabled:bg-[#f8fafc]"
-            />
-            <div id="fa-code-err" className="field-error-msg">Error: Kode aset minimal 2 karakter alfanumerik atau tanda hubung.</div>
+            <span id="fa-code-hint" className="block text-[11px] text-[#475569] mb-1">{t.polish.assetCodeHint}</span>
+            <input id="fa-code" required disabled={isEdit} autoFocus={!isEdit} pattern="[A-Za-z0-9-]{2,32}" aria-invalid="false" aria-describedby="fa-code-hint" data-hint="fa-code-hint" data-error="fa-code-err" autoCorrect="off" autoCapitalize="none" spellCheck={false} value={assetCode} onChange={(e) => { setAssetCode(e.target.value); syncControlAria(e.currentTarget); }} onBlur={(e) => syncControlAria(e.currentTarget, true)} className="validated-input w-full h-9 px-2 border border-[#cbd5e1] rounded-md font-mono-num disabled:bg-[#f8fafc]" />
+            <div id="fa-code-err" className="field-error-msg">{t.polish.assetCodeErr}</div>
           </div>
 
           <div>
@@ -196,23 +188,13 @@ export function FixedAssetFormDialog({ open, editing, companyId, fiscalYear, lan
           </div>
 
           <div className="lg:col-span-2">
-            <label htmlFor="fa-name-id" className="block font-medium mb-1">{t.coa.nameId}</label>
-            <input
-              id="fa-name-id"
-              required
-              autoFocus={isEdit}
-              aria-invalid="false"
-              data-error="fa-name-err"
-              value={nameId}
-              onChange={(e) => { setNameId(e.target.value); syncControlAria(e.currentTarget); }}
-              onBlur={(e) => syncControlAria(e.currentTarget, true)}
-              className="validated-input w-full h-9 px-2 border border-[#cbd5e1] rounded-md"
-            />
-            <div id="fa-name-err" className="field-error-msg">Error: Nama aset wajib diisi.</div>
+            <label htmlFor="fa-name-id" className="block font-medium mb-1">{t.polish.assetNameId}</label>
+            <input id="fa-name-id" required autoFocus={isEdit} aria-invalid="false" data-error="fa-name-err" value={nameId} onChange={(e) => { setNameId(e.target.value); syncControlAria(e.currentTarget); }} onBlur={(e) => syncControlAria(e.currentTarget, true)} className="validated-input w-full h-9 px-2 border border-[#cbd5e1] rounded-md" />
+            <div id="fa-name-err" className="field-error-msg">{t.polish.assetNameErr}</div>
           </div>
 
           <div>
-            <label htmlFor="fa-name-zh" className="block font-medium mb-1">{t.coa.nameZh}</label>
+            <label htmlFor="fa-name-zh" className="block font-medium mb-1">{t.polish.assetNameZh}</label>
             <input id="fa-name-zh" value={nameZh} onChange={(e) => setNameZh(e.target.value)} className="w-full h-9 px-2 border border-[#cbd5e1] rounded-md" />
           </div>
 
@@ -236,6 +218,22 @@ export function FixedAssetFormDialog({ open, editing, companyId, fiscalYear, lan
               <option value="GeneralAdmin">{t.fixedAssets.allocations.GeneralAdmin}</option>
               <option value="FactoryOverhead">{t.fixedAssets.allocations.FactoryOverhead}</option>
             </select>
+          </div>
+
+          <div>
+            <label htmlFor="fa-init-accum" className="block font-medium mb-1">{t.fixedAssets.initAccumDep}</label>
+            <AmountInput id="fa-init-accum" disabled={lockSchedule} value={initAccum} onChange={setInitAccum} placeholder="0" className="w-full h-9 px-2 border border-[#cbd5e1] rounded-md text-right font-mono-num bg-white disabled:bg-[#f8fafc]" />
+          </div>
+
+          <div>
+            <label htmlFor="fa-init-months" className="block font-medium mb-1">{t.fixedAssets.initDepMonths}</label>
+            <input id="fa-init-months" type="number" min={0} max={(selectedGroup?.usefulLifeYears ?? 20) * 12} disabled={lockSchedule} value={initMonths} onChange={(e) => setInitMonths(e.target.value)} className="w-full h-9 px-2 border border-[#cbd5e1] rounded-md text-right font-mono-num bg-white disabled:bg-[#f8fafc]" />
+          </div>
+
+          <div>
+            <label htmlFor="fa-salvage" className="block font-medium mb-1">{t.fixedAssets.salvageCommercial}</label>
+            <AmountInput id="fa-salvage" disabled={lockSchedule} value={salvageVal} onChange={setSalvageVal} placeholder="0" className="w-full h-9 px-2 border border-[#cbd5e1] rounded-md text-right font-mono-num bg-white disabled:bg-[#f8fafc]" />
+            <div className="text-[10px] text-[#64748b] mt-0.5">{t.fixedAssets.salvageCommercialHint}</div>
           </div>
 
           <div>

@@ -30,6 +30,7 @@ public sealed class CoreAccountingDbContext(DbContextOptions<CoreAccountingDbCon
     public DbSet<FixedAsset> FixedAssets => Set<FixedAsset>();
     public DbSet<AssetDepreciationEntry> AssetDepreciationEntries => Set<AssetDepreciationEntry>();
     public DbSet<TaxLossCarryforward> TaxLossCarryforwards => Set<TaxLossCarryforward>();
+    public DbSet<TaxLossUtilization> TaxLossUtilizations => Set<TaxLossUtilization>();
     public DbSet<AnnualTaxWorksheet> AnnualTaxWorksheets => Set<AnnualTaxWorksheet>();
     public DbSet<SystemSetting> SystemSettings => Set<SystemSetting>();
 
@@ -49,6 +50,9 @@ public sealed class CoreAccountingDbContext(DbContextOptions<CoreAccountingDbCon
             entity.Property(x => x.PreferredLanguage).HasColumnName("preferred_language").HasMaxLength(8).IsRequired();
             entity.Property(x => x.AvatarDataUrl).HasColumnName("avatar_data_url");
             entity.Property(x => x.IsActive).HasColumnName("is_active");
+            entity.Property(x => x.TokenVersion).HasColumnName("token_version");
+            entity.Property(x => x.FailedLoginCount).HasColumnName("failed_login_count");
+            entity.Property(x => x.LockoutUntil).HasColumnName("lockout_until");
             entity.Property(x => x.CreatedAt).HasColumnName("created_at");
             entity.Property(x => x.LastLoginAt).HasColumnName("last_login_at");
             entity.HasIndex(x => x.Username).IsUnique();

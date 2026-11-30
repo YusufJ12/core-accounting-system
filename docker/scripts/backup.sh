@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+umask 077
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 ENV_FILE="$ROOT_DIR/.env"
@@ -15,7 +16,11 @@ if [[ -f "$ENV_FILE" ]]; then
       if [[ "$val" =~ ^\"(.*)\"$ || "$val" =~ ^\'(.*)\'$ ]]; then
         val="${BASH_REMATCH[1]}"
       fi
-      export "$key=$val"
+      case "$key" in
+        POSTGRES_USER|POSTGRES_PASSWORD|POSTGRES_DB|BACKUP_DIR|RETENTION_DAYS)
+          export "$key=$val"
+          ;;
+      esac
     fi
   done < "$ENV_FILE"
 fi
@@ -32,6 +37,7 @@ if [[ "$(docker inspect -f '{{.State.Running}}' coreacc-postgres 2>/dev/null || 
 fi
 
 mkdir -p "$BACKUP_DIR"
+chmod 700 "$BACKUP_DIR"
 
 docker exec coreacc-postgres pg_dump -U "${POSTGRES_USER:-coreacc}" -Fc "${POSTGRES_DB:-core_accounting}" > "$TARGET_PATH"
 
@@ -42,6 +48,7 @@ if [[ ! -s "$TARGET_PATH" ]]; then
 fi
 
 gzip -f "$TARGET_PATH"
+chmod 600 "${TARGET_PATH}.gz"
 find "$BACKUP_DIR" -name "core_accounting_*.dump.gz" -type f -mtime +"$RETENTION_DAYS" -delete
 
-printf '[coreacc] Backup created: %s.gz\n' "$TARGET_PATH"
+printf '[coreacc] Backup created: %s.gz (mode 600)\n' "$TARGET_PATH"

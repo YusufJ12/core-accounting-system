@@ -73,6 +73,7 @@ export interface Worksheet10ReportDto {
   finalIncomeCredit: number;
   finalBalanceDebit: number;
   finalBalanceCredit: number;
+  isFrozenSnapshot?: boolean;
 }
 
 export interface ReportAccountLineDto {
@@ -111,6 +112,7 @@ export interface IncomeStatementReportDto {
   taxExpenseLines: ReportAccountLineDto[];
   totalTaxExpense: number;
   netProfit: number;
+  isFrozenSnapshot?: boolean;
 }
 
 export interface MonthlyMatrixRowDto {
@@ -134,6 +136,8 @@ export interface IncomeStatement12MonthDto {
   annualCogs: number;
   annualExpense: number;
   annualNetProfit: number;
+  monthlyOtherNetTotals?: number[];
+  annualOtherNet?: number;
 }
 
 export interface BalanceSheetReportDto {
@@ -157,6 +161,7 @@ export interface BalanceSheetReportDto {
   totalLiabilitiesAndEquity: number;
   difference: number;
   isBalanced: boolean;
+  isFrozenSnapshot?: boolean;
 }
 
 export interface InventoryAccountBalanceDto {
@@ -180,6 +185,7 @@ export interface InventoryClosingDto {
   cogsAccountId: string;
   cogsAccountCode: string;
   cogsAccountNameId: string;
+  cogsAccountNameZh?: string;
   openingBookValue: number;
   endingStockValue: number;
   adjustmentAmount: number;

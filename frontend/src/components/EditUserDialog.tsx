@@ -180,7 +180,7 @@ export function EditUserDialog({ targetUser, currentUserId, companies, language,
             <div>
               <label htmlFor={`eu-pass-${targetUser.id}`} className="block font-medium text-[#334155] mb-1">{t.settings.newPasswordOptional}</label>
               <div className="relative flex items-center">
-                <input id={`eu-pass-${targetUser.id}`} name="newPassword" type={showPass ? "text" : "password"} minLength={6} autoComplete="new-password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} className="w-full h-9 pl-2.5 pr-9 border border-[#cbd5e1] rounded-md" />
+                <input id={`eu-pass-${targetUser.id}`} name="newPassword" type={showPass ? "text" : "password"} minLength={8} autoComplete="new-password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} className="w-full h-9 pl-2.5 pr-9 border border-[#cbd5e1] rounded-md" />
                 <button type="button" aria-pressed={showPass} aria-label={showPass ? t.settings.hidePassword : t.settings.showPassword} onClick={() => setShowPass((v) => !v)} className="absolute right-1.5 p-1 text-[#475569] hover:text-[#0f172a] rounded">
                   {showPass ? <EyeOff className="w-4 h-4" aria-hidden="true" /> : <Eye className="w-4 h-4" aria-hidden="true" />}
                 </button>

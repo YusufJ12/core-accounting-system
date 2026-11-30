@@ -64,10 +64,10 @@ export function CompanySwitcherPopover({
 
   if (isExternalClient && companies.length === 1 && activeCompany) {
     return (
-      <div className="inline-flex items-center gap-1.5 h-8 px-2.5 bg-[#f8fafc] border border-[#e2e8f0] rounded-md text-xs font-medium text-[#0f172a] max-w-[260px]">
+      <div className="inline-flex items-center gap-1.5 h-8 px-2 bg-[#f8fafc] border border-[#e2e8f0] rounded-md text-xs font-medium text-[#0f172a] max-w-[116px] sm:max-w-[240px] min-w-0">
         <Building2 className="w-3.5 h-3.5 text-[#1e3a8a] shrink-0" aria-hidden="true" />
         <span className="font-mono-num text-[#1e3a8a] font-semibold shrink-0">{activeCompany.code}</span>
-        <span className="truncate">{displayName(activeCompany)}</span>
+        <span className="truncate hidden sm:inline">{displayName(activeCompany)}</span>
       </div>
     );
   }
@@ -124,7 +124,7 @@ export function CompanySwitcherPopover({
             window.setTimeout(() => searchRef.current?.focus(), 0);
           }
         }}
-        className={`h-8 inline-flex items-center justify-between gap-2 px-2.5 rounded-md border text-xs transition-colors max-w-[210px] sm:max-w-[290px] ${
+        className={`h-8 inline-flex items-center justify-between gap-1.5 sm:gap-2 px-2 sm:px-2.5 rounded-md border text-xs transition-colors max-w-[112px] sm:max-w-[230px] lg:max-w-[290px] min-w-0 ${
           open
             ? "border-[#1e3a8a] bg-[#eff6ff] text-[#0f172a]"
             : "border-[#cbd5e1] bg-white text-[#0f172a] hover:bg-[#f8fafc]"
@@ -135,7 +135,7 @@ export function CompanySwitcherPopover({
           <span className="font-mono-num font-semibold text-[#1e3a8a] shrink-0">
             {activeCompany?.code ?? "-"}
           </span>
-          <span className="truncate font-medium">
+          <span className="truncate font-medium hidden sm:inline">
             {activeCompany ? displayName(activeCompany) : t.nav.companySelector}
           </span>
         </span>
@@ -143,7 +143,7 @@ export function CompanySwitcherPopover({
       </button>
 
       {open && (
-        <div className="absolute left-0 top-full mt-1.5 w-80 sm:w-96 rounded-md border border-[#cbd5e1] bg-white shadow-lg z-50 overflow-hidden">
+        <div className="absolute left-0 top-full mt-1.5 w-80 sm:w-96 max-w-[calc(100vw-1.5rem)] rounded-md border border-[#cbd5e1] bg-white shadow-lg z-50 overflow-hidden">
           <div className="p-2 border-b border-[#e2e8f0] bg-[#f8fafc]">
             <div className="relative flex items-center">
               <Search className="w-3.5 h-3.5 text-[#64748b] absolute left-2.5 pointer-events-none" aria-hidden="true" />

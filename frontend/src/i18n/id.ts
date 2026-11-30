@@ -9,6 +9,8 @@ import { phase10IdDict } from "./phase10Id";
 import { phase11IdDict } from "./phase11Id";
 import { phase12IdDict } from "./phase12Id";
 import { phase14IdDict } from "./phase14Id";
+import { phase26IdDict } from "./phase26Id";
+import { phase27IdDict } from "./phase27Id";
 
 export const idDict = {
   appName: "CoreAccounting",
@@ -45,7 +47,9 @@ export const idDict = {
   roles: {
     InternalFirm: "Internal Konsultan",
     ExternalClient: "Eksternal Klien",
+    FirmOwner: "Pemilik KKP",
     FirmSupervisor: "Supervisor Konsultan",
+    FirmStaff: "Staf Akuntan",
     FirmAccountant: "Staf Akuntan",
     ClientInput: "Admin Input Klien",
     ClientViewer: "Direktur / Viewer Klien",
@@ -230,6 +234,8 @@ export const idDict = {
   ...phase11IdDict,
   ...phase12IdDict,
   ...phase14IdDict,
+  ...phase26IdDict,
+  ...phase27IdDict,
   common: {
     loading: "Memuat data...",
     forbidden: "Anda tidak memiliki izin untuk mengakses halaman ini.",

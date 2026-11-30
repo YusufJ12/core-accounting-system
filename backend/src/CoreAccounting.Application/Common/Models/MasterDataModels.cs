@@ -160,3 +160,50 @@ public sealed record CoaTemplateSummaryDto(
     string DescriptionZh,
     int ItemsCount
 );
+
+public sealed record CoaTemplateItemDto(
+    Guid Id,
+    string Code,
+    string? ParentCode,
+    string NameId,
+    string NameZh,
+    string AccountTypeCode,
+    bool IsHeader,
+    FiscalCategory FiscalCategory,
+    string? SptMappingCode,
+    int SortOrder
+);
+
+public sealed record CoaTemplateDetailDto(
+    Guid Id,
+    string Code,
+    string NameId,
+    string NameZh,
+    IndustryType IndustryType,
+    string DescriptionId,
+    string DescriptionZh,
+    bool IsSystem,
+    IReadOnlyList<CoaTemplateItemDto> Items
+);
+
+public sealed record SaveCoaTemplateItemInput(
+    string Code,
+    string? ParentCode,
+    string NameId,
+    string NameZh,
+    string AccountTypeCode,
+    bool IsHeader,
+    FiscalCategory FiscalCategory,
+    string? SptMappingCode,
+    int SortOrder
+);
+
+public sealed record SaveCoaTemplateRequest(
+    string Code,
+    string NameId,
+    string NameZh,
+    IndustryType IndustryType,
+    string DescriptionId,
+    string DescriptionZh,
+    IReadOnlyList<SaveCoaTemplateItemInput> Items
+);

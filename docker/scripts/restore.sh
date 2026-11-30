@@ -17,7 +17,11 @@ if [[ -f "$ENV_FILE" ]]; then
       if [[ "$val" =~ ^\"(.*)\"$ || "$val" =~ ^\'(.*)\'$ ]]; then
         val="${BASH_REMATCH[1]}"
       fi
-      export "$key=$val"
+      case "$key" in
+        POSTGRES_USER|POSTGRES_PASSWORD|POSTGRES_DB)
+          export "$key=$val"
+          ;;
+      esac
     fi
   done < "$ENV_FILE"
 fi

@@ -17,12 +17,14 @@ html,
 body {
   background-color: var(--bg-page);
   color: var(--text-primary);
-  font-family: "Inter", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+  font-family: var(--font-inter), var(--font-noto-sc), "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+  font-size-adjust: from-font;
   -webkit-font-smoothing: antialiased;
 }
 
 .font-mono-num {
-  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-family: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size-adjust: from-font;
   font-variant-numeric: tabular-nums;
 }
 

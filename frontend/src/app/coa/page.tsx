@@ -10,6 +10,8 @@ import { CoaImportToolsDialog } from "@/components/coa/CoaImportToolsDialog";
 import { ReportExportToolbar } from "@/components/reports/ReportExportToolbar";
 import { ExcelMasterImportDialog } from "@/components/ui/ExcelMasterImportDialog";
 import { AlertBanner } from "@/components/ui/AlertBanner";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { useToast } from "@/context/ToastContext";
 import { apiFetch } from "@/lib/api";
 import { useWorkspace } from "@/context/WorkspaceContext";
 import { getDictionary } from "@/i18n";
@@ -17,6 +19,7 @@ import type { AccountDto, AccountTypeDto, CoaTemplateSummaryDto, SptAccountMappi
 
 export default function CoaPage() {
   const { user, companies, activeCompany, activeCompanyId, fiscalYear, language, refreshCompanies } = useWorkspace();
+  const { showToast } = useToast();
   const t = getDictionary(language);
   const isInternal = user?.originType === "InternalFirm";
 
@@ -33,6 +36,8 @@ export default function CoaPage() {
 
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<AccountDto | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<AccountDto | null>(null);
+  const [deleting, setDeleting] = useState(false);
   const [toolMode, setToolMode] = useState<"template" | "copy" | null>(null);
   const [excelImportOpen, setExcelImportOpen] = useState(false);
 
@@ -68,7 +73,9 @@ export default function CoaPage() {
   useEffect(() => {
     if (!user) return;
     let active = true;
-    apiFetch<AccountTypeDto[]>("/masters/account-types").then((list) => active && setAccountTypes(list)).catch(() => {});
+    apiFetch<AccountTypeDto[]>("/masters/account-types")
+      .then((list) => active && setAccountTypes(list))
+      .catch((err) => active && setError(err instanceof Error ? err.message : "Error"));
     if (isInternal) {
       Promise.all([
         apiFetch<SptAccountMappingDto[]>("/masters/spt-mappings"),
@@ -79,7 +86,7 @@ export default function CoaPage() {
           setSptMappings(spts);
           setTemplates(tpls);
         })
-        .catch(() => {});
+        .catch((err) => active && setError(err instanceof Error ? err.message : "Error"));
     }
     return () => {
       active = false;
@@ -113,6 +120,9 @@ export default function CoaPage() {
                 companyCode={activeCompany?.code}
                 reportType="coa"
                 year={fiscalYear}
+                search={searchTerm.trim() || undefined}
+                position={posFilter !== "ALL" ? posFilter : undefined}
+                fiscalCategory={fiscalFilter !== "ALL" ? fiscalFilter : undefined}
                 language={language}
               />
             )}
@@ -186,8 +196,34 @@ export default function CoaPage() {
               setEditing(a);
               setFormOpen(true);
             }}
+            onDelete={(a) => setPendingDelete(a)}
           />
         )}
+
+        <ConfirmDialog
+          open={pendingDelete !== null}
+          title={t.crud.confirmDeleteAccountTitle}
+          message={pendingDelete ? `${pendingDelete.code} - ${language === "zh" ? pendingDelete.nameZh : pendingDelete.nameId}. ${t.crud.confirmDeleteAccountMsg}` : t.crud.confirmDeleteAccountMsg}
+          confirmLabel={t.ux.confirmProceed}
+          cancelLabel={t.companies.cancel}
+          busy={deleting}
+          onCancel={() => setPendingDelete(null)}
+          onConfirm={async () => {
+            if (!activeCompanyId || !pendingDelete) return;
+            setDeleting(true);
+            try {
+              await apiFetch(`/accounts/${pendingDelete.id}`, { method: "DELETE", companyId: activeCompanyId });
+              setPendingDelete(null);
+              showToast(t.crud.toastAccountDeleted, "success");
+              await loadAccounts();
+            } catch (err) {
+              setPendingDelete(null);
+              setError(err instanceof Error ? err.message : "Error");
+            } finally {
+              setDeleting(false);
+            }
+          }}
+        />
 
         {activeCompanyId && isInternal && (
           <>

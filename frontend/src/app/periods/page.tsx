@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { Lock, ShieldAlert, Unlock } from "lucide-react";
+import Link from "next/link";
+import { Lock, Unlock } from "lucide-react";
 import { WorkspaceShell } from "@/components/WorkspaceShell";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { AlertBanner } from "@/components/ui/AlertBanner";
@@ -17,20 +18,21 @@ export default function PeriodsPage() {
   const { showToast } = useToast();
   const t = getDictionary(language);
 
-  const [periods, setPeriods] = useState<FiscalPeriodDto[]>([]);
-  const [annualStatus, setAnnualStatus] = useState<AnnualClosingStatusDto | null>(null);
-  const [loadedKey, setLoadedKey] = useState<string | null>(null);
-  const [error, setError] = useState("");
+  const [loaded, setLoaded] = useState<{ key: string; periods: FiscalPeriodDto[]; annual: AnnualClosingStatusDto } | null>(null);
+  const [errorState, setErrorState] = useState<{ key: string; msg: string } | null>(null);
   const [closingBusy, setClosingBusy] = useState(false);
-  const [pendingLockPeriod, setPendingLockPeriod] = useState<FiscalPeriodDto | null>(null);
-  const [confirmCloseYear, setConfirmCloseYear] = useState(false);
+  const [pendingPeriod, setPendingPeriod] = useState<FiscalPeriodDto | null>(null);
+  const [confirmYearAction, setConfirmYearAction] = useState<"close" | "reopen" | null>(null);
 
   const isSupervisor =
     user?.originType === "InternalFirm" &&
     (user.systemRole === "FirmOwner" || user.systemRole === "FirmSupervisor");
 
-  const currentKey = activeCompanyId ? `${activeCompanyId}:${fiscalYear}` : null;
-  const loading = Boolean(currentKey && loadedKey !== currentKey && !error);
+  const currentKey = activeCompanyId ? `${activeCompanyId}:${fiscalYear}` : "";
+  const periods = loaded?.key === currentKey ? loaded.periods : [];
+  const annualStatus = loaded?.key === currentKey ? loaded.annual : null;
+  const error = errorState?.key === currentKey ? errorState.msg : "";
+  const loading = Boolean(currentKey && loaded?.key !== currentKey && !error);
 
   const loadPeriods = async () => {
     if (!activeCompanyId) return;
@@ -39,12 +41,10 @@ export default function PeriodsPage() {
         apiFetch<FiscalPeriodDto[]>(`/periods?year=${fiscalYear}`, { companyId: activeCompanyId }),
         apiFetch<AnnualClosingStatusDto>(`/periods/annual-status?year=${fiscalYear}`, { companyId: activeCompanyId }),
       ]);
-      setPeriods(data);
-      setAnnualStatus(ann);
-      setError("");
-      setLoadedKey(`${activeCompanyId}:${fiscalYear}`);
+      setLoaded({ key: currentKey, periods: data, annual: ann });
+      setErrorState(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Error");
+      setErrorState({ key: currentKey, msg: err instanceof Error ? err.message : "Error" });
     }
   };
 
@@ -57,19 +57,14 @@ export default function PeriodsPage() {
     ])
       .then(([data, ann]) => {
         if (!active) return;
-        setPeriods(data);
-        setAnnualStatus(ann);
-        setError("");
-        setLoadedKey(`${activeCompanyId}:${fiscalYear}`);
+        setLoaded({ key: currentKey, periods: data, annual: ann });
+        setErrorState(null);
       })
-      .catch((err) => {
-        if (!active) return;
-        setError(err instanceof Error ? err.message : "Error");
-      });
+      .catch((err) => active && setErrorState({ key: currentKey, msg: err instanceof Error ? err.message : "Error" }));
     return () => {
       active = false;
     };
-  }, [activeCompanyId, fiscalYear]);
+  }, [activeCompanyId, fiscalYear, currentKey]);
 
   const executeToggleLock = async (period: FiscalPeriodDto) => {
     if (!activeCompanyId) return;
@@ -77,13 +72,13 @@ export default function PeriodsPage() {
     const action = period.status === "Locked" ? "unlock" : "lock";
     try {
       await apiFetch(`/periods/${period.id}/${action}`, { method: "POST", companyId: activeCompanyId });
-      setPendingLockPeriod(null);
+      setPendingPeriod(null);
       showToast(t.ux.toastPeriodUpdated);
       await loadPeriods();
       await refreshCompanies();
     } catch (err) {
-      setPendingLockPeriod(null);
-      setError(err instanceof Error ? err.message : "Error");
+      setPendingPeriod(null);
+      setErrorState({ key: currentKey, msg: err instanceof Error ? err.message : "Error" });
     } finally {
       setClosingBusy(false);
     }
@@ -92,17 +87,17 @@ export default function PeriodsPage() {
   const executeToggleYearSnapshot = async () => {
     if (!activeCompanyId || !annualStatus) return;
     setClosingBusy(true);
-    setError("");
+    setErrorState(null);
     try {
       const endpoint = annualStatus.isLocked ? "reopen-year" : "close-year";
       await apiFetch(`/periods/${endpoint}?year=${fiscalYear}`, { method: "POST", companyId: activeCompanyId });
-      setConfirmCloseYear(false);
+      setConfirmYearAction(null);
       showToast(t.ux.toastPeriodUpdated);
       await loadPeriods();
       await refreshCompanies();
     } catch (err) {
-      setConfirmCloseYear(false);
-      setError(err instanceof Error ? err.message : "Error");
+      setConfirmYearAction(null);
+      setErrorState({ key: currentKey, msg: err instanceof Error ? err.message : "Error" });
     } finally {
       setClosingBusy(false);
     }
@@ -133,10 +128,7 @@ export default function PeriodsPage() {
                   <button
                     type="button"
                     disabled={closingBusy || (!annualStatus.isLocked && annualStatus.pendingReviewJournalsCount > 0)}
-                    onClick={() => {
-                      if (annualStatus.isLocked) void executeToggleYearSnapshot();
-                      else setConfirmCloseYear(true);
-                    }}
+                    onClick={() => setConfirmYearAction(annualStatus.isLocked ? "reopen" : "close")}
                     className={`h-8 px-3 rounded-md font-semibold text-white disabled:opacity-50 ${annualStatus.isLocked ? "bg-[#475569]" : "bg-[#1e3a8a]"}`}
                   >
                     {annualStatus.isLocked ? t.annualClosing.reopenYearBtn : t.annualClosing.closeYearBtn}
@@ -146,10 +138,14 @@ export default function PeriodsPage() {
             </div>
 
             {annualStatus.pendingReviewJournalsCount > 0 && !annualStatus.isLocked && (
-              <div className="flex items-center gap-1.5 text-amber-900 bg-amber-50 border border-amber-200 rounded p-2">
-                <ShieldAlert className="w-4 h-4 shrink-0" aria-hidden="true" />
-                <span>{t.annualClosing.pendingWarn} ({annualStatus.pendingReviewJournalsCount})</span>
-              </div>
+              <AlertBanner tone="warning">
+                <div className="flex flex-wrap items-center justify-between gap-2 w-full">
+                  <span>{t.annualClosing.pendingWarn} ({annualStatus.pendingReviewJournalsCount})</span>
+                  <Link href="/journals?status=PendingReview" className="font-semibold underline text-[#1e3a8a]">
+                    {t.auditUx.reviewPendingLink}
+                  </Link>
+                </div>
+              </AlertBanner>
             )}
 
             {annualStatus.isLocked && annualStatus.frozenNetProfit !== null && (
@@ -199,17 +195,14 @@ export default function PeriodsPage() {
                         </span>
                       </td>
                       <td data-label={t.periods.lockedAt} className="font-mono-num text-[#475569]">
-                        {p.lockedAt ? new Date(p.lockedAt).toLocaleString("id-ID") : "-"}
+                        {p.lockedAt ? new Date(p.lockedAt).toLocaleString(language === "zh" ? "zh-CN" : "id-ID") : "-"}
                       </td>
                       {isSupervisor && (
                         <td data-label={t.periods.action}>
                           <button
                             type="button"
                             disabled={closingBusy}
-                            onClick={() => {
-                              if (isLocked) void executeToggleLock(p);
-                              else setPendingLockPeriod(p);
-                            }}
+                            onClick={() => setPendingPeriod(p)}
                             className="px-2.5 py-1 rounded text-[11px] font-semibold border border-[#cbd5e1] bg-white hover:bg-[#f1f5f9] text-[#0f172a]"
                           >
                             {isLocked ? t.periods.unlockBtn : t.periods.lockBtn}
@@ -225,28 +218,28 @@ export default function PeriodsPage() {
         </div>
 
         <ConfirmDialog
-          open={pendingLockPeriod !== null}
-          title={t.ux.confirmLockPeriodTitle}
-          message={t.ux.confirmLockPeriodMsg}
+          open={pendingPeriod !== null}
+          title={pendingPeriod?.status === "Locked" ? t.crud.confirmUnlockPeriodTitle : t.ux.confirmLockPeriodTitle}
+          message={pendingPeriod?.status === "Locked" ? t.crud.confirmUnlockPeriodMsg : t.ux.confirmLockPeriodMsg}
           confirmLabel={t.ux.confirmProceed}
           cancelLabel={t.companies.cancel}
-          tone="primary"
+          tone={pendingPeriod?.status === "Locked" ? "danger" : "primary"}
           busy={closingBusy}
-          onCancel={() => setPendingLockPeriod(null)}
+          onCancel={() => setPendingPeriod(null)}
           onConfirm={() => {
-            if (pendingLockPeriod) void executeToggleLock(pendingLockPeriod);
+            if (pendingPeriod) void executeToggleLock(pendingPeriod);
           }}
         />
 
         <ConfirmDialog
-          open={confirmCloseYear}
-          title={t.ux.confirmCloseYearTitle}
-          message={t.ux.confirmCloseYearMsg}
+          open={confirmYearAction !== null}
+          title={confirmYearAction === "reopen" ? t.crud.confirmReopenYearTitle : t.ux.confirmCloseYearTitle}
+          message={confirmYearAction === "reopen" ? t.crud.confirmReopenYearMsg : t.ux.confirmCloseYearMsg}
           confirmLabel={t.ux.confirmProceed}
           cancelLabel={t.companies.cancel}
-          tone="primary"
+          tone={confirmYearAction === "reopen" ? "danger" : "primary"}
           busy={closingBusy}
-          onCancel={() => setConfirmCloseYear(false)}
+          onCancel={() => setConfirmYearAction(null)}
           onConfirm={() => void executeToggleYearSnapshot()}
         />
       </div>

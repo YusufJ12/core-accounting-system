@@ -147,20 +147,6 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
           language={language}
           collapsed={sidebarCollapsed}
         />
-
-        <div className="h-10 px-2 border-t border-[#e2e8f0] bg-white flex items-center shrink-0">
-          <button
-            type="button"
-            onClick={toggleSidebar}
-            aria-expanded={!sidebarCollapsed}
-            aria-label={sidebarCollapsed ? t.shell.expandSidebar : t.shell.collapseSidebar}
-            title={sidebarCollapsed ? t.shell.expandSidebar : t.shell.collapseSidebar}
-            className={`w-full h-7 inline-flex items-center rounded border border-[#e2e8f0] bg-[#f8fafc] hover:bg-[#f1f5f9] text-[#475569] hover:text-[#0f172a] text-xs font-medium ${sidebarCollapsed ? "justify-center px-0" : "justify-between px-2.5"}`}
-          >
-            {!sidebarCollapsed && <span className="truncate">{t.shell.collapseSidebar}</span>}
-            {sidebarCollapsed ? <PanelLeftOpen className="w-4 h-4 shrink-0" aria-hidden="true" /> : <PanelLeftClose className="w-4 h-4 shrink-0" aria-hidden="true" />}
-          </button>
-        </div>
       </aside>
 
       {mobileNavOpen && (
@@ -175,12 +161,12 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
         </div>
       )}
 
-      <div className="flex-1 min-w-0 flex flex-col min-h-screen">
-        <header className="no-print h-12 bg-white border-b border-[#e2e8f0] px-3 md:px-4 flex items-center justify-between gap-2 sticky top-0 z-30 shrink-0">
-          <div className="flex items-center gap-2 min-w-0">
+      <div className="flex-1 min-w-0 flex flex-col min-h-screen overflow-x-clip">
+        <header className="no-print h-12 bg-white border-b border-[#e2e8f0] px-2 sm:px-3 md:px-4 flex items-center justify-between gap-1.5 sm:gap-2 sticky top-0 z-30 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-1">
             <button
               type="button"
-              className="md:hidden inline-flex items-center justify-center w-8 h-8 rounded-md border border-[#cbd5e1] bg-white text-[#0f172a]"
+              className="md:hidden inline-flex items-center justify-center w-8 h-8 rounded-md border border-[#cbd5e1] bg-white text-[#0f172a] shrink-0"
               aria-expanded={mobileNavOpen}
               aria-controls="workspace-sidebar-mobile"
               aria-label={t.nav.menu}
@@ -200,7 +186,7 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
               {sidebarCollapsed ? <PanelLeftOpen className="w-4 h-4" aria-hidden="true" /> : <PanelLeftClose className="w-4 h-4" aria-hidden="true" />}
             </button>
 
-            <Link href="/" aria-label={appDisplayName} className="md:hidden flex items-center gap-1.5 font-semibold text-xs text-[#0f172a] shrink-0">
+            <Link href="/" aria-label={appDisplayName} className="hidden sm:flex md:hidden items-center gap-1.5 font-semibold text-xs text-[#0f172a] shrink-0">
               <BrandMark settings={systemSettings} compact alt={appDisplayName} />
             </Link>
 
@@ -209,15 +195,15 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
             {companies.length > 0 && (
               <>
                 <label htmlFor="fiscal-year-select" className="sr-only">{t.nav.fiscalYear}</label>
-                <select id="fiscal-year-select" name="fiscalYear" value={fiscalYear} onChange={(e) => setFiscalYear(Number(e.target.value))} className="h-8 text-xs font-mono-num bg-white border border-[#cbd5e1] rounded-md px-2 text-[#0f172a] shrink-0">
+                <select id="fiscal-year-select" name="fiscalYear" value={fiscalYear} onChange={(e) => setFiscalYear(Number(e.target.value))} className="h-8 text-xs font-mono-num bg-white border border-[#cbd5e1] rounded-md px-1.5 sm:px-2 text-[#0f172a] shrink-0">
                   {yearOptions.map((y) => <option key={y} value={y}>{y}</option>)}
                 </select>
               </>
             )}
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
-            <div className="inline-flex rounded-md border border-[#cbd5e1] overflow-hidden text-xs" role="group" aria-label="Language">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <div className="inline-flex rounded-md border border-[#cbd5e1] overflow-hidden text-xs" role="group" aria-label={t.polish.languageGroupLabel}>
               <button type="button" onClick={() => void setLanguage("id")} aria-pressed={language === "id"} className={`h-8 px-2 font-medium ${language === "id" ? "bg-[#1e3a8a] text-white" : "bg-white text-[#475569] hover:bg-[#f8fafc]"}`}>
                 ID
               </button>

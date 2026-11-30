@@ -33,14 +33,14 @@ public static class Phase7SchemaMigrator
                 default_fiscal_year int NOT NULL DEFAULT 2026,
                 fiscal_year_min int NOT NULL DEFAULT 2024,
                 fiscal_year_max int NOT NULL DEFAULT 2028,
-                show_login_demo_panel boolean NOT NULL DEFAULT true,
+                show_login_demo_panel boolean NOT NULL DEFAULT false,
                 system_announcement_id varchar(500) NULL,
                 system_announcement_zh varchar(500) NULL,
                 updated_at timestamptz NOT NULL DEFAULT now(),
                 updated_by_user_id uuid NULL
             );
 
-            GRANT SELECT, INSERT, UPDATE, DELETE ON system_settings TO coreacc_app;
+            GRANT SELECT ON system_settings TO coreacc_app;
             """;
 
         await db.Database.ExecuteSqlRawAsync(sql, ct);

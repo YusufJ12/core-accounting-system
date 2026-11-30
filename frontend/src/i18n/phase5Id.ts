@@ -34,6 +34,14 @@ export const phase5IdDict = {
     estGainLoss: "Estimasi Laba / (Rugi) Pelepasan",
     buildingSlOnly: "Bangunan wajib menggunakan metode Garis Lurus (UU PPh Pasal 11).",
     emptyHistory: "Belum ada riwayat penyusutan yang diposting.",
+    initAccumDep: "Akumulasi Awal Migrasi (IDR)",
+    initDepMonths: "Bulan Sudah Disusutkan",
+    salvageCommercial: "Nilai Sisa Komersial (Info)",
+    salvageCommercialHint: "Info komersial (UU PPh Pasal 11 menyusutkan penuh tanpa nilai sisa).",
+    undoDisposeBtn: "Batalkan Pelepasan",
+    confirmUndoDisposeTitle: "Batalkan Pelepasan Aset?",
+    confirmUndoDisposeMsg: "Jurnal pelepasan aset akan dihapus dan status aset dikembalikan ke Aktif.",
+    undoDisposeToast: "Pelepasan aset berhasil dibatalkan.",
   },
   taxWorksheets: {
     title: "Rekonsiliasi Fiskal & Kalkulator PPh Badan",
@@ -67,6 +75,7 @@ export const phase5IdDict = {
     statuses: {
       KurangBayar_PPh29: "Kurang Bayar (PPh Pasal 29)",
       LebihBayar_PPh28A: "Lebih Bayar (PPh Pasal 28A)",
+      Final_UMKM_PP55: "PPh Final UMKM 0,5% (PP 55)",
       Nihil: "Nihil",
     },
   },

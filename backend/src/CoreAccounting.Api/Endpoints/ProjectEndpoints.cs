@@ -3,6 +3,7 @@ using CoreAccounting.Application.Common.Models;
 using CoreAccounting.Domain.Entities;
 using CoreAccounting.Domain.Enums;
 using CoreAccounting.Infrastructure.Persistence;
+using CoreAccounting.Infrastructure.Services;
 using Microsoft.EntityFrameworkCore;
 
 namespace CoreAccounting.Api.Endpoints;
@@ -30,9 +31,9 @@ public static class ProjectEndpoints
             CoreAccountingDbContext db,
             CancellationToken ct) =>
         {
-            if (currentUser.OriginType == UserOriginType.ExternalClient) return Results.Forbid();
-
             var companyId = tenantContext.CompanyId!.Value;
+            if (!await JournalAccountingService.CanInternalFirmMutateAsync(db, currentUser, companyId, ct))
+                return Results.Forbid();
             var code = req.Code.Trim().ToUpperInvariant();
             if (string.IsNullOrWhiteSpace(code) || string.IsNullOrWhiteSpace(req.NameId))
                 return Results.BadRequest(new { message = "Kode dan Nama Proyek/Unit wajib diisi." });
@@ -83,7 +84,9 @@ public static class ProjectEndpoints
             CoreAccountingDbContext db,
             CancellationToken ct) =>
         {
-            if (currentUser.OriginType == UserOriginType.ExternalClient) return Results.Forbid();
+            var companyId = tenantContext.CompanyId!.Value;
+            if (!await JournalAccountingService.CanInternalFirmMutateAsync(db, currentUser, companyId, ct))
+                return Results.Forbid();
 
             var project = await db.CompanyProjects.FirstOrDefaultAsync(p => p.Id == id, ct);
             if (project is null) return Results.NotFound();
@@ -112,6 +115,42 @@ public static class ProjectEndpoints
             return Results.Ok(new CompanyProjectDto(
                 project.Id, project.CompanyId, project.Code, project.NameId,
                 project.NameZh, project.Category, project.IsActive));
+        });
+
+        group.MapDelete("/{id:guid}", async (
+            Guid id,
+            ICurrentUserService currentUser,
+            ITenantContext tenantContext,
+            CoreAccountingDbContext db,
+            CancellationToken ct) =>
+        {
+            var companyId = tenantContext.CompanyId!.Value;
+            if (!await JournalAccountingService.CanInternalFirmMutateAsync(db, currentUser, companyId, ct))
+                return Results.Forbid();
+
+            var project = await db.CompanyProjects.FirstOrDefaultAsync(p => p.Id == id, ct);
+            if (project is null) return Results.NotFound();
+
+            if (await db.JournalLines.AnyAsync(l => l.ProjectId == id, ct)
+                || await db.FixedAssets.AnyAsync(f => f.ProjectId == id, ct))
+                return Results.BadRequest(new { message = "Proyek/unit tidak dapat dihapus karena sudah dipakai pada jurnal atau aset tetap." });
+
+            db.CompanyProjects.Remove(project);
+            db.AuditLogs.Add(new AuditLog
+            {
+                Id = Guid.NewGuid(),
+                CompanyId = companyId,
+                UserId = currentUser.UserId,
+                ActorName = currentUser.FullName,
+                ActorOrigin = currentUser.OriginType,
+                Action = "PROJECT_DELETED",
+                EntityName = "CompanyProject",
+                EntityId = project.Id.ToString(),
+                Summary = $"Hapus proyek/unit {project.Code} - {project.NameId}",
+                CreatedAt = DateTimeOffset.UtcNow
+            });
+            await db.SaveChangesAsync(ct);
+            return Results.NoContent();
         });
     }
 }

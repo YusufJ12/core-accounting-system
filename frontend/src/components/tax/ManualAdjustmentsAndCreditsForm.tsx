@@ -116,7 +116,7 @@ export function ManualAdjustmentsAndCreditsForm({
               <AmountInput
                 name={`adjPos-${idx}`}
                 disabled={!isInternal}
-                ariaLabel={`+ Positif ${idx + 1}`}
+                ariaLabel={`${t.polish.posShort} ${idx + 1}`}
                 placeholder="0"
                 value={m.posInput}
                 onChange={(val) => handleAmtChange(idx, "pos", val)}
@@ -125,7 +125,7 @@ export function ManualAdjustmentsAndCreditsForm({
               <AmountInput
                 name={`adjNeg-${idx}`}
                 disabled={!isInternal}
-                ariaLabel={`- Negatif ${idx + 1}`}
+                ariaLabel={`${t.polish.negShort} ${idx + 1}`}
                 placeholder="0"
                 value={m.negInput}
                 onChange={(val) => handleAmtChange(idx, "neg", val)}
@@ -153,21 +153,21 @@ export function ManualAdjustmentsAndCreditsForm({
         </div>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           <div>
-            <label htmlFor="cr-22" className="block text-[#475569] mb-1">PPh Pasal 22</label>
+            <label htmlFor="cr-22" className="block text-[#475569] mb-1">{t.polish.pph22Label}</label>
             <AmountInput id="cr-22" name="creditPph22" disabled={!isInternal} value={c22} onChange={(v) => onChangeCredit("c22", v)} className="w-full h-8 px-2 border border-[#cbd5e1] rounded text-right font-mono-num bg-white disabled:bg-[#f8fafc]" />
             <div className="text-[10px] text-[#64748b] mt-0.5 font-mono-num">{t.masterUx.ledgerHint}: {formatIdr(data.ledgerPrepaidPph22)}</div>
           </div>
           <div>
-            <label htmlFor="cr-23" className="block text-[#475569] mb-1">PPh Pasal 23</label>
+            <label htmlFor="cr-23" className="block text-[#475569] mb-1">{t.polish.pph23Label}</label>
             <AmountInput id="cr-23" name="creditPph23" disabled={!isInternal} value={c23} onChange={(v) => onChangeCredit("c23", v)} className="w-full h-8 px-2 border border-[#cbd5e1] rounded text-right font-mono-num bg-white disabled:bg-[#f8fafc]" />
             <div className="text-[10px] text-[#64748b] mt-0.5 font-mono-num">{t.masterUx.ledgerHint}: {formatIdr(data.ledgerPrepaidPph23)}</div>
           </div>
           <div>
-            <label htmlFor="cr-24" className="block text-[#475569] mb-1">PPh Pasal 24 (LN)</label>
+            <label htmlFor="cr-24" className="block text-[#475569] mb-1">{t.polish.pph24Label}</label>
             <AmountInput id="cr-24" name="creditPph24" disabled={!isInternal} value={c24} onChange={(v) => onChangeCredit("c24", v)} className="w-full h-8 px-2 border border-[#cbd5e1] rounded text-right font-mono-num bg-white disabled:bg-[#f8fafc]" />
           </div>
           <div>
-            <label htmlFor="cr-25" className="block text-[#475569] mb-1">Angsuran PPh 25</label>
+            <label htmlFor="cr-25" className="block text-[#475569] mb-1">{t.polish.pph25Label}</label>
             <AmountInput id="cr-25" name="creditPph25" disabled={!isInternal} value={c25} onChange={(v) => onChangeCredit("c25", v)} className="w-full h-8 px-2 border border-[#cbd5e1] rounded text-right font-mono-num bg-white disabled:bg-[#f8fafc]" />
             <div className="text-[10px] text-[#64748b] mt-0.5 font-mono-num">{t.masterUx.ledgerHint}: {formatIdr(data.ledgerPrepaidPph25)}</div>
             <div className="text-[10px] text-[#64748b]">{t.auditUx.selfInstallmentNote}</div>

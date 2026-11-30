@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { WorkspaceShell } from "@/components/WorkspaceShell";
 import { ReportExportToolbar } from "@/components/reports/ReportExportToolbar";
 import { AlertBanner } from "@/components/ui/AlertBanner";
@@ -17,28 +18,32 @@ export default function Worksheet10Page() {
   const [fromMonth, setFromMonth] = useState(1);
   const [toMonth, setToMonth] = useState(12);
   const [hideZero, setHideZero] = useState(true);
-  const [data, setData] = useState<Worksheet10ReportDto | null>(null);
-  const [error, setError] = useState("");
+  const [loaded, setLoaded] = useState<{ key: string; data: Worksheet10ReportDto } | null>(null);
+  const [errorState, setErrorState] = useState<{ key: string; msg: string } | null>(null);
+
+  const tm = Math.max(fromMonth, toMonth);
+  const queryKey = activeCompanyId ? `${activeCompanyId}:${fiscalYear}:${fromMonth}:${tm}` : "";
+  const data = loaded?.key === queryKey ? loaded.data : null;
+  const error = errorState?.key === queryKey ? errorState.msg : "";
 
   useEffect(() => {
     if (!activeCompanyId) return;
     let active = true;
-    const tm = Math.max(fromMonth, toMonth);
     apiFetch<Worksheet10ReportDto>(
       `/reports/worksheet-10col?year=${fiscalYear}&fromMonth=${fromMonth}&toMonth=${tm}`,
       { companyId: activeCompanyId }
     )
       .then((res) => {
         if (active) {
-          setData(res);
-          setError("");
+          setLoaded({ key: queryKey, data: res });
+          setErrorState(null);
         }
       })
-      .catch((err) => active && setError(err instanceof Error ? err.message : "Error"));
+      .catch((err) => active && setErrorState({ key: queryKey, msg: err instanceof Error ? err.message : "Error" }));
     return () => {
       active = false;
     };
-  }, [activeCompanyId, fiscalYear, fromMonth, toMonth]);
+  }, [activeCompanyId, fiscalYear, fromMonth, tm, queryKey]);
 
   const rows = useMemo(() => {
     if (!data) return [];
@@ -72,6 +77,7 @@ export default function Worksheet10Page() {
               year={fiscalYear}
               fromMonth={fromMonth}
               toMonth={Math.max(fromMonth, toMonth)}
+              hideZero={hideZero}
               language={language}
             />
           )}
@@ -97,6 +103,10 @@ export default function Worksheet10Page() {
         </div>
 
         {error && <AlertBanner tone="error">{error}</AlertBanner>}
+        {data?.isFrozenSnapshot && <AlertBanner tone="info">{t.auditUx.frozenSnapshotNotice}</AlertBanner>}
+        {!data && !error && (
+          <div className="bg-white border border-[#e2e8f0] rounded-md p-6 text-center text-xs text-[#475569]">{t.common.loading}</div>
+        )}
 
         {data && (
           <div tabIndex={0} role="region" aria-label={t.reports.ws10Title} className="table-wrapper">
@@ -104,7 +114,7 @@ export default function Worksheet10Page() {
               <thead>
                 <tr>
                   <th rowSpan={2} scope="col" className="sticky-col bg-[#f1f5f9]">{t.coa.code}</th>
-                  <th rowSpan={2} scope="col">{t.coa.nameId}</th>
+                  <th rowSpan={2} scope="col">{language === "zh" ? t.coa.nameZh : t.coa.nameId}</th>
                   <th colSpan={2} className="text-center border-l border-[#cbd5e1]">{t.reports.openingBal}</th>
                   <th colSpan={2} className="text-center border-l border-[#cbd5e1]">{t.reports.mutCol}</th>
                   <th colSpan={2} className="text-center border-l border-[#cbd5e1]">{t.reports.endCol}</th>
@@ -112,22 +122,37 @@ export default function Worksheet10Page() {
                   <th colSpan={2} className="text-center border-l border-[#cbd5e1]">{t.reports.bsCol}</th>
                 </tr>
                 <tr>
-                  <th scope="col" className="text-right border-l border-[#cbd5e1]">D</th>
-                  <th scope="col" className="text-right">K</th>
-                  <th scope="col" className="text-right border-l border-[#cbd5e1]">D</th>
-                  <th scope="col" className="text-right">K</th>
-                  <th scope="col" className="text-right border-l border-[#cbd5e1]">D</th>
-                  <th scope="col" className="text-right">K</th>
-                  <th scope="col" className="text-right border-l border-[#cbd5e1]">D</th>
-                  <th scope="col" className="text-right">K</th>
-                  <th scope="col" className="text-right border-l border-[#cbd5e1]">D</th>
-                  <th scope="col" className="text-right">K</th>
+                  <th scope="col" className="text-right border-l border-[#cbd5e1]">{t.polish.debitShort}</th>
+                  <th scope="col" className="text-right">{t.polish.creditShort}</th>
+                  <th scope="col" className="text-right border-l border-[#cbd5e1]">{t.polish.debitShort}</th>
+                  <th scope="col" className="text-right">{t.polish.creditShort}</th>
+                  <th scope="col" className="text-right border-l border-[#cbd5e1]">{t.polish.debitShort}</th>
+                  <th scope="col" className="text-right">{t.polish.creditShort}</th>
+                  <th scope="col" className="text-right border-l border-[#cbd5e1]">{t.polish.debitShort}</th>
+                  <th scope="col" className="text-right">{t.polish.creditShort}</th>
+                  <th scope="col" className="text-right border-l border-[#cbd5e1]">{t.polish.debitShort}</th>
+                  <th scope="col" className="text-right">{t.polish.creditShort}</th>
                 </tr>
               </thead>
               <tbody>
+                {rows.length === 0 && (
+                  <tr><td colSpan={12} className="text-center py-6 text-[#475569]">{t.polish.noReportData}</td></tr>
+                )}
                 {rows.map((r) => (
                   <tr key={r.accountId}>
-                    <td className="sticky-col bg-white font-mono-num font-semibold text-[#1e3a8a]">{r.accountCode}</td>
+                    <td className="sticky-col bg-white font-mono-num font-semibold text-[#1e3a8a]">
+                      {r.accountId === "00000000-0000-0000-0000-000000000000" ? (
+                        r.accountCode
+                      ) : (
+                        <Link
+                          href={`/general-ledger?accountId=${encodeURIComponent(r.accountId)}&fromMonth=${fromMonth}&toMonth=${tm}`}
+                          title={t.auditUx.viewLedgerLink}
+                          className="hover:underline"
+                        >
+                          {r.accountCode}
+                        </Link>
+                      )}
+                    </td>
                     <td className="whitespace-nowrap">{language === "zh" ? r.nameZh : r.nameId}</td>
                     <td className="text-right font-mono-num border-l border-[#e2e8f0]">{fmtCell(r.openingDebit)}</td>
                     <td className="text-right font-mono-num">{fmtCell(r.openingCredit)}</td>

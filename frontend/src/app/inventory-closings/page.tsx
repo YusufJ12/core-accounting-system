@@ -1,49 +1,62 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
-import { Save, Trash2 } from "lucide-react";
+import { Pencil, Save, Trash2 } from "lucide-react";
 import { WorkspaceShell } from "@/components/WorkspaceShell";
+import { InventoryClosingEditDialog } from "@/components/inventory/InventoryClosingEditDialog";
+import { JournalDetailDialog } from "@/components/journals/JournalDetailDialog";
 import { AlertBanner } from "@/components/ui/AlertBanner";
 import { AccountCombobox } from "@/components/ui/AccountCombobox";
 import { AmountInput } from "@/components/ui/AmountInput";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { ForbiddenView } from "@/components/ui/ForbiddenView";
 import { SearchableSelect } from "@/components/ui/SearchableSelect";
 import { useToast } from "@/context/ToastContext";
+import { useJournalQuickView } from "@/hooks/useJournalQuickView";
 import { apiFetch } from "@/lib/api";
 import { formatIdr, parseAmountInput } from "@/lib/format";
 import { useWorkspace } from "@/context/WorkspaceContext";
 import { getDictionary } from "@/i18n";
-import type { AccountDto, InventoryClosingOverviewDto } from "@/types/accounting";
+import type { AccountDto, InventoryClosingDto, InventoryClosingOverviewDto } from "@/types/accounting";
 
 export default function InventoryClosingsPage() {
-  const { user, activeCompanyId, fiscalYear, language } = useWorkspace();
+  const { user, activeCompanyId, fiscalYear, language, refreshCompanies } = useWorkspace();
   const { showToast } = useToast();
   const t = getDictionary(language);
   const isInternal = user?.originType === "InternalFirm";
 
   const [month, setMonth] = useState(1);
-  const [overview, setOverview] = useState<InventoryClosingOverviewDto | null>(null);
-  const [cogsAccounts, setCogsAccounts] = useState<AccountDto[]>([]);
-  const [inventoryAccountId, setInventoryAccountId] = useState("");
-  const [cogsAccountId, setCogsAccountId] = useState("");
-  const [endingStock, setEndingStock] = useState("");
-  const [notes, setNotes] = useState("");
+  const [loaded, setLoaded] = useState<{ key: string; overview: InventoryClosingOverviewDto; cogs: AccountDto[] } | null>(null);
+  const [formScope, setFormScope] = useState<{ co: string; invId: string; cogsId: string; endingStock: string; notes: string }>({
+    co: "", invId: "", cogsId: "", endingStock: "", notes: "",
+  });
+  const [editingItem, setEditingItem] = useState<InventoryClosingDto | null>(null);
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
-  const [error, setError] = useState("");
+  const [errorState, setErrorState] = useState<{ key: string; msg: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [reloadTick, setReloadTick] = useState(0);
 
-  const loadData = async () => {
-    if (!activeCompanyId) return;
-    const [ov, accs] = await Promise.all([
-      apiFetch<InventoryClosingOverviewDto>(`/inventory-closings?year=${fiscalYear}&asOfMonth=${month}`, { companyId: activeCompanyId }),
-      apiFetch<AccountDto[]>("/accounts", { companyId: activeCompanyId }),
-    ]);
-    setOverview(ov);
-    const cogs = accs.filter((a) => !a.isHeader && a.isActive && (a.reportSection.startsWith("Cogs") || a.reportSection === "GeneralAdminExpense"));
-    setCogsAccounts(cogs);
-    setInventoryAccountId((prev) => (ov.inventoryAccounts.some((x) => x.accountId === prev) ? prev : ov.inventoryAccounts[0]?.accountId ?? ""));
-    setCogsAccountId((prev) => (cogs.some((x) => x.id === prev) ? prev : cogs[0]?.id ?? ""));
-  };
+  const queryKey = activeCompanyId ? `${activeCompanyId}:${fiscalYear}:${month}:${reloadTick}` : "";
+  const overview = loaded?.key === queryKey ? loaded.overview : null;
+  const cogsAccounts = loaded?.key === queryKey ? loaded.cogs : [];
+  const error = errorState?.key === queryKey ? errorState.msg : "";
+
+  const sameCo = formScope.co === (activeCompanyId ?? "");
+  const inventoryAccountId = sameCo && formScope.invId && overview?.inventoryAccounts.some((x) => x.accountId === formScope.invId)
+    ? formScope.invId
+    : overview?.inventoryAccounts[0]?.accountId ?? "";
+  const cogsAccountId = sameCo && formScope.cogsId && cogsAccounts.some((x) => x.id === formScope.cogsId)
+    ? formScope.cogsId
+    : cogsAccounts[0]?.id ?? "";
+  const endingStock = sameCo ? formScope.endingStock : "";
+  const notes = sameCo ? formScope.notes : "";
+
+  const patchForm = (p: Partial<Omit<typeof formScope, "co">>) =>
+    setFormScope((prev) => ({ ...(prev.co === (activeCompanyId ?? "") ? prev : { co: activeCompanyId ?? "", invId: "", cogsId: "", endingStock: "", notes: "" }), ...p }));
+
+  const { inspecting, openJournal, closeJournal } = useJournalQuickView(activeCompanyId, (msg) =>
+    setErrorState({ key: queryKey, msg })
+  );
 
   useEffect(() => {
     if (!activeCompanyId || !isInternal) return;
@@ -54,16 +67,13 @@ export default function InventoryClosingsPage() {
     ])
       .then(([ov, accs]) => {
         if (!active) return;
-        setOverview(ov);
-        const cogs = accs.filter((a) => !a.isHeader && a.isActive && (a.reportSection.startsWith("Cogs") || a.reportSection === "GeneralAdminExpense"));
-        setCogsAccounts(cogs);
-        setInventoryAccountId(ov.inventoryAccounts[0]?.accountId ?? "");
-        setCogsAccountId(cogs[0]?.id ?? "");
-        setError("");
+        const cogs = accs.filter((a) => !a.isHeader && a.isActive && a.reportSection.startsWith("Cogs"));
+        setLoaded({ key: queryKey, overview: ov, cogs });
+        setErrorState(null);
       })
-      .catch((err) => active && setError(err instanceof Error ? err.message : "Error"));
+      .catch((err) => active && setErrorState({ key: queryKey, msg: err instanceof Error ? err.message : "Error" }));
     return () => { active = false; };
-  }, [activeCompanyId, isInternal, fiscalYear, month]);
+  }, [activeCompanyId, isInternal, fiscalYear, month, queryKey]);
 
   const selectedBook = useMemo(
     () => overview?.inventoryAccounts.find((a) => a.accountId === inventoryAccountId)?.currentBookBalance ?? 0,
@@ -80,19 +90,19 @@ export default function InventoryClosingsPage() {
     e.preventDefault();
     if (!activeCompanyId || !inventoryAccountId || !cogsAccountId) return;
     setBusy(true);
-    setError("");
+    setErrorState(null);
     try {
       await apiFetch("/inventory-closings", {
         method: "POST",
         companyId: activeCompanyId,
         body: JSON.stringify({ year: fiscalYear, month, inventoryAccountId, cogsAccountId, endingStockValue: parseAmountInput(endingStock), notes }),
       });
-      setEndingStock("");
-      setNotes("");
+      patchForm({ endingStock: "", notes: "" });
       showToast(t.auditUx.invSavedToast, "success");
-      await loadData();
+      setReloadTick((v) => v + 1);
+      await refreshCompanies();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Error");
+      setErrorState({ key: queryKey, msg: err instanceof Error ? err.message : "Error" });
     } finally {
       setBusy(false);
     }
@@ -105,22 +115,17 @@ export default function InventoryClosingsPage() {
       await apiFetch(`/inventory-closings/${pendingDeleteId}`, { method: "DELETE", companyId: activeCompanyId });
       setPendingDeleteId(null);
       showToast(t.auditUx.invDeletedToast, "success");
-      await loadData();
+      setReloadTick((v) => v + 1);
+      await refreshCompanies();
     } catch (err) {
       setPendingDeleteId(null);
-      setError(err instanceof Error ? err.message : "Error");
+      setErrorState({ key: queryKey, msg: err instanceof Error ? err.message : "Error" });
     } finally {
       setBusy(false);
     }
   };
 
-  if (!isInternal) {
-    return (
-      <WorkspaceShell>
-        <AlertBanner tone="error">{t.common.forbidden}</AlertBanner>
-      </WorkspaceShell>
-    );
-  }
+  if (!isInternal) return <ForbiddenView language={language} />;
 
   return (
     <WorkspaceShell>
@@ -142,20 +147,24 @@ export default function InventoryClosingsPage() {
             </div>
             <div>
               <label htmlFor="ic-inv" className="block font-medium mb-1">{t.inventoryClosing.invAccount}</label>
-              <SearchableSelect id="ic-inv" required size="md" options={invOptions} value={inventoryAccountId} onChange={setInventoryAccountId} language={language} dropdownMinWidth={260} />
+              <SearchableSelect id="ic-inv" required size="md" options={invOptions} value={inventoryAccountId} onChange={(v) => patchForm({ invId: v })} language={language} dropdownMinWidth={260} />
             </div>
             <div>
               <label htmlFor="ic-cogs" className="block font-medium mb-1">{t.inventoryClosing.cogsAccount}</label>
-              <AccountCombobox id="ic-cogs" size="md" accounts={cogsAccounts} value={cogsAccountId} onChange={setCogsAccountId} language={language} className="w-full" />
+              <AccountCombobox id="ic-cogs" size="md" accounts={cogsAccounts} value={cogsAccountId} onChange={(v) => patchForm({ cogsId: v })} language={language} className="w-full" />
             </div>
             <div>
               <label htmlFor="ic-end" className="block font-medium mb-1">{t.inventoryClosing.endingVal}</label>
-              <AmountInput id="ic-end" required value={endingStock} onChange={setEndingStock} placeholder="880.000.000" className="w-full h-9 px-2 border border-[#cbd5e1] rounded-md text-right font-mono-num bg-white" />
+              <AmountInput id="ic-end" required value={endingStock} onChange={(v) => patchForm({ endingStock: v })} placeholder="880.000.000" className="w-full h-9 px-2 border border-[#cbd5e1] rounded-md text-right font-mono-num bg-white" />
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-            <div className="flex flex-wrap items-center gap-4 text-[#334155]">
+          <div className="flex flex-wrap items-end justify-between gap-3 pt-1">
+            <div className="flex-1 min-w-[220px]">
+              <label htmlFor="ic-notes" className="block font-medium mb-1">{t.crud.invNotesLabel}</label>
+              <input id="ic-notes" type="text" value={notes} onChange={(e) => patchForm({ notes: e.target.value })} placeholder={t.crud.invNotesPlaceholder} className="w-full h-9 px-2.5 border border-[#cbd5e1] rounded-md bg-white" />
+            </div>
+            <div className="flex flex-wrap items-center gap-4 text-[#334155] pb-1.5">
               <span>{t.inventoryClosing.bookVal}: <strong className="font-mono-num text-[#0f172a]">{formatIdr(selectedBook)}</strong></span>
               {endingStock && (
                 <span>{t.inventoryClosing.estAdjustment}: <strong className={`font-mono-num ${previewDelta < 0 ? "text-[#b91c1c]" : "text-[#0f766e]"}`}>{formatIdr(previewDelta)}</strong></span>
@@ -188,17 +197,31 @@ export default function InventoryClosingsPage() {
               ) : (
                 (overview?.history ?? []).map((h) => (
                   <tr key={h.id}>
-                    <td className="font-mono-num">{h.closingDate}</td>
-                    <td>{h.inventoryAccountCode} - {language === "zh" ? h.inventoryAccountNameZh : h.inventoryAccountNameId}</td>
-                    <td>{h.cogsAccountCode} - {h.cogsAccountNameId}</td>
-                    <td className="text-right font-mono-num">{formatIdr(h.openingBookValue)}</td>
-                    <td className="text-right font-mono-num">{formatIdr(h.endingStockValue)}</td>
-                    <td className={`text-right font-mono-num font-medium ${h.adjustmentAmount < 0 ? "text-[#b91c1c]" : "text-[#0f766e]"}`}>{formatIdr(h.adjustmentAmount)}</td>
-                    <td className="font-mono-num text-[#1e3a8a]">{h.journalNumber ?? "-"}</td>
-                    <td>
-                      <button type="button" aria-label={t.journals.deleteBtn} onClick={() => setPendingDeleteId(h.id)} className="p-1 text-[#b91c1c] hover:bg-red-50 rounded">
-                        <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-                      </button>
+                    <td data-label={t.journals.date} className="font-mono-num">{h.closingDate}</td>
+                    <td data-label={t.inventoryClosing.invAccount}>
+                      <div>{h.inventoryAccountCode} - {language === "zh" ? h.inventoryAccountNameZh : h.inventoryAccountNameId}</div>
+                      {h.notes && <div className="text-[11px] text-[#475569]">{h.notes}</div>}
+                    </td>
+                    <td data-label={t.inventoryClosing.cogsAccount}>{h.cogsAccountCode} - {language === "zh" && h.cogsAccountNameZh ? h.cogsAccountNameZh : h.cogsAccountNameId}</td>
+                    <td data-label={t.inventoryClosing.bookVal} className="text-right font-mono-num">{formatIdr(h.openingBookValue)}</td>
+                    <td data-label={t.inventoryClosing.endingVal} className="text-right font-mono-num">{formatIdr(h.endingStockValue)}</td>
+                    <td data-label={t.inventoryClosing.estAdjustment} className={`text-right font-mono-num font-medium ${h.adjustmentAmount < 0 ? "text-[#b91c1c]" : "text-[#0f766e]"}`}>{formatIdr(h.adjustmentAmount)}</td>
+                    <td data-label={t.journals.journalNo} className="font-mono-num text-[#1e3a8a]">
+                      {h.journalEntryId && h.journalNumber ? (
+                        <button type="button" onClick={() => void openJournal(h.journalEntryId!)} className="font-semibold hover:underline">
+                          {h.journalNumber}
+                        </button>
+                      ) : "-"}
+                    </td>
+                    <td data-label={t.periods.action}>
+                      <div className="flex items-center gap-1">
+                        <button type="button" aria-label={t.ux.editBtn} onClick={() => setEditingItem(h)} className="p-1 text-[#1e3a8a] hover:bg-[#eff6ff] rounded">
+                          <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
+                        </button>
+                        <button type="button" aria-label={t.journals.deleteBtn} onClick={() => setPendingDeleteId(h.id)} className="p-1 text-[#b91c1c] hover:bg-red-50 rounded">
+                          <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))
@@ -217,6 +240,29 @@ export default function InventoryClosingsPage() {
           onCancel={() => setPendingDeleteId(null)}
           onConfirm={() => void executeDelete()}
         />
+
+        {activeCompanyId && (
+          <InventoryClosingEditDialog
+            key={`inv-edit-${editingItem?.id ?? "none"}`}
+            item={editingItem}
+            companyId={activeCompanyId}
+            language={language}
+            onClose={() => setEditingItem(null)}
+            onSaved={() => { showToast(t.crud.toastInvUpdated, "success"); setReloadTick((v) => v + 1); void refreshCompanies(); }}
+          />
+        )}
+
+        {activeCompanyId && (
+          <JournalDetailDialog
+            key={`jv-${inspecting?.id ?? "none"}`}
+            journal={inspecting}
+            companyId={activeCompanyId}
+            language={language}
+            isInternal={Boolean(isInternal)}
+            onClose={closeJournal}
+            onUpdated={() => setReloadTick((v) => v + 1)}
+          />
+        )}
       </div>
     </WorkspaceShell>
   );

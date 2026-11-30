@@ -116,6 +116,8 @@ export interface FixedAssetDto {
   disposalProceeds: number | null;
   disposalGainLoss: number | null;
   entries: AssetDepreciationEntryDto[];
+  initialAccumulatedDepreciation?: number;
+  initialDepreciatedMonths?: number;
 }
 
 export interface RunDepreciationResultDto {
@@ -147,6 +149,7 @@ export interface FiscalReconciliationAccountLineDto {
   negativeCorrection: number;
   fiscalAmount: number;
   reasonCode: string;
+  reasonZh?: string;
 }
 
 export interface ManualFiscalAdjustmentDto {
@@ -163,6 +166,7 @@ export interface LossCompensationUsageDto {
   availableAmount: number;
   usedThisYear: number;
   remainingAfter: number;
+  taxLossCarryforwardId?: string;
 }
 
 export interface CorporateTaxComputationDto {
@@ -199,6 +203,14 @@ export interface CorporateTaxComputationDto {
   settlementStatus: string;
   estimatedNextYearMonthlyPph25: number;
   notes: string | null;
+  pkpRoundingUnit?: number;
+  smallTurnoverLimit?: number;
+  facilityTurnoverCap?: number;
+  umkmRatePercent?: number;
+  art31EGrossTurnover?: number;
+  umkmExpiredWarning?: string | null;
+  regimeStatusNoteId?: string | null;
+  regimeStatusNoteZh?: string | null;
 }
 
 export interface AnnualClosingStatusDto {

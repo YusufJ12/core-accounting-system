@@ -14,6 +14,7 @@ import {
   TaxRegulationsTable,
 } from "@/components/masters/TaxMastersTables";
 import { AlertBanner } from "@/components/ui/AlertBanner";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { useToast } from "@/context/ToastContext";
 import { apiFetch } from "@/lib/api";
 import { useWorkspace } from "@/context/WorkspaceContext";
@@ -68,6 +69,8 @@ export default function TaxMastersPage() {
   const [depModal, setDepModal] = useState<{ item: FiscalDepreciationGroupDto | null } | null>(null);
   const [typeModal, setTypeModal] = useState<{ item: AccountTypeDto | null } | null>(null);
   const [sptModal, setSptModal] = useState<{ item: SptAccountMappingDto | null } | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<{ path: string; label: string; kind: "reg" | "other" } | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   const reloadRegulations = useCallback(async (targetDate: string) => {
     if (!isInternal) return;
@@ -119,10 +122,13 @@ export default function TaxMastersPage() {
 
   const tabOrder: MasterTab[] = ["regulations", "depreciation", "accountTypes", "sptMappings"];
   const handleTabKeyDown = (e: React.KeyboardEvent, idx: number) => {
-    if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+    let next: MasterTab | null = null;
+    if (e.key === "ArrowRight") next = tabOrder[(idx + 1) % tabOrder.length];
+    else if (e.key === "ArrowLeft") next = tabOrder[(idx - 1 + tabOrder.length) % tabOrder.length];
+    else if (e.key === "Home") next = tabOrder[0];
+    else if (e.key === "End") next = tabOrder[tabOrder.length - 1];
+    if (next) {
       e.preventDefault();
-      const delta = e.key === "ArrowRight" ? 1 : -1;
-      const next = tabOrder[(idx + delta + tabOrder.length) % tabOrder.length];
       selectTab(next);
       document.getElementById(`tab-${next}`)?.focus();
     }
@@ -205,75 +211,52 @@ export default function TaxMastersPage() {
                   </button>
                 )}
               </div>
-              <TaxRegulationsTable rows={regulations} language={language} isSupervisor={isSupervisor} onEdit={(r) => setRuleModal({ item: r })} />
+              <TaxRegulationsTable rows={regulations} language={language} isSupervisor={isSupervisor} onEdit={(r) => setRuleModal({ item: r })} onDelete={(r) => setPendingDelete({ path: `/masters/tax-regulations/${r.id}`, label: `${r.ruleCode} (${r.effectiveFrom})`, kind: "reg" })} />
             </div>
 
             <div role="tabpanel" aria-labelledby="tab-depreciation" hidden={activeTab !== "depreciation"}>
-              <DepreciationGroupsTable rows={depGroups} language={language} isSupervisor={isSupervisor} onEdit={(g) => setDepModal({ item: g })} />
+              <DepreciationGroupsTable rows={depGroups} language={language} isSupervisor={isSupervisor} onEdit={(g) => setDepModal({ item: g })} onDelete={(g) => setPendingDelete({ path: `/masters/depreciation-groups/${g.id}`, label: `${g.code} - ${language === "zh" ? g.nameZh : g.nameId}`, kind: "other" })} />
             </div>
 
             <div role="tabpanel" aria-labelledby="tab-accountTypes" hidden={activeTab !== "accountTypes"}>
-              <AccountTypesTable rows={accountTypes} language={language} isSupervisor={isSupervisor} onEdit={(a) => setTypeModal({ item: a })} />
+              <AccountTypesTable rows={accountTypes} language={language} isSupervisor={isSupervisor} onEdit={(a) => setTypeModal({ item: a })} onDelete={(a) => setPendingDelete({ path: `/masters/account-types/${a.id}`, label: `${a.code} - ${language === "zh" ? a.nameZh : a.nameId}`, kind: "other" })} />
             </div>
 
             <div role="tabpanel" aria-labelledby="tab-sptMappings" hidden={activeTab !== "sptMappings"}>
-              <SptMappingsTable rows={sptMappings} language={language} isSupervisor={isSupervisor} onEdit={(s) => setSptModal({ item: s })} />
+              <SptMappingsTable rows={sptMappings} language={language} isSupervisor={isSupervisor} onEdit={(s) => setSptModal({ item: s })} onDelete={(s) => setPendingDelete({ path: `/masters/spt-mappings/${s.id}`, label: `${s.code} - ${language === "zh" ? s.nameZh : s.nameId}`, kind: "other" })} />
             </div>
           </>
         )}
 
-        {ruleModal && (
-          <TaxRuleFormDialog
-            open
-            key={`rule-${ruleModal.item?.id ?? "new"}`}
-            initial={ruleModal.item}
-            language={language}
-            onClose={() => setRuleModal(null)}
-            onSaved={async () => {
-              await reloadRegulations(asOfDate);
-              showToast(t.masterUx.savedToast, "success");
-            }}
-          />
-        )}
-        {depModal && (
-          <DepreciationGroupDialog
-            open
-            key={`dep-${depModal.item?.id ?? "new"}`}
-            initial={depModal.item}
-            language={language}
-            onClose={() => setDepModal(null)}
-            onSaved={async () => {
-              await reloadOtherMasters();
-              showToast(t.masterUx.savedToast, "success");
-            }}
-          />
-        )}
-        {typeModal && (
-          <AccountTypeDialog
-            open
-            key={`type-${typeModal.item?.id ?? "new"}`}
-            initial={typeModal.item}
-            language={language}
-            onClose={() => setTypeModal(null)}
-            onSaved={async () => {
-              await reloadOtherMasters();
-              showToast(t.masterUx.savedToast, "success");
-            }}
-          />
-        )}
-        {sptModal && (
-          <SptMappingDialog
-            open
-            key={`spt-${sptModal.item?.id ?? "new"}`}
-            initial={sptModal.item}
-            language={language}
-            onClose={() => setSptModal(null)}
-            onSaved={async () => {
-              await reloadOtherMasters();
-              showToast(t.masterUx.savedToast, "success");
-            }}
-          />
-        )}
+        {ruleModal && <TaxRuleFormDialog open key={`rule-${ruleModal.item?.id ?? "new"}`} initial={ruleModal.item} language={language} onClose={() => setRuleModal(null)} onSaved={async () => { await reloadRegulations(asOfDate); showToast(t.masterUx.savedToast, "success"); }} />}
+        {depModal && <DepreciationGroupDialog open key={`dep-${depModal.item?.id ?? "new"}`} initial={depModal.item} language={language} onClose={() => setDepModal(null)} onSaved={async () => { await reloadOtherMasters(); showToast(t.masterUx.savedToast, "success"); }} />}
+        {typeModal && <AccountTypeDialog open key={`type-${typeModal.item?.id ?? "new"}`} initial={typeModal.item} language={language} onClose={() => setTypeModal(null)} onSaved={async () => { await reloadOtherMasters(); showToast(t.masterUx.savedToast, "success"); }} />}
+        {sptModal && <SptMappingDialog open key={`spt-${sptModal.item?.id ?? "new"}`} initial={sptModal.item} language={language} onClose={() => setSptModal(null)} onSaved={async () => { await reloadOtherMasters(); showToast(t.masterUx.savedToast, "success"); }} />}
+
+        <ConfirmDialog
+          open={pendingDelete !== null}
+          title={t.crud.confirmDeleteMasterTitle}
+          message={pendingDelete ? `${pendingDelete.label}. ${t.crud.confirmDeleteMasterMsg}` : t.crud.confirmDeleteMasterMsg}
+          confirmLabel={t.ux.confirmProceed}
+          cancelLabel={t.companies.cancel}
+          busy={deleting}
+          onCancel={() => setPendingDelete(null)}
+          onConfirm={async () => {
+            if (!pendingDelete) return;
+            setDeleting(true);
+            try {
+              await apiFetch(pendingDelete.path, { method: "DELETE" });
+              const kind = pendingDelete.kind;
+              setPendingDelete(null);
+              showToast(t.crud.toastMasterDeleted, "success");
+              if (kind === "reg") await reloadRegulations(asOfDate);
+              else await reloadOtherMasters();
+            } catch (err) {
+              setPendingDelete(null);
+              setError(err instanceof Error ? err.message : "Error");
+            } finally { setDeleting(false); }
+          }}
+        />
       </div>
     </WorkspaceShell>
   );

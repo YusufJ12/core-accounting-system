@@ -29,6 +29,7 @@ public static class DependencyInjection
 
         services.AddSingleton<IJwtTokenGenerator, JwtTokenGenerator>();
         services.AddSingleton<IPasswordHasher, BcryptPasswordHasher>();
+        services.AddSingleton<IUserSessionCache, InMemoryUserSessionCache>();
         services.AddSingleton<IJournalImportQueue, JournalImportQueue>();
         services.AddHostedService<JournalImportBackgroundWorker>();
 

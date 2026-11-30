@@ -1,3 +1,4 @@
+using System.Data;
 using Microsoft.EntityFrameworkCore;
 
 namespace CoreAccounting.Infrastructure.Persistence;
@@ -6,6 +7,11 @@ public static class RlsSchemaInitializer
 {
     public static async Task EnsureSchemaAndRlsAsync(CoreAccountingDbContext db, CancellationToken ct = default)
     {
+        if (await IsSchemaReadyAsync(db, ct))
+        {
+            return;
+        }
+
         await db.Database.EnsureCreatedAsync(ct);
 
         const string sql = """
@@ -59,5 +65,72 @@ public static class RlsSchemaInitializer
         await Phase11SchemaMigrator.EnsureColumnsAsync(db, ct);
         await Phase15SchemaMigrator.EnsureColumnsAsync(db, ct);
         await Phase16SchemaMigrator.EnsureColumnsAsync(db, ct);
+        await Phase24TaxAndAssetSchemaMigrator.EnsureSchemaAsync(db, ct);
+        await Phase22SecuritySchemaMigrator.EnsureSecuritySchemaAsync(db, ct);
+    }
+
+    private static async Task<bool> IsSchemaReadyAsync(CoreAccountingDbContext db, CancellationToken ct)
+    {
+        const string checkSql = """
+            SELECT (
+                EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'coreacc_app')
+                AND EXISTS (
+                    SELECT 1 FROM information_schema.columns
+                    WHERE table_schema = 'public' AND table_name = 'users' AND column_name = 'token_version'
+                )
+                AND EXISTS (
+                    SELECT 1 FROM information_schema.columns
+                    WHERE table_schema = 'public' AND table_name = 'users' AND column_name = 'lockout_until'
+                )
+                AND EXISTS (
+                    SELECT 1 FROM information_schema.columns
+                    WHERE table_schema = 'public' AND table_name = 'system_settings' AND column_name = 'favicon_data_url'
+                )
+                AND EXISTS (
+                    SELECT 1 FROM information_schema.columns
+                    WHERE table_schema = 'public' AND table_name = 'fixed_assets' AND column_name = 'initial_accumulated_depreciation'
+                )
+                AND EXISTS (
+                    SELECT 1 FROM information_schema.columns
+                    WHERE table_schema = 'public' AND table_name = 'tax_loss_carryforwards' AND column_name = 'is_auto_generated'
+                )
+                AND (
+                    SELECT COUNT(*) FROM pg_class c
+                    JOIN pg_namespace n ON n.oid = c.relnamespace
+                    WHERE n.nspname = 'public'
+                      AND c.relname IN (
+                          'fiscal_periods','audit_logs','accounts','company_projects',
+                          'journal_entries','journal_lines','worksheet_templates','worksheet_columns',
+                          'import_jobs','inventory_closings','fixed_assets','asset_depreciation_entries',
+                          'annual_tax_worksheets','tax_loss_carryforwards','tax_loss_utilizations'
+                      )
+                      AND c.relrowsecurity = true
+                      AND c.relforcerowsecurity = true
+                ) = 15
+                AND NOT has_table_privilege('coreacc_app', 'public.users', 'INSERT')
+                AND has_table_privilege('coreacc_app', 'public.users', 'SELECT')
+                AND has_table_privilege('coreacc_app', 'public.journal_entries', 'INSERT')
+                AND has_table_privilege('coreacc_app', 'public.tax_loss_utilizations', 'INSERT')
+            );
+            """;
+
+        var conn = db.Database.GetDbConnection();
+        var shouldClose = conn.State != ConnectionState.Open;
+        if (shouldClose) await conn.OpenAsync(ct);
+        try
+        {
+            await using var cmd = conn.CreateCommand();
+            cmd.CommandText = checkSql;
+            var scalar = await cmd.ExecuteScalarAsync(ct);
+            return scalar is bool ready && ready;
+        }
+        catch
+        {
+            return false;
+        }
+        finally
+        {
+            if (shouldClose) await conn.CloseAsync();
+        }
     }
 }

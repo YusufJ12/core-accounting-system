@@ -4,7 +4,7 @@ import React, { useRef, useState } from "react";
 import { Eye, EyeOff } from "lucide-react";
 import { AlertBanner } from "@/components/ui/AlertBanner";
 import { useToast } from "@/context/ToastContext";
-import { apiFetch } from "@/lib/api";
+import { apiFetch, setStoredToken } from "@/lib/api";
 import { getDictionary } from "@/i18n";
 import type { Language } from "@/types/accounting";
 
@@ -25,7 +25,7 @@ export function PasswordChangeForm({ language, username = "" }: { language: Lang
 
   const handlePasswordSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (newPassword.length < 6) {
+    if (newPassword.length < 8) {
       setNewPassErr(t.settings.passwordTooShort);
       newPassRef.current?.focus();
       return;
@@ -35,10 +35,13 @@ export function PasswordChangeForm({ language, username = "" }: { language: Lang
     setPassStatus("");
     setPassError("");
     try {
-      await apiFetch("/auth/password", {
+      const res = await apiFetch<{ updated: boolean; accessToken?: string }>("/auth/password", {
         method: "PUT",
         body: JSON.stringify({ currentPassword, newPassword }),
       });
+      if (res?.accessToken) {
+        setStoredToken(res.accessToken);
+      }
       setCurrentPassword("");
       setNewPassword("");
       setPassTouched(false);
@@ -112,7 +115,7 @@ export function PasswordChangeForm({ language, username = "" }: { language: Lang
               name="newPassword"
               type={showNew ? "text" : "password"}
               required
-              minLength={6}
+              minLength={8}
               autoComplete="new-password"
               aria-invalid={newPassErr ? "true" : undefined}
               aria-describedby={newPassErr ? "new-pass-err" : undefined}
@@ -120,10 +123,10 @@ export function PasswordChangeForm({ language, username = "" }: { language: Lang
               onChange={(e) => {
                 setNewPassword(e.target.value);
                 setPassTouched(true);
-                if (newPassErr && e.target.value.length >= 6) setNewPassErr("");
+                if (newPassErr && e.target.value.length >= 8) setNewPassErr("");
               }}
               onBlur={() => {
-                if (passTouched && newPassword.length > 0 && newPassword.length < 6) {
+                if (passTouched && newPassword.length > 0 && newPassword.length < 8) {
                   setNewPassErr(t.settings.passwordTooShort);
                 }
               }}

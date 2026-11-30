@@ -55,8 +55,8 @@ export default function SettingsPage() {
       .then((res) => {
         if (active) setMasterSettings(res);
       })
-      .catch(() => {
-        // non-blocking
+      .catch((err) => {
+        console.error("Failed loading system settings:", err);
       });
     return () => {
       active = false;

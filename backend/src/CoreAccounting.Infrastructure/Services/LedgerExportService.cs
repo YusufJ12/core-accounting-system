@@ -83,24 +83,23 @@ public static class LedgerExportService
                             cols.ConstantColumn(92);
                         });
 
-                        t.Cell().ColumnSpan(5).Background("#EFF6FF").Padding(4)
-                            .Text($"{acc.AccountCode} - {Label(acc.NameId, acc.NameZh, lang)}").SemiBold().FontColor("#1E3A8A");
-                        t.Cell().ColumnSpan(3).Background("#EFF6FF").AlignRight().Padding(4)
-                            .Text($"{Label("Saldo Awal", "期初余额", lang)}: {PdfExportService.Fmt(acc.OpeningBalance)}").SemiBold();
+                        t.Header(h =>
+                        {
+                            h.Cell().ColumnSpan(5).Background("#EFF6FF").Padding(4)
+                                .Text($"{acc.AccountCode} - {Label(acc.NameId, acc.NameZh, lang)}").SemiBold().FontColor("#1E3A8A");
+                            h.Cell().ColumnSpan(3).Background("#EFF6FF").AlignRight().Padding(4)
+                                .Text($"{Label("Saldo Awal", "期初余额", lang)}: {PdfExportService.Fmt(acc.OpeningBalance)}").SemiBold();
 
-                        string[] hdrs =
-                        [
-                            Label("Tanggal", "日期", lang),
-                            Label("No. Jurnal", "凭证号", lang),
-                            Label("Referensi", "单据号", lang),
-                            Label("Proyek", "项目", lang),
-                            Label("Keterangan", "摘要", lang),
-                            Label("Debit", "借方", lang),
-                            Label("Kredit", "贷方", lang),
-                            Label("Saldo", "余额", lang)
-                        ];
-                        foreach (var h in hdrs)
-                            t.Cell().Background("#F1F5F9").BorderBottom(0.75f).BorderColor("#CBD5E1").Padding(3).Text(h).SemiBold();
+                            string[] hdrs =
+                            [
+                                Label("Tanggal", "日期", lang), Label("No. Jurnal", "凭证号", lang),
+                                Label("Referensi", "单据号", lang), Label("Proyek", "项目", lang),
+                                Label("Keterangan", "摘要", lang), Label("Debit", "借方", lang),
+                                Label("Kredit", "贷方", lang), Label("Saldo", "余额", lang)
+                            ];
+                            foreach (var lbl in hdrs)
+                                h.Cell().Background("#F1F5F9").BorderBottom(0.75f).BorderColor("#CBD5E1").Padding(3).Text(lbl).SemiBold();
+                        });
 
                         foreach (var m in acc.Mutations)
                         {
@@ -128,7 +127,7 @@ public static class LedgerExportService
     public static byte[] GenerateGeneralLedgerXlsx(Company co, GeneralLedgerReportDto r, string lang, SystemSetting? setting = null)
     {
         using var wb = new XLWorkbook();
-        var ws = wb.Worksheets.Add("BukuBesar");
+        var ws = wb.Worksheets.Add(ExportLocalizationHelper.SheetName("BukuBesar", "总分类账", lang));
         ws.Cell(1, 1).Value = CompanyHeader(co, lang);
         ws.Cell(1, 1).Style.Font.Bold = true;
         ws.Cell(2, 1).Value = Label(
@@ -157,8 +156,8 @@ public static class LedgerExportService
         var row = 5;
         foreach (var acc in r.Accounts)
         {
-            var accLabel = Label(acc.NameId, acc.NameZh, lang);
-            ws.Cell(row, 1).Value = acc.AccountCode;
+            var accLabel = ExcelExportService.SafeText(Label(acc.NameId, acc.NameZh, lang));
+            ws.Cell(row, 1).Value = ExcelExportService.SafeText(acc.AccountCode);
             ws.Cell(row, 2).Value = accLabel;
             ws.Cell(row, 7).Value = Label("Saldo Awal", "期初余额", lang);
             ws.Range(row, 1, row, 10).Style.Fill.BackgroundColor = XLColor.FromHtml("#EFF6FF");
@@ -169,13 +168,13 @@ public static class LedgerExportService
             var mutStart = row;
             foreach (var m in acc.Mutations)
             {
-                ws.Cell(row, 1).Value = acc.AccountCode;
+                ws.Cell(row, 1).Value = ExcelExportService.SafeText(acc.AccountCode);
                 ws.Cell(row, 2).Value = accLabel;
                 ws.Cell(row, 3).Value = m.EntryDate.ToString("yyyy-MM-dd");
-                ws.Cell(row, 4).Value = m.JournalNumber;
-                ws.Cell(row, 5).Value = m.ReferenceNo;
-                ws.Cell(row, 6).Value = m.ProjectCode ?? string.Empty;
-                ws.Cell(row, 7).Value = m.Description;
+                ws.Cell(row, 4).Value = ExcelExportService.SafeText(m.JournalNumber);
+                ws.Cell(row, 5).Value = ExcelExportService.SafeText(m.ReferenceNo);
+                ws.Cell(row, 6).Value = ExcelExportService.SafeText(m.ProjectCode);
+                ws.Cell(row, 7).Value = ExcelExportService.SafeText(m.Description);
                 SetAmt(ws.Cell(row, 8), m.Debit);
                 SetAmt(ws.Cell(row, 9), m.Credit);
                 SetAmt(ws.Cell(row, 10), m.RunningBalance);
@@ -208,7 +207,7 @@ public static class LedgerExportService
         SystemSetting? setting = null)
     {
         using var wb = new XLWorkbook();
-        var ws = wb.Worksheets.Add("DaftarJurnal");
+        var ws = wb.Worksheets.Add(ExportLocalizationHelper.SheetName("DaftarJurnal", "记账凭证序时账", lang));
         ws.Cell(1, 1).Value = CompanyHeader(co, lang);
         ws.Cell(1, 1).Style.Font.Bold = true;
         var periodTag = month.HasValue ? $"{month.Value:D2}/{year}" : $"{year}";
@@ -238,14 +237,14 @@ public static class LedgerExportService
         {
             foreach (var l in j.Lines)
             {
-                ws.Cell(row, 1).Value = j.JournalNumber;
+                ws.Cell(row, 1).Value = ExcelExportService.SafeText(j.JournalNumber);
                 ws.Cell(row, 2).Value = j.EntryDate.ToString("yyyy-MM-dd");
-                ws.Cell(row, 3).Value = j.ReferenceNo;
-                ws.Cell(row, 4).Value = j.Status.ToString();
-                ws.Cell(row, 5).Value = l.AccountCode;
-                ws.Cell(row, 6).Value = Label(l.AccountNameId, l.AccountNameZh, lang);
-                ws.Cell(row, 7).Value = l.ProjectCode ?? string.Empty;
-                ws.Cell(row, 8).Value = string.IsNullOrWhiteSpace(l.Description) ? j.Description : l.Description;
+                ws.Cell(row, 3).Value = ExcelExportService.SafeText(j.ReferenceNo);
+                ws.Cell(row, 4).Value = ExcelExportService.SafeText(ExportLocalizationHelper.JournalStatusLabel(j.Status, lang));
+                ws.Cell(row, 5).Value = ExcelExportService.SafeText(l.AccountCode);
+                ws.Cell(row, 6).Value = ExcelExportService.SafeText(Label(l.AccountNameId, l.AccountNameZh, lang));
+                ws.Cell(row, 7).Value = ExcelExportService.SafeText(l.ProjectCode);
+                ws.Cell(row, 8).Value = ExcelExportService.SafeText(string.IsNullOrWhiteSpace(l.Description) ? j.Description : l.Description);
                 SetAmt(ws.Cell(row, 9), l.Debit);
                 SetAmt(ws.Cell(row, 10), l.Credit);
                 row++;

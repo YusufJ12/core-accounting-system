@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { Pencil } from "lucide-react";
+import { Pencil, Trash2 } from "lucide-react";
 import { getDictionary } from "@/i18n";
 import type {
   AccountTypeDto,
@@ -11,27 +11,46 @@ import type {
   TaxRegulationDto,
 } from "@/types/accounting";
 
-interface EditBtnProps {
-  label: string;
-  onClick: () => void;
-}
-
-function EditRowButton({ label, onClick }: EditBtnProps) {
+function RowActionButtons({
+  editLabel,
+  deleteLabel,
+  onEdit,
+  onDelete,
+  disableDelete = false,
+}: {
+  editLabel: string;
+  deleteLabel: string;
+  onEdit: () => void;
+  onDelete: () => void;
+  disableDelete?: boolean;
+}) {
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="inline-flex items-center gap-1 h-7 px-2 rounded border border-[#cbd5e1] bg-white hover:bg-[#f1f5f9] text-[#1e3a8a] font-medium"
-    >
-      <Pencil className="w-3 h-3" aria-hidden="true" />
-      <span>{label}</span>
-    </button>
+    <div className="inline-flex items-center justify-end gap-1.5">
+      <button
+        type="button"
+        onClick={onEdit}
+        className="inline-flex items-center gap-1 h-7 px-2 rounded border border-[#cbd5e1] bg-white hover:bg-[#f1f5f9] text-[#1e3a8a] font-medium"
+      >
+        <Pencil className="w-3 h-3" aria-hidden="true" />
+        <span>{editLabel}</span>
+      </button>
+      {!disableDelete && (
+        <button
+          type="button"
+          aria-label={deleteLabel}
+          onClick={onDelete}
+          className="inline-flex items-center justify-center h-7 w-7 rounded border border-red-200 bg-white hover:bg-red-50 text-[#b91c1c]"
+        >
+          <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+        </button>
+      )}
+    </div>
   );
 }
 
 export function TaxRegulationsTable({
-  rows, language, isSupervisor, onEdit,
-}: { rows: TaxRegulationDto[]; language: Language; isSupervisor: boolean; onEdit: (r: TaxRegulationDto) => void }) {
+  rows, language, isSupervisor, onEdit, onDelete,
+}: { rows: TaxRegulationDto[]; language: Language; isSupervisor: boolean; onEdit: (r: TaxRegulationDto) => void; onDelete: (r: TaxRegulationDto) => void }) {
   const t = getDictionary(language);
   return (
     <div tabIndex={0} role="region" aria-label={t.masters.tabs.regulations} className="table-wrapper">
@@ -63,7 +82,7 @@ export function TaxRegulationsTable({
               <td data-label={t.masters.dppFactor} className="text-right font-mono-num">{r.dppFactorNumerator}/{r.dppFactorDenominator}</td>
               {isSupervisor && (
                 <td data-label={t.masterUx.actionsCol} className="text-right">
-                  <EditRowButton label={t.masterUx.editBtn} onClick={() => onEdit(r)} />
+                  <RowActionButtons editLabel={t.masterUx.editBtn} deleteLabel={`${t.crud.deleteBtn} ${r.ruleCode}`} onEdit={() => onEdit(r)} onDelete={() => onDelete(r)} />
                 </td>
               )}
             </tr>
@@ -75,8 +94,8 @@ export function TaxRegulationsTable({
 }
 
 export function DepreciationGroupsTable({
-  rows, language, isSupervisor, onEdit,
-}: { rows: FiscalDepreciationGroupDto[]; language: Language; isSupervisor: boolean; onEdit: (g: FiscalDepreciationGroupDto) => void }) {
+  rows, language, isSupervisor, onEdit, onDelete,
+}: { rows: FiscalDepreciationGroupDto[]; language: Language; isSupervisor: boolean; onEdit: (g: FiscalDepreciationGroupDto) => void; onDelete: (g: FiscalDepreciationGroupDto) => void }) {
   const t = getDictionary(language);
   return (
     <div tabIndex={0} role="region" aria-label={t.masters.tabs.depreciation} className="table-wrapper">
@@ -105,7 +124,7 @@ export function DepreciationGroupsTable({
               <td data-label={t.masters.regRef} className="text-[11px] text-[#475569]">{g.regulationRef}</td>
               {isSupervisor && (
                 <td data-label={t.masterUx.actionsCol} className="text-right">
-                  <EditRowButton label={t.masterUx.editBtn} onClick={() => onEdit(g)} />
+                  <RowActionButtons editLabel={t.masterUx.editBtn} deleteLabel={`${t.crud.deleteBtn} ${g.code}`} onEdit={() => onEdit(g)} onDelete={() => onDelete(g)} />
                 </td>
               )}
             </tr>
@@ -117,8 +136,8 @@ export function DepreciationGroupsTable({
 }
 
 export function AccountTypesTable({
-  rows, language, isSupervisor, onEdit,
-}: { rows: AccountTypeDto[]; language: Language; isSupervisor: boolean; onEdit: (a: AccountTypeDto) => void }) {
+  rows, language, isSupervisor, onEdit, onDelete,
+}: { rows: AccountTypeDto[]; language: Language; isSupervisor: boolean; onEdit: (a: AccountTypeDto) => void; onDelete: (a: AccountTypeDto) => void }) {
   const t = getDictionary(language);
   return (
     <div tabIndex={0} role="region" aria-label={t.masters.tabs.accountTypes} className="table-wrapper">
@@ -154,7 +173,7 @@ export function AccountTypesTable({
               </td>
               {isSupervisor && (
                 <td data-label={t.masterUx.actionsCol} className="text-right">
-                  <EditRowButton label={t.masterUx.editBtn} onClick={() => onEdit(at)} />
+                  <RowActionButtons editLabel={t.masterUx.editBtn} deleteLabel={`${t.crud.deleteBtn} ${at.code}`} disableDelete={at.isSystem} onEdit={() => onEdit(at)} onDelete={() => onDelete(at)} />
                 </td>
               )}
             </tr>
@@ -166,8 +185,8 @@ export function AccountTypesTable({
 }
 
 export function SptMappingsTable({
-  rows, language, isSupervisor, onEdit,
-}: { rows: SptAccountMappingDto[]; language: Language; isSupervisor: boolean; onEdit: (s: SptAccountMappingDto) => void }) {
+  rows, language, isSupervisor, onEdit, onDelete,
+}: { rows: SptAccountMappingDto[]; language: Language; isSupervisor: boolean; onEdit: (s: SptAccountMappingDto) => void; onDelete: (s: SptAccountMappingDto) => void }) {
   const t = getDictionary(language);
   return (
     <div tabIndex={0} role="region" aria-label={t.masters.tabs.sptMappings} className="table-wrapper">
@@ -192,7 +211,7 @@ export function SptMappingsTable({
               <td data-label={t.masterUx.sortOrder} className="text-right font-mono-num">{s.sortOrder}</td>
               {isSupervisor && (
                 <td data-label={t.masterUx.actionsCol} className="text-right">
-                  <EditRowButton label={t.masterUx.editBtn} onClick={() => onEdit(s)} />
+                  <RowActionButtons editLabel={t.masterUx.editBtn} deleteLabel={`${t.crud.deleteBtn} ${s.code}`} onEdit={() => onEdit(s)} onDelete={() => onDelete(s)} />
                 </td>
               )}
             </tr>

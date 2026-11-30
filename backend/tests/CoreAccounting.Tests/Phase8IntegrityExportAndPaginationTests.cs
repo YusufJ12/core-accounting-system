@@ -203,7 +203,7 @@ public class Phase8IntegrityExportAndPaginationTests(WebApplicationFactory<Progr
         using (var ms = new MemoryStream(await glXlsx.Content.ReadAsByteArrayAsync()))
         using (var wb = new XLWorkbook(ms))
         {
-            var ws = wb.Worksheet("BukuBesar");
+            var ws = wb.Worksheet("总分类账");
             Assert.Contains("总分类账", ws.Cell(2, 1).GetString());
             Assert.Contains(ws.CellsUsed(c => c.HasFormula), c => c.FormulaA1.Contains("SUM("));
         }

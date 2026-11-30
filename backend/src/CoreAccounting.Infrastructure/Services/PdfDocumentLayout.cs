@@ -48,20 +48,24 @@ public static class PdfDocumentLayout
         if (val < 0m) txt.FontColor("#B91C1C");
     }
 
-    private static byte[]? TryDecodeRasterLogo(string? dataUrl)
+    private static Image? TryLoadRasterLogo(string? dataUrl)
     {
         if (string.IsNullOrWhiteSpace(dataUrl)) return null;
-        string? b64 = null;
-        if (dataUrl.StartsWith("data:image/png;base64,", StringComparison.OrdinalIgnoreCase))
-            b64 = dataUrl["data:image/png;base64,".Length..];
-        else if (dataUrl.StartsWith("data:image/jpeg;base64,", StringComparison.OrdinalIgnoreCase))
-            b64 = dataUrl["data:image/jpeg;base64,".Length..];
-        if (string.IsNullOrWhiteSpace(b64)) return null;
+        if (!CoreAccounting.Application.Common.Models.AvatarValidation.TryNormalize(dataUrl, out var safeUrl, out _) || safeUrl is null)
+            return null;
 
-        var buf = new byte[(b64.Length * 3) / 4 + 4];
-        return Convert.TryFromBase64String(b64, buf, out var written) && written > 0
-            ? buf[..written]
-            : null;
+        var commaIdx = safeUrl.IndexOf(',');
+        if (commaIdx <= 0) return null;
+
+        try
+        {
+            var bytes = Convert.FromBase64String(safeUrl[(commaIdx + 1)..]);
+            return Image.FromBinaryData(bytes);
+        }
+        catch
+        {
+            return null;
+        }
     }
 
     internal static void HeaderBlock(IContainer c, Company co, SystemSetting s, string title, string subtitle, string lang)
@@ -69,7 +73,7 @@ public static class PdfDocumentLayout
         var coName = Label(co.Name, co.NameZh ?? string.Empty, lang);
         var firmLabel = Label(s.FirmNameId, s.FirmNameZh, lang);
         var licPart = string.IsNullOrWhiteSpace(s.FirmLicenseNo) ? string.Empty : $" ({s.FirmLicenseNo})";
-        var logoBytes = TryDecodeRasterLogo(s.AppLogoDataUrl);
+        var logoImage = TryLoadRasterLogo(s.AppLogoDataUrl);
 
         c.PaddingBottom(8).BorderBottom(1).BorderColor("#CBD5E1").Column(col =>
         {
@@ -83,8 +87,8 @@ public static class PdfDocumentLayout
                 });
                 r.ConstantItem(230).AlignRight().Column(right =>
                 {
-                    if (logoBytes is not null)
-                        right.Item().AlignRight().PaddingBottom(2).Height(20).Image(logoBytes).FitHeight();
+                    if (logoImage is not null)
+                        right.Item().AlignRight().PaddingBottom(2).Height(20).Image(logoImage).FitHeight();
                     right.Item().AlignRight().Text($"{firmLabel}{licPart}").FontSize(7.5f).SemiBold().FontColor("#334155");
                     if (s.ShowPdfAddresses && !string.IsNullOrWhiteSpace(s.FirmAddress))
                         right.Item().AlignRight().Text(s.FirmAddress).FontSize(6.5f).FontColor("#475569");

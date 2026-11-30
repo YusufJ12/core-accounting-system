@@ -25,9 +25,10 @@ interface Props {
   accounts: AccountDto[];
   onClose: () => void;
   onSaved: () => void;
+  onRequestDelete?: (tpl: WorksheetTemplateDto) => void;
 }
 
-export function WorksheetTemplateDialog({ open, editing, companyId, language, accounts, onClose, onSaved }: Props) {
+export function WorksheetTemplateDialog({ open, editing, companyId, language, accounts, onClose, onSaved, onRequestDelete }: Props) {
   const t = getDictionary(language);
   const leafAccounts = useMemo(() => accounts.filter((a) => !a.isHeader && a.isActive), [accounts]);
 
@@ -35,6 +36,7 @@ export function WorksheetTemplateDialog({ open, editing, companyId, language, ac
   const [nameId, setNameId] = useState(editing?.nameId ?? "");
   const [nameZh, setNameZh] = useState(editing?.nameZh ?? "");
   const [primaryAccountId, setPrimaryAccountId] = useState(editing?.primaryAccountId ?? leafAccounts[0]?.id ?? "");
+  const [isActive, setIsActive] = useState(editing?.isActive ?? true);
   const [columns, setColumns] = useState<ColDraft[]>(
     editing
       ? editing.columns.map((c) => ({
@@ -60,6 +62,7 @@ export function WorksheetTemplateDialog({ open, editing, companyId, language, ac
         nameZh: nameZh || nameId,
         primaryAccountId,
         description: null,
+        isActive,
         columns: columns
           .filter((c) => c.headerId.trim() && c.contraAccountId)
           .map((c) => ({
@@ -88,14 +91,28 @@ export function WorksheetTemplateDialog({ open, editing, companyId, language, ac
       closeLabel={t.companies.cancel}
       title={editing ? t.worksheets.manageTemplate : t.worksheets.newTemplate}
       footer={
-        <>
-          <button type="button" onClick={onClose} className="h-9 px-3 rounded-md border border-[#cbd5e1] bg-white">
-            {t.companies.cancel}
-          </button>
-          <button type="submit" form="ws-tpl-form" disabled={saving} className="h-9 px-3 rounded-md bg-[#1e3a8a] text-white font-semibold">
-            {t.coa.save}
-          </button>
-        </>
+        <div className="w-full flex flex-wrap items-center justify-between gap-2">
+          <div>
+            {editing && onRequestDelete && (
+              <button
+                type="button"
+                onClick={() => { onClose(); onRequestDelete(editing); }}
+                className="inline-flex items-center gap-1 h-9 px-3 rounded-md border border-red-300 text-[#b91c1c] bg-white hover:bg-red-50 text-xs font-medium"
+              >
+                <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>{t.crud.deleteTemplateBtn}</span>
+              </button>
+            )}
+          </div>
+          <div className="flex gap-2">
+            <button type="button" onClick={onClose} className="h-9 px-3 rounded-md border border-[#cbd5e1] bg-white">
+              {t.companies.cancel}
+            </button>
+            <button type="submit" form="ws-tpl-form" disabled={saving} className="h-9 px-3 rounded-md bg-[#1e3a8a] text-white font-semibold">
+              {t.polish.saveBtn}
+            </button>
+          </div>
+        </div>
       }
     >
       <form id="ws-tpl-form" onSubmit={handleSave} className="space-y-3">
@@ -118,45 +135,50 @@ export function WorksheetTemplateDialog({ open, editing, companyId, language, ac
             />
           </div>
           <div>
-            <label htmlFor="ws-name-id" className="block font-medium mb-1">{t.coa.nameId}</label>
+            <label htmlFor="ws-name-id" className="block font-medium mb-1">{t.polish.nameIdGeneric}</label>
             <input id="ws-name-id" required value={nameId} onChange={(e) => setNameId(e.target.value)} className="w-full h-9 px-2 border border-[#cbd5e1] rounded-md" />
           </div>
           <div>
-            <label htmlFor="ws-name-zh" className="block font-medium mb-1">{t.coa.nameZh}</label>
+            <label htmlFor="ws-name-zh" className="block font-medium mb-1">{t.polish.nameZhGeneric}</label>
             <input id="ws-name-zh" value={nameZh} onChange={(e) => setNameZh(e.target.value)} className="w-full h-9 px-2 border border-[#cbd5e1] rounded-md" />
           </div>
         </div>
+
+        <label className="inline-flex items-center gap-2 text-xs text-[#0f172a]">
+          <input type="checkbox" checked={isActive} onChange={(e) => setIsActive(e.target.checked)} />
+          <span>{t.crud.templateActiveLabel}</span>
+        </label>
 
         <div className="space-y-2">
           {columns.map((col, idx) => (
             <div key={col.key} className="grid grid-cols-12 gap-2 items-center">
               <input
-                aria-label={`Header ID ${idx + 1}`}
-                placeholder="Header ID"
+                aria-label={`${t.polish.headerIdPlaceholder} ${idx + 1}`}
+                placeholder={t.polish.headerIdPlaceholder}
                 value={col.headerId}
                 onChange={(e) => setColumns((p) => p.map((x, i) => (i === idx ? { ...x, headerId: e.target.value } : x)))}
                 className="col-span-3 h-8 px-2 border border-[#cbd5e1] rounded"
               />
               <input
-                aria-label={`Header ZH ${idx + 1}`}
-                placeholder="Header 中文"
+                aria-label={`${t.polish.headerZhPlaceholder} ${idx + 1}`}
+                placeholder={t.polish.headerZhPlaceholder}
                 value={col.headerZh}
                 onChange={(e) => setColumns((p) => p.map((x, i) => (i === idx ? { ...x, headerZh: e.target.value } : x)))}
                 className="col-span-3 h-8 px-2 border border-[#cbd5e1] rounded"
               />
               <AccountCombobox
-                ariaLabel={`Account ${idx + 1}`}
+                ariaLabel={`${t.journals.lineAccount} ${idx + 1}`}
                 size="sm"
                 accounts={leafAccounts}
                 value={col.contraAccountId}
                 onChange={(val) => setColumns((p) => p.map((x, i) => (i === idx ? { ...x, contraAccountId: val } : x)))}
                 language={language}
                 allowEmpty
-                emptyLabel="-- Akun Lawan --"
+                emptyLabel={t.polish.contraAccountEmpty}
                 className="col-span-3 w-full"
               />
               <select
-                aria-label={`Direction ${idx + 1}`}
+                aria-label={`${t.coa.normalBalance} ${idx + 1}`}
                 value={col.direction}
                 onChange={(e) => setColumns((p) => p.map((x, i) => (i === idx ? { ...x, direction: e.target.value as WorksheetDirection } : x)))}
                 className="col-span-2 h-8 px-1.5 border border-[#cbd5e1] rounded bg-white"
@@ -164,7 +186,7 @@ export function WorksheetTemplateDialog({ open, editing, companyId, language, ac
                 <option value="Outflow">{t.worksheets.outflowTag}</option>
                 <option value="Inflow">{t.worksheets.inflowTag}</option>
               </select>
-              <button type="button" onClick={() => setColumns((p) => p.filter((_, i) => i !== idx))} className="col-span-1 p-1 text-[#b91c1c]">
+              <button type="button" aria-label={t.journals.deleteBtn} onClick={() => setColumns((p) => p.filter((_, i) => i !== idx))} className="col-span-1 p-1 text-[#b91c1c]">
                 <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
               </button>
             </div>

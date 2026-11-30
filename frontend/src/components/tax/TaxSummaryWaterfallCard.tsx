@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { AlertBanner } from "@/components/ui/AlertBanner";
 import { formatIdr } from "@/lib/format";
 import { getDictionary } from "@/i18n";
 import type { CorporateTaxComputationDto, Language } from "@/types/accounting";
@@ -31,22 +32,26 @@ export function TaxTopSummaryCards({
   language: Language;
 }) {
   const t = getDictionary(language);
-  const taxDue = data.appliedRegime === "UmkmFinalPp55" ? live.umkmFinalTaxEstimate : live.corporateTaxPayable;
+  const isUmkm = data.appliedRegime === "UmkmFinalPp55";
+  const taxDue = isUmkm ? live.umkmFinalTaxEstimate : live.corporateTaxPayable;
   const statusLabel =
     t.taxWorksheets.statuses[live.settlementStatus as keyof typeof t.taxWorksheets.statuses] ?? live.settlementStatus;
+  const regimeNote = language === "zh" ? data.regimeStatusNoteZh : data.regimeStatusNoteId;
 
   return (
     <div className="space-y-2">
-      {hasUnsaved && (
-        <div className="inline-flex items-center px-2.5 py-1 rounded border border-amber-300 bg-amber-50 text-amber-800 text-[11px] font-medium">
-          {t.masterUx.taxUnsavedBadge}
-        </div>
+      {regimeNote && (
+        <AlertBanner tone={data.umkmExpiredWarning ? "warning" : "info"}>{regimeNote}</AlertBanner>
       )}
+      {hasUnsaved && <AlertBanner tone="warning">{t.masterUx.taxUnsavedBadge}</AlertBanner>}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
         <div className="bg-white border border-[#e2e8f0] rounded-md p-3">
           <div className="text-[#475569]">{t.taxWorksheets.commercialTurnover}</div>
           <div className="text-base font-mono-num font-semibold text-[#0f172a] mt-0.5">{formatIdr(data.commercialTurnover)}</div>
-          <div className="text-[11px] text-[#475569]">{t.regimes[data.appliedRegime]}</div>
+          <div className="text-[11px] text-[#475569]">
+            {t.regimes[data.appliedRegime]}
+            {data.finalTaxedTurnover > 0 ? ` (${t.taxWorksheets.finalTurnover}: ${formatIdr(data.finalTaxedTurnover)})` : ""}
+          </div>
         </div>
         <div className="bg-white border border-[#e2e8f0] rounded-md p-3">
           <div className="text-[#475569]">{t.taxWorksheets.fiscalIncome}</div>
@@ -56,7 +61,7 @@ export function TaxTopSummaryCards({
           <div className="text-[11px] text-[#475569]">{t.taxWorksheets.pkpRounded}: {formatIdr(live.pkpRounded)}</div>
         </div>
         <div className="bg-white border border-[#e2e8f0] rounded-md p-3">
-          <div className="text-[#475569]">{t.taxWorksheets.taxPayable}</div>
+          <div className="text-[#475569]">{isUmkm ? t.taxWorksheets.umkmEstimate : t.taxWorksheets.taxPayable}</div>
           <div className="text-base font-mono-num font-semibold text-[#1e3a8a] mt-0.5">{formatIdr(taxDue)}</div>
           <div className="text-[11px] text-[#475569]">{data.appliedRegulationRef}</div>
         </div>
@@ -94,7 +99,7 @@ export function TaxIndukWaterfallTable({
       <div className="divide-y divide-[#e2e8f0]">
         <div className="flex justify-between px-3 py-1.5">
           <span className="text-[#334155]">{t.masterUx.comProfitLabel}</span>
-          <span className="font-mono-num font-medium">{formatIdr(data.commercialProfitBeforeTax)}</span>
+          <span className={`font-mono-num font-medium ${data.commercialProfitBeforeTax < 0 ? "text-[#b91c1c]" : ""}`}>{formatIdr(data.commercialProfitBeforeTax)}</span>
         </div>
         <div className="flex justify-between px-3 py-1.5">
           <span className="text-[#334155]">{t.masterUx.totalPosLabel}</span>
@@ -106,7 +111,7 @@ export function TaxIndukWaterfallTable({
         </div>
         <div className="flex justify-between px-3 py-1.5 bg-white font-semibold">
           <span className="text-[#0f172a]">{t.taxWorksheets.fiscalIncome}</span>
-          <span className="font-mono-num">{formatIdr(live.fiscalNetIncome)}</span>
+          <span className={`font-mono-num ${live.fiscalNetIncome < 0 ? "text-[#b91c1c]" : ""}`}>{formatIdr(live.fiscalNetIncome)}</span>
         </div>
         {live.totalLossCompensated > 0 && (
           <div className="flex justify-between px-3 py-1.5">
@@ -120,7 +125,9 @@ export function TaxIndukWaterfallTable({
         </div>
         <div className="flex justify-between px-3 py-1.5">
           <span className="text-[#334155]">
-            {t.taxWorksheets.taxPayable} ({data.appliedRegime === "UmkmFinalPp55" ? "0,5%" : `${data.facilityRatePercent.toFixed(0)}% / ${data.standardRatePercent.toFixed(0)}%`})
+            {data.appliedRegime === "UmkmFinalPp55"
+              ? `${t.taxWorksheets.umkmEstimate} (${data.umkmRatePercent ?? 0.5}%)`
+              : `${t.taxWorksheets.taxPayable} (${data.facilityRatePercent.toFixed(0)}% / ${data.standardRatePercent.toFixed(0)}%)`}
           </span>
           <span className="font-mono-num font-semibold text-[#1e3a8a]">{formatIdr(taxDue)}</span>
         </div>

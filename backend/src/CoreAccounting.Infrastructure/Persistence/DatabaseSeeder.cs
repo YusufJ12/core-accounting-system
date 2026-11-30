@@ -1,5 +1,4 @@
 using CoreAccounting.Application.Common.Interfaces;
-using CoreAccounting.Application.Common.Models;
 using CoreAccounting.Domain.Entities;
 using CoreAccounting.Domain.Enums;
 using CoreAccounting.Infrastructure.Persistence.Seeders;
@@ -19,7 +18,8 @@ public static class DatabaseSeeder
     {
         tenantContext.SetBypassRls(true);
 
-        var seedSampleData = !string.Equals(configuration?["Seed:SampleData"], "false", StringComparison.OrdinalIgnoreCase);
+        // Fail-closed: sample data & demo panel only enabled when explicitly configured "true"
+        var seedSampleData = string.Equals(configuration?["Seed:SampleData"], "true", StringComparison.OrdinalIgnoreCase);
 
         if (!await db.SystemSettings.AnyAsync(ct))
         {
@@ -49,34 +49,7 @@ public static class DatabaseSeeder
             return;
         }
 
-        if (!await db.Users.AnyAsync(ct))
-        {
-            var adminEmail = configuration?["Seed:AdminEmail"];
-            if (string.IsNullOrWhiteSpace(adminEmail)) adminEmail = "supervisor@kkp-nusantara.id";
-            var adminName = configuration?["Seed:AdminFullName"];
-            if (string.IsNullOrWhiteSpace(adminName)) adminName = "Administrator Utama KKP";
-            var adminPassword = configuration?["Seed:AdminPassword"];
-            if (string.IsNullOrWhiteSpace(adminPassword)) adminPassword = "Pajak#2026!";
-            var rawUsername = configuration?["Seed:AdminUsername"];
-            var adminUsername = UsernameValidation.TryNormalize(rawUsername, out var parsedUname, out _)
-                ? parsedUname
-                : UsernameValidation.DeriveFromEmail(adminEmail);
-
-            db.Users.Add(new User
-            {
-                Id = Guid.Parse("22222222-2222-2222-2222-222222222201"),
-                Username = adminUsername,
-                Email = adminEmail.Trim(),
-                FullName = adminName.Trim(),
-                PasswordHash = passwordHasher.Hash(adminPassword),
-                OriginType = UserOriginType.InternalFirm,
-                SystemRole = SystemRole.FirmSupervisor,
-                PreferredLanguage = "id",
-                IsActive = true,
-                CreatedAt = DateTimeOffset.UtcNow
-            });
-            await db.SaveChangesAsync(ct);
-        }
+        await AdminBootstrapSeeder.SeedIfEmptyAsync(db, passwordHasher, configuration, ct);
     }
 
     private static async Task SeedPhase1UsersAndCompaniesAsync(
@@ -100,6 +73,10 @@ public static class DatabaseSeeder
             FiscalYearStartMonth = 1,
             OpeningBalanceDate = new DateOnly(2026, 1, 1),
             Address = "Semarang, Jawa Tengah",
+            City = "Jakarta",
+            SignatoryName = "Hendra Kusuma",
+            SignatoryTitleId = "Direktur Utama",
+            SignatoryTitleZh = "总经理",
             IsActive = true,
             CreatedAt = now
         };
@@ -118,6 +95,10 @@ public static class DatabaseSeeder
             FiscalYearStartMonth = 1,
             OpeningBalanceDate = new DateOnly(2026, 1, 1),
             Address = "Kawasan Industri Cikarang, Jawa Barat",
+            City = "Bekasi",
+            SignatoryName = "Bambang Suryono",
+            SignatoryTitleId = "Direktur Utama",
+            SignatoryTitleZh = "总经理",
             IsActive = true,
             CreatedAt = now
         };

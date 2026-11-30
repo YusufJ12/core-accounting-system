@@ -1,5 +1,4 @@
 using CoreAccounting.Application.Common.Interfaces;
-using CoreAccounting.Domain.Enums;
 using CoreAccounting.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
@@ -36,6 +35,7 @@ public sealed class TenantContextMiddleware(RequestDelegate next)
         if (!requiresTenant)
         {
             tenantContext.SetBypassRls(true);
+            await db.Database.CloseConnectionAsync();
             await next(context);
             return;
         }
@@ -54,19 +54,17 @@ public sealed class TenantContextMiddleware(RequestDelegate next)
             return;
         }
 
-        tenantContext.SetBypassRls(true);
-        var companyExists = await db.Companies.AnyAsync(c => c.Id == companyId && c.IsActive);
-        if (!companyExists)
-        {
-            context.Response.StatusCode = StatusCodes.Status404NotFound;
-            await context.Response.WriteAsJsonAsync(new { message = "Perusahaan tidak ditemukan." });
-            return;
-        }
-
+        // Enforce access check BEFORE existence check for non-supervisors to prevent company UUID enumeration.
         if (!currentUser.IsInternalSupervisor)
         {
             var hasAccess = await db.UserCompanyAccesses
-                .AnyAsync(a => a.UserId == currentUser.UserId && a.CompanyId == companyId);
+                .AsNoTracking()
+                .AnyAsync(
+                    a => a.UserId == currentUser.UserId
+                        && a.CompanyId == companyId
+                        && a.Company != null
+                        && a.Company.IsActive,
+                    context.RequestAborted);
 
             if (!hasAccess)
             {
@@ -75,8 +73,21 @@ public sealed class TenantContextMiddleware(RequestDelegate next)
                 return;
             }
         }
+        else
+        {
+            var companyExists = await db.Companies
+                .AsNoTracking()
+                .AnyAsync(c => c.Id == companyId && c.IsActive, context.RequestAborted);
 
-        // Reset connection or set exact tenant context before executing downstream queries
+            if (!companyExists)
+            {
+                context.Response.StatusCode = StatusCodes.Status404NotFound;
+                await context.Response.WriteAsJsonAsync(new { message = "Perusahaan tidak ditemukan." });
+                return;
+            }
+        }
+
+        // Bind exact tenant context under coreacc_app role before executing downstream queries.
         tenantContext.SetCompany(companyId);
         await db.Database.CloseConnectionAsync();
 

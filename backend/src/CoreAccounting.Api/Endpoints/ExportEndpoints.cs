@@ -27,7 +27,15 @@ public static class ExportEndpoints
             Guid? projectId,
             Guid? journalId,
             JournalStatus? status,
+            JournalSourceType? sourceType,
+            ReportPosition? position,
+            FiscalCategory? fiscalCategory,
+            bool? hideZero,
             string? search,
+            DateOnly? fromDate,
+            DateOnly? toDate,
+            string? action,
+            int? tzOffsetMinutes,
             string? lang,
             ICurrentUserService currentUser,
             ITenantContext tenantContext,
@@ -38,24 +46,32 @@ public static class ExportEndpoints
             var role = await JournalAccountingService.GetEffectiveCompanyRoleAsync(
                 db, currentUser.UserId, currentUser.IsInternalSupervisor, companyId, ct);
 
-            if (reportType is "tax-reconciliation" or "fixed-assets" && role == CompanyRole.ClientInput)
+            var normalizedReportType = reportType.Trim().ToLowerInvariant();
+            if (normalizedReportType is "tax-reconciliation" or "fixed-assets" && role == CompanyRole.ClientInput)
+                return Results.Forbid();
+
+            if (normalizedReportType is "letterhead-preview" or "audit-logs" && currentUser.OriginType == UserOriginType.ExternalClient)
                 return Results.Forbid();
 
             var y = year ?? DateTime.UtcNow.Year;
             var fm = Math.Clamp(fromMonth ?? 1, 1, 12);
             var tm = Math.Clamp(toMonth ?? 12, fm, 12);
             var aom = Math.Clamp(asOfMonth ?? 12, 1, 12);
-            var langMode = (lang ?? "id").ToLowerInvariant();
+            var langMode = (lang ?? "id").Trim().ToLowerInvariant() switch
+            {
+                "zh" => "zh",
+                "bilingual" => "bilingual",
+                _ => "id"
+            };
             var isPdf = format.Equals("pdf", StringComparison.OrdinalIgnoreCase);
             var isXlsx = format.Equals("xlsx", StringComparison.OrdinalIgnoreCase);
             if (!isPdf && !isXlsx) return Results.BadRequest(new { message = "Format export harus pdf atau xlsx." });
 
-            tenantContext.SetBypassRls(true);
-            await db.Database.CloseConnectionAsync();
             var company = await db.Companies.AsNoTracking().FirstAsync(c => c.Id == companyId, ct);
-            var sysSetting = await SystemSettingsEndpoints.GetOrCreateSingletonAsync(db, ct);
-            tenantContext.SetCompany(companyId);
-            await db.Database.CloseConnectionAsync();
+            var sysSetting = await db.SystemSettings.AsNoTracking()
+                .FirstOrDefaultAsync(x => x.Id == SystemSetting.SingletonId, ct)
+                ?? await db.SystemSettings.AsNoTracking().FirstOrDefaultAsync(ct)
+                ?? new SystemSetting { Id = SystemSetting.SingletonId };
 
             var lockedWs = await db.AnnualTaxWorksheets.AsNoTracking().FirstOrDefaultAsync(w => w.TaxYear == y && w.IsLocked, ct);
             AnnualClosingSnapshotDto? snap = null;
@@ -63,7 +79,7 @@ public static class ExportEndpoints
                 snap = JsonSerializer.Deserialize<AnnualClosingSnapshotDto>(lockedWs.SnapshotJson);
 
             byte[] bytes;
-            switch (reportType.ToLowerInvariant())
+            switch (normalizedReportType)
             {
                 case "income-statement":
                     var pl = (snap != null && fm == 1 && tm == 12 && !projectId.HasValue)
@@ -91,8 +107,9 @@ public static class ExportEndpoints
                     var ws10 = (snap != null && fm == 1 && tm == 12)
                         ? snap.Worksheet10
                         : await FinancialReportEngine.BuildWorksheet10Async(db, y, fm, tm, ct);
-                    bytes = isPdf ? PdfExportService.GenerateWorksheet10Pdf(company, ws10, langMode, sysSetting)
-                                  : ExcelExportService.GenerateWorksheet10Xlsx(company, ws10, langMode, sysSetting);
+                    var wsHideZero = hideZero ?? isPdf;
+                    bytes = isPdf ? PdfExportService.GenerateWorksheet10Pdf(company, ws10, langMode, sysSetting, wsHideZero)
+                                  : ExcelExportService.GenerateWorksheet10Xlsx(company, ws10, langMode, sysSetting, wsHideZero);
                     break;
 
                 case "tax-reconciliation":
@@ -116,6 +133,7 @@ public static class ExportEndpoints
                         .Where(j => j.Year == y);
                     if (month.HasValue) jq = jq.Where(j => j.Month == month.Value);
                     if (status.HasValue) jq = jq.Where(j => j.Status == status.Value);
+                    if (sourceType.HasValue) jq = jq.Where(j => j.SourceType == sourceType.Value);
                     if (!string.IsNullOrWhiteSpace(search))
                     {
                         var sq = search.Trim().ToLowerInvariant();
@@ -139,8 +157,17 @@ public static class ExportEndpoints
                     break;
 
                 case "coa":
-                    var coa = await db.Accounts
+                    var coaQ = db.Accounts
                         .Include(a => a.AccountType).Include(a => a.Parent).Include(a => a.SptMapping)
+                        .AsQueryable();
+                    if (position.HasValue) coaQ = coaQ.Where(a => a.AccountType!.ReportPosition == position.Value);
+                    if (fiscalCategory.HasValue) coaQ = coaQ.Where(a => a.FiscalCategory == fiscalCategory.Value);
+                    if (!string.IsNullOrWhiteSpace(search))
+                    {
+                        var sq = search.Trim().ToLowerInvariant();
+                        coaQ = coaQ.Where(a => a.Code.ToLower().Contains(sq) || a.NameId.ToLower().Contains(sq) || a.NameZh.ToLower().Contains(sq));
+                    }
+                    var coa = await coaQ
                         .OrderBy(a => a.Code)
                         .Select(a => new AccountDto(
                             a.Id, a.CompanyId, a.Code, a.ParentId, a.Parent != null ? a.Parent.Code : null,
@@ -176,12 +203,25 @@ public static class ExportEndpoints
                     bytes = PdfDocumentLayout.GenerateSampleLetterheadPdf(company, sysSetting, langMode);
                     break;
 
+                case "audit-logs":
+                    var auditPage = await PeriodAndAuditEndpoints.QueryAuditLogsAsync(
+                        db, currentUser, tenantContext, fromDate, toDate, action, search, tzOffsetMinutes,
+                        page: 1, pageSize: 5000, ct, includeActions: false);
+                    var rangeLbl = (fromDate.HasValue || toDate.HasValue)
+                        ? $"{fromDate?.ToString("yyyy-MM-dd") ?? "..."} s/d {toDate?.ToString("yyyy-MM-dd") ?? "..."}"
+                        : (langMode == "zh" ? "全部日期" : "Semua Tanggal");
+                    var actLbl = string.IsNullOrWhiteSpace(action) ? "" : $" | {action}";
+                    var subtitle = $"{rangeLbl}{actLbl}";
+                    bytes = isPdf ? AuditLogExportService.GenerateAuditLogsPdf(company, auditPage.Items, subtitle, langMode, sysSetting)
+                                  : AuditLogExportService.GenerateAuditLogsXlsx(company, auditPage.Items, subtitle, langMode, sysSetting);
+                    break;
+
                 default:
                     return Results.NotFound();
             }
 
             var contentType = isPdf ? "application/pdf" : "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
-            var fileName = $"{company.Code}-{reportType}-{y}-{langMode}.{(isPdf ? "pdf" : "xlsx")}";
+            var fileName = $"{company.Code}-{normalizedReportType}-{y}-{langMode}.{(isPdf ? "pdf" : "xlsx")}";
             return Results.File(bytes, contentType, fileName);
         });
     }
@@ -199,11 +239,14 @@ public static class ExportEndpoints
             .Include(j => j.Lines)
             .FirstOrDefaultAsync(j => j.SourceType == JournalSourceType.OpeningBalance && j.Status != JournalStatus.Rejected, ct);
 
-        var lineByAcc = obEntry?.Lines.ToDictionary(l => l.AccountId) ?? new Dictionary<Guid, JournalLine>();
+        var lineByAcc = obEntry?.Lines
+            .GroupBy(l => l.AccountId)
+            .ToDictionary(g => g.Key, g => (Debit: g.Sum(x => x.Debit), Credit: g.Sum(x => x.Credit)))
+            ?? new Dictionary<Guid, (decimal Debit, decimal Credit)>();
         var rows = bsAccounts.Select(a =>
         {
             lineByAcc.TryGetValue(a.Id, out var l);
-            return new OpeningBalanceRowDto(a.Id, a.Code, a.NameId, a.NameZh, a.NormalBalance, l?.Debit ?? 0m, l?.Credit ?? 0m);
+            return new OpeningBalanceRowDto(a.Id, a.Code, a.NameId, a.NameZh, a.NormalBalance, l.Debit, l.Credit);
         }).ToList();
 
         return new OpeningBalanceSheetDto(

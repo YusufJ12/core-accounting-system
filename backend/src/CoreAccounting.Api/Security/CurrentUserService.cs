@@ -47,6 +47,15 @@ public sealed class CurrentUserService(IHttpContextAccessor httpContextAccessor)
         }
     }
 
+    public int TokenVersion
+    {
+        get
+        {
+            var raw = Principal?.FindFirstValue("token_ver");
+            return int.TryParse(raw, out var val) && val > 0 ? val : 0;
+        }
+    }
+
     public bool IsInternalSupervisor =>
         OriginType == UserOriginType.InternalFirm
         && (SystemRole == SystemRole.FirmOwner || SystemRole == SystemRole.FirmSupervisor);

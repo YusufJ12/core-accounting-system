@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import { ModalShell } from "@/components/ui/ModalShell";
-import { parseAmountInput } from "@/lib/format";
+import { defaultDateForFiscalYear, numberToIdrInput, parseAmountInput } from "@/lib/format";
 import { getDictionary } from "@/i18n";
 import type { Language, WorksheetColumnDto } from "@/types/accounting";
 
@@ -15,15 +15,17 @@ export interface ParsedPasteRow {
 
 interface Props {
   open: boolean;
+  fiscalYear: number;
   language: Language;
   columns: WorksheetColumnDto[];
   onClose: () => void;
   onApply: (rows: ParsedPasteRow[]) => void;
 }
 
-export function WorksheetPasteDialog({ open, language, columns, onClose, onApply }: Props) {
+export function WorksheetPasteDialog({ open, fiscalYear, language, columns, onClose, onApply }: Props) {
   const t = getDictionary(language);
   const [rawText, setRawText] = useState("");
+  const fallbackDate = defaultDateForFiscalYear(fiscalYear);
 
   const handleApply = (e: React.FormEvent) => {
     e.preventDefault();
@@ -35,12 +37,12 @@ export function WorksheetPasteDialog({ open, language, columns, onClose, onApply
     const parsed: ParsedPasteRow[] = lines.map((line) => {
       const parts = line.split("\t");
       const rawDate = (parts[0] ?? "").trim();
-      const isoDate = /^\d{4}-\d{2}-\d{2}$/.test(rawDate) ? rawDate : "2026-01-31";
+      const isoDate = /^\d{4}-\d{2}-\d{2}$/.test(rawDate) ? rawDate : fallbackDate;
       const cells: Record<string, string> = {};
       columns.forEach((col, i) => {
         const val = parts[3 + i] ?? "";
         const num = parseAmountInput(val);
-        if (num > 0) cells[col.id] = String(num);
+        if (num > 0) cells[col.id] = numberToIdrInput(num);
       });
       return {
         entryDate: isoDate,
@@ -76,7 +78,7 @@ export function WorksheetPasteDialog({ open, language, columns, onClose, onApply
       <form id="ws-paste-form" onSubmit={handleApply} className="space-y-3">
         <p className="text-[#475569]">{t.worksheets.pasteHint}</p>
         <div className="p-2 rounded bg-[#f8fafc] border border-[#e2e8f0] font-mono text-[11px] overflow-x-auto">
-          Tanggal[TAB]NoRef[TAB]Keterangan
+          {t.polish.pasteColsFormat}
           {columns.slice(0, 4).map((c) => `[TAB]${language === "zh" ? c.headerZh : c.headerId}`)}
         </div>
         <label htmlFor="tsv-paste-box" className="sr-only">
@@ -88,7 +90,7 @@ export function WorksheetPasteDialog({ open, language, columns, onClose, onApply
           autoFocus
           value={rawText}
           onChange={(e) => setRawText(e.target.value)}
-          placeholder={"2026-02-05\tBNK-01\tTarik Tunai\t50000000\n2026-02-05\tBNK-02\tTerima IPL\t0\t0\t0\t0\t360000"}
+          placeholder={t.polish.pasteSamplePlaceholder}
           className="w-full p-2.5 border border-[#cbd5e1] rounded-md font-mono text-xs"
         />
       </form>

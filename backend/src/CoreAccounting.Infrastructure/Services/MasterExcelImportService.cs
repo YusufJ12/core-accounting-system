@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text;
 using ClosedXML.Excel;
 using CoreAccounting.Application.Common.Interfaces;
@@ -162,110 +161,6 @@ public static class MasterExcelImportService
         return ExcelExportService.ToBytes(wb);
     }
 
-    public static async Task<(string? Error, CoaExcelImportResultDto? Result)> ImportCoaXlsxAsync(
-        CoreAccountingDbContext db, Guid companyId, Stream stream, ICurrentUserService currentUser, CancellationToken ct)
-    {
-        using var wb = new XLWorkbook(stream);
-        var ws = wb.Worksheets.First();
-        var lastRow = ws.LastRowUsed()?.RowNumber() ?? 0;
-        if (lastRow < 2) return ("Berkas Excel tidak memiliki baris akun.", null);
-
-        var types = await db.AccountTypes.ToDictionaryAsync(t => t.Code.ToUpperInvariant(), t => t, ct);
-        var existing = await db.Accounts.ToDictionaryAsync(a => a.Code.ToUpperInvariant(), a => a, ct);
-
-        var errors = new List<string>();
-        var parentLinks = new List<(Account Acc, string ParentCode)>();
-        int created = 0, updated = 0;
-        var now = DateTimeOffset.UtcNow;
-
-        for (var r = 2; r <= lastRow; r++)
-        {
-            var code = ws.Cell(r, 1).GetValue<string>().Trim();
-            var parentCode = ws.Cell(r, 2).GetValue<string>().Trim();
-            var nameId = ws.Cell(r, 3).GetValue<string>().Trim();
-            var nameZh = ws.Cell(r, 4).GetValue<string>().Trim();
-            var typeCode = ws.Cell(r, 5).GetValue<string>().Trim().ToUpperInvariant();
-            var normStr = ws.Cell(r, 6).GetValue<string>().Trim();
-            var hdrStr = ws.Cell(r, 7).GetValue<string>().Trim();
-            var fiscStr = ws.Cell(r, 8).GetValue<string>().Trim();
-
-            if (string.IsNullOrWhiteSpace(code) && string.IsNullOrWhiteSpace(nameId)) continue;
-            if (string.IsNullOrWhiteSpace(code) || string.IsNullOrWhiteSpace(nameId))
-            {
-                errors.Add($"Baris {r}: KodeAkun dan NamaId wajib diisi.");
-                continue;
-            }
-            if (!types.TryGetValue(typeCode, out var accType))
-            {
-                errors.Add($"Baris {r}: KodeTipeAkun '{typeCode}' tidak ditemukan.");
-                continue;
-            }
-
-            var norm = Enum.TryParse<NormalBalance>(normStr, true, out var nb) ? nb : accType.NormalBalance;
-            var isHeader = hdrStr.Equals("Y", StringComparison.OrdinalIgnoreCase) || hdrStr.Equals("TRUE", StringComparison.OrdinalIgnoreCase);
-            var fisc = Enum.TryParse<FiscalCategory>(fiscStr, true, out var fc) ? fc : accType.DefaultFiscalCategory;
-
-            if (existing.TryGetValue(code.ToUpperInvariant(), out var acc))
-            {
-                acc.NameId = nameId;
-                acc.NameZh = string.IsNullOrWhiteSpace(nameZh) ? nameId : nameZh;
-                acc.AccountTypeId = accType.Id;
-                acc.NormalBalance = norm;
-                acc.IsHeader = isHeader;
-                acc.FiscalCategory = fisc;
-                updated++;
-            }
-            else
-            {
-                acc = new Account
-                {
-                    Id = Guid.NewGuid(),
-                    CompanyId = companyId,
-                    Code = code,
-                    NameId = nameId,
-                    NameZh = string.IsNullOrWhiteSpace(nameZh) ? nameId : nameZh,
-                    AccountTypeId = accType.Id,
-                    NormalBalance = norm,
-                    IsHeader = isHeader,
-                    FiscalCategory = fisc,
-                    IsActive = true,
-                    CreatedAt = now
-                };
-                db.Accounts.Add(acc);
-                existing[code.ToUpperInvariant()] = acc;
-                created++;
-            }
-
-            if (!string.IsNullOrWhiteSpace(parentCode))
-                parentLinks.Add((acc, parentCode.ToUpperInvariant()));
-        }
-
-        if (errors.Count > 0 && created == 0 && updated == 0)
-            return (string.Join("; ", errors.Take(5)), null);
-
-        foreach (var (acc, pCode) in parentLinks)
-        {
-            if (existing.TryGetValue(pCode, out var parent) && parent.Id != acc.Id)
-                acc.ParentId = parent.Id;
-        }
-
-        db.AuditLogs.Add(new AuditLog
-        {
-            Id = Guid.NewGuid(),
-            CompanyId = companyId,
-            UserId = currentUser.UserId,
-            ActorName = currentUser.FullName,
-            ActorOrigin = currentUser.OriginType,
-            Action = "COA_EXCEL_IMPORTED",
-            EntityName = "Account",
-            Summary = $"Import Excel CoA: {created} akun baru, {updated} diperbarui",
-            CreatedAt = now
-        });
-
-        await db.SaveChangesAsync(ct);
-        return (null, new CoaExcelImportResultDto(created, updated, errors));
-    }
-
     public static async Task<byte[]> BuildOpeningBalanceTemplateXlsxAsync(
         CoreAccountingDbContext db, Company company, string lang, CancellationToken ct)
     {
@@ -279,11 +174,15 @@ public static class MasterExcelImportService
             .Include(j => j.Lines)
             .FirstOrDefaultAsync(j => j.SourceType == JournalSourceType.OpeningBalance && j.Status != JournalStatus.Rejected, ct);
 
-        var lineByAcc = obEntry?.Lines.ToDictionary(l => l.AccountId) ?? new Dictionary<Guid, JournalLine>();
+        var lineByAcc = obEntry?.Lines
+            .GroupBy(l => l.AccountId)
+            .ToDictionary(g => g.Key, g => (Debit: g.Sum(x => x.Debit), Credit: g.Sum(x => x.Credit)))
+            ?? new Dictionary<Guid, (decimal Debit, decimal Credit)>();
+
         var rows = bsAccounts.Select(a =>
         {
             lineByAcc.TryGetValue(a.Id, out var l);
-            return new OpeningBalanceRowDto(a.Id, a.Code, a.NameId, a.NameZh, a.NormalBalance, l?.Debit ?? 0m, l?.Credit ?? 0m);
+            return new OpeningBalanceRowDto(a.Id, a.Code, a.NameId, a.NameZh, a.NormalBalance, l.Debit, l.Credit);
         }).ToList();
 
         var sheet = new OpeningBalanceSheetDto(
@@ -292,112 +191,11 @@ public static class MasterExcelImportService
         return MasterAndAssetExportService.GenerateOpeningBalanceXlsx(company, sheet, lang);
     }
 
-    public static async Task<(string? Error, OpeningBalanceImportResultDto? Result)> ImportOpeningBalanceXlsxAsync(
-        CoreAccountingDbContext db, Company company, Stream stream, ICurrentUserService currentUser, CancellationToken ct)
-    {
-        var periodErr = await JournalAccountingService.CheckPeriodOpenAsync(db, company.Id, company.OpeningBalanceDate, ct);
-        if (periodErr != null) return (periodErr, null);
+    public static Task<(string? Error, CoaExcelImportResultDto? Result)> ImportCoaXlsxAsync(
+        CoreAccountingDbContext db, Guid companyId, Stream stream, ICurrentUserService currentUser, CancellationToken ct) =>
+        MasterExcelImportExecutionService.ImportCoaXlsxAsync(db, companyId, stream, currentUser, ct);
 
-        using var wb = new XLWorkbook(stream);
-        var ws = wb.Worksheets.First();
-        var lastRow = ws.LastRowUsed()?.RowNumber() ?? 0;
-
-        var bsAccounts = await db.Accounts
-            .Include(a => a.AccountType)
-            .Where(a => !a.IsHeader && a.IsActive && a.AccountType!.ReportPosition == ReportPosition.BalanceSheet)
-            .ToDictionaryAsync(a => a.Code.ToUpperInvariant(), a => a, ct);
-
-        var lineInputs = new List<SaveJournalLineInput>();
-        for (var r = 5; r <= lastRow; r++)
-        {
-            var code = ws.Cell(r, 1).GetValue<string>().Trim().ToUpperInvariant();
-            if (string.IsNullOrWhiteSpace(code)) continue;
-            var debit = ReadDecimalCell(ws.Cell(r, 4));
-            var credit = ReadDecimalCell(ws.Cell(r, 5));
-            if (debit <= 0m && credit <= 0m) continue;
-
-            if (!bsAccounts.TryGetValue(code, out var acc))
-                return ($"Baris {r}: Kode akun Neraca '{code}' tidak valid atau bukan akun detail.", null);
-
-            lineInputs.Add(new SaveJournalLineInput(acc.Id, null, "Saldo Awal / 期初余额", debit, credit, null));
-        }
-
-        var entry = await db.JournalEntries
-            .Include(j => j.Lines)
-            .FirstOrDefaultAsync(j => j.SourceType == JournalSourceType.OpeningBalance && j.Status != JournalStatus.Rejected, ct);
-
-        var isNew = entry is null;
-        var entryId = entry?.Id ?? Guid.NewGuid();
-        var (err, lines, totalDebit, totalCredit) = await JournalAccountingService.BuildValidatedLinesAsync(
-            db, company.Id, entryId, lineInputs, requireBalanced: true, ct);
-        if (err != null) return (err, null);
-
-        var now = DateTimeOffset.UtcNow;
-        var targetStatus = JournalAccountingService.ResolveSubmittedStatus(currentUser.OriginType, company.RequireClientReview);
-
-        if (isNew)
-        {
-            var num = await JournalAccountingService.NextJournalNumberAsync(
-                db, "OB", company.OpeningBalanceDate.Year, company.OpeningBalanceDate.Month, ct);
-            entry = new JournalEntry
-            {
-                Id = entryId,
-                CompanyId = company.Id,
-                JournalNumber = num,
-                EntryDate = company.OpeningBalanceDate,
-                Year = company.OpeningBalanceDate.Year,
-                Month = company.OpeningBalanceDate.Month,
-                ReferenceNo = "SALDO-AWAL",
-                SourceType = JournalSourceType.OpeningBalance,
-                Status = targetStatus,
-                Description = $"Saldo Awal per {company.OpeningBalanceDate:yyyy-MM-dd}",
-                TotalDebit = totalDebit,
-                TotalCredit = totalCredit,
-                CreatedByUserId = currentUser.UserId,
-                CreatedByName = currentUser.FullName,
-                CreatedByOrigin = currentUser.OriginType,
-                ReviewedByUserId = targetStatus == JournalStatus.Posted ? currentUser.UserId : null,
-                ReviewedByName = targetStatus == JournalStatus.Posted ? currentUser.FullName : null,
-                ReviewedAt = targetStatus == JournalStatus.Posted ? now : null,
-                CreatedAt = now,
-                UpdatedAt = now,
-                Lines = lines
-            };
-            db.JournalEntries.Add(entry);
-        }
-        else
-        {
-            db.JournalLines.RemoveRange(entry!.Lines);
-            entry.Status = targetStatus;
-            entry.TotalDebit = totalDebit;
-            entry.TotalCredit = totalCredit;
-            entry.UpdatedAt = now;
-            foreach (var l in lines) db.JournalLines.Add(l);
-        }
-
-        db.AuditLogs.Add(new AuditLog
-        {
-            Id = Guid.NewGuid(),
-            CompanyId = company.Id,
-            UserId = currentUser.UserId,
-            ActorName = currentUser.FullName,
-            ActorOrigin = currentUser.OriginType,
-            Action = "OPENING_BALANCE_IMPORTED",
-            EntityName = "JournalEntry",
-            EntityId = entryId.ToString(),
-            Summary = $"Import Excel Saldo Awal ({entry.JournalNumber}): Rp {totalDebit:N2}",
-            CreatedAt = now
-        });
-
-        await db.SaveChangesAsync(ct);
-        return (null, new OpeningBalanceImportResultDto(entry.JournalNumber, totalDebit, totalCredit));
-    }
-
-    private static decimal ReadDecimalCell(IXLCell cell)
-    {
-        if (cell.Value.IsNumber) return Convert.ToDecimal(cell.Value.GetNumber());
-        var raw = cell.GetValue<string>().Trim();
-        if (string.IsNullOrWhiteSpace(raw)) return 0m;
-        return decimal.TryParse(raw.Replace(",", "."), NumberStyles.Any, CultureInfo.InvariantCulture, out var v) ? v : 0m;
-    }
+    public static Task<(string? Error, OpeningBalanceImportResultDto? Result)> ImportOpeningBalanceXlsxAsync(
+        CoreAccountingDbContext db, Company company, Stream stream, ICurrentUserService currentUser, CancellationToken ct) =>
+        MasterExcelImportExecutionService.ImportOpeningBalanceXlsxAsync(db, company, stream, currentUser, ct);
 }

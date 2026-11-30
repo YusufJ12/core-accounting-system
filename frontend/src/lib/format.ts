@@ -28,10 +28,18 @@ export function parseAmountInput(raw: string): number {
         : cleaned.replace(/,/g, "");
   } else if (lastComma > -1) {
     const parts = cleaned.split(",");
-    normalized = parts[parts.length - 1].length <= 4 ? cleaned.replace(",", ".") : cleaned.replace(/,/g, "");
+    const intPart = parts[0].replace(/^-/, "");
+    const fracPart = parts[parts.length - 1];
+    if (parts.length > 2 || (fracPart.length === 3 && intPart !== "" && intPart !== "0")) {
+      normalized = cleaned.replace(/,/g, "");
+    } else {
+      normalized = cleaned.replace(",", ".");
+    }
   } else if (lastDot > -1) {
     const parts = cleaned.split(".");
-    if (parts.length > 2 || parts[parts.length - 1].length === 3) {
+    const intPart = parts[0].replace(/^-/, "");
+    const fracPart = parts[parts.length - 1];
+    if (parts.length > 2 || (fracPart.length === 3 && intPart !== "" && intPart !== "0")) {
       normalized = cleaned.replace(/\./g, "");
     }
   }

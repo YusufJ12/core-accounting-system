@@ -2,6 +2,7 @@
 
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { AlertCircle, AlertTriangle, CheckCircle2, Info, X } from "lucide-react";
+import { getDictionary } from "@/i18n";
 
 export type ToastTone = "success" | "error" | "warning" | "info";
 
@@ -60,6 +61,9 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+  const lang = typeof document !== "undefined" && document.documentElement.lang === "zh" ? "zh" : "id";
+  const t = getDictionary(lang);
+
   return (
     <ToastContext.Provider value={{ showToast }}>
       {children}
@@ -70,7 +74,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
         <div
           ref={regionRef}
           role="region"
-          aria-label="Notifications"
+          aria-label={t.polish.notificationsRegion}
           onMouseEnter={() => setPaused(true)}
           onMouseLeave={() => setPaused(false)}
           onFocusCapture={() => setPaused(true)}
@@ -100,7 +104,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
                 <button
                   type="button"
                   onClick={() => handleDismiss(item.id)}
-                  aria-label="Close notification"
+                  aria-label={t.polish.closeNotification}
                   className="min-w-6 min-h-6 inline-flex items-center justify-center rounded text-[#475569] hover:text-[#0f172a]"
                 >
                   <X className="w-3.5 h-3.5" aria-hidden="true" />

@@ -9,6 +9,22 @@ namespace CoreAccounting.Api.Endpoints;
 
 public static class SystemSettingsEndpoints
 {
+    private static readonly Dictionary<string, string> DevSeededDemoHints = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["supervisor@kkp-nusantara.id"] = "Pajak#2026!",
+        ["akuntan@kkp-nusantara.id"] = "Pajak#2026!",
+        ["admin@citrakurnia.co.id"] = "Klien#2026!",
+        ["viewer@citrakurnia.co.id"] = "Klien#2026!",
+        ["admin@sinarbaja.co.id"] = "Klien#2026!"
+    };
+
+    private static readonly HashSet<string> AllowedFaviconMimes = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "image/png",
+        "image/jpeg",
+        "image/webp"
+    };
+
     public static void MapSystemSettingsEndpoints(this IEndpointRouteBuilder app)
     {
         var group = app.MapGroup("/api/system-settings");
@@ -16,20 +32,26 @@ public static class SystemSettingsEndpoints
         group.MapGet("/public", async (
             CoreAccountingDbContext db,
             ITenantContext tenantContext,
-            IPasswordHasher hasher,
+            IHostEnvironment env,
+            IConfiguration config,
             CancellationToken ct) =>
         {
             tenantContext.SetBypassRls(true);
             var s = await GetOrCreateSingletonAsync(db, ct);
 
+            var allowDemoPanel = env.IsDevelopment()
+                && s.ShowLoginDemoPanel
+                && string.Equals(config["Seed:SampleData"], "true", StringComparison.OrdinalIgnoreCase);
+
             IReadOnlyList<DemoAccountHintDto> demoAccounts = [];
-            if (s.ShowLoginDemoPanel)
+            if (allowDemoPanel)
             {
+                var seededEmails = DevSeededDemoHints.Keys.ToList();
                 var activeUsers = await db.Users
                     .AsNoTracking()
                     .Include(u => u.CompanyAccesses)
                     .ThenInclude(a => a.Company)
-                    .Where(u => u.IsActive)
+                    .Where(u => u.IsActive && seededEmails.Contains(u.Email.ToLower()))
                     .OrderBy(u => u.OriginType)
                     .ThenBy(u => u.CreatedAt)
                     .Take(6)
@@ -37,10 +59,7 @@ public static class SystemSettingsEndpoints
 
                 demoAccounts = activeUsers.Select(u =>
                 {
-                    var isDefaultFirmPass = hasher.Verify("Pajak#2026!", u.PasswordHash);
-                    var isDefaultClientPass = !isDefaultFirmPass && hasher.Verify("Klien#2026!", u.PasswordHash);
-                    var hintPass = isDefaultFirmPass ? "Pajak#2026!" : isDefaultClientPass ? "Klien#2026!" : string.Empty;
-
+                    var hintPass = DevSeededDemoHints.GetValueOrDefault(u.Email, string.Empty);
                     var (labelId, labelZh) = BuildRoleSummary(u);
                     return new DemoAccountHintDto(u.FullName, u.Email, labelId, labelZh, hintPass, u.Username);
                 }).ToList();
@@ -62,7 +81,7 @@ public static class SystemSettingsEndpoints
                 s.DefaultFiscalYear,
                 s.FiscalYearMin,
                 s.FiscalYearMax,
-                s.ShowLoginDemoPanel,
+                allowDemoPanel,
                 s.SystemAnnouncementId,
                 s.SystemAnnouncementZh,
                 demoAccounts,
@@ -70,7 +89,7 @@ public static class SystemSettingsEndpoints
                 s.IdleTimeoutMinutes,
                 s.AppLogoDataUrl,
                 s.FaviconDataUrl));
-        });
+        }).RequireRateLimiting("public-read");
 
         group.MapGet("/favicon", async (
             HttpContext http,
@@ -81,8 +100,10 @@ public static class SystemSettingsEndpoints
             tenantContext.SetBypassRls(true);
             var s = await GetOrCreateSingletonAsync(db, ct);
             http.Response.Headers.CacheControl = "no-cache, must-revalidate";
+            http.Response.Headers["X-Content-Type-Options"] = "nosniff";
+            http.Response.Headers["Content-Security-Policy"] = "default-src 'none'; sandbox";
             return BuildFaviconResult(s);
-        });
+        }).RequireRateLimiting("public-read");
 
         group.MapGet("/", async (
             ICurrentUserService currentUser,
@@ -91,6 +112,8 @@ public static class SystemSettingsEndpoints
             CancellationToken ct) =>
         {
             if (!currentUser.IsAuthenticated) return Results.Unauthorized();
+            if (currentUser.OriginType == UserOriginType.ExternalClient) return Results.Forbid();
+
             tenantContext.SetBypassRls(true);
             var s = await GetOrCreateSingletonAsync(db, ct);
             return Results.Ok(ToDto(s));
@@ -218,19 +241,16 @@ public static class SystemSettingsEndpoints
     private static IResult BuildFaviconResult(SystemSetting s)
     {
         var dataUrl = !string.IsNullOrWhiteSpace(s.FaviconDataUrl) ? s.FaviconDataUrl : s.AppLogoDataUrl;
-        if (!string.IsNullOrWhiteSpace(dataUrl) && dataUrl.StartsWith("data:", StringComparison.OrdinalIgnoreCase))
+        if (!string.IsNullOrWhiteSpace(dataUrl) && AvatarValidation.TryNormalize(dataUrl, out var safeUrl, out _) && safeUrl is not null)
         {
-            var commaIdx = dataUrl.IndexOf(',');
-            if (commaIdx > 5)
+            var commaIdx = safeUrl.IndexOf(',');
+            var header = safeUrl[5..commaIdx];
+            var semiIdx = header.IndexOf(';');
+            var mime = semiIdx > 0 ? header[..semiIdx] : header;
+            if (AllowedFaviconMimes.Contains(mime))
             {
-                var header = dataUrl[5..commaIdx];
-                var semiIdx = header.IndexOf(';');
-                var mime = semiIdx > 0 ? header[..semiIdx] : header;
-                var b64 = dataUrl[(commaIdx + 1)..];
-                var buffer = new byte[b64.Length];
-                if (header.Contains(";base64", StringComparison.OrdinalIgnoreCase) &&
-                    Convert.TryFromBase64String(b64, buffer, out var written) && written > 0)
-                    return Results.File(buffer[..written], mime);
+                var bytes = Convert.FromBase64String(safeUrl[(commaIdx + 1)..]);
+                return Results.File(bytes, mime);
             }
         }
 

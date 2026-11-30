@@ -21,6 +21,7 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 
 ENV TZ=Asia/Jakarta
-COPY --from=build /app/publish .
+COPY --from=build --chown=$APP_UID:$APP_UID /app/publish .
+USER $APP_UID
 EXPOSE 8080
 ENTRYPOINT ["dotnet", "CoreAccounting.Api.dll"]

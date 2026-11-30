@@ -18,6 +18,7 @@ public static class UserMutationEndpoints
             ICurrentUserService currentUser,
             CoreAccountingDbContext db,
             ITenantContext tenantContext,
+            IUserSessionCache sessionCache,
             CancellationToken ct) =>
         {
             if (!currentUser.IsInternalSupervisor) return Results.Forbid();
@@ -26,24 +27,30 @@ public static class UserMutationEndpoints
             var user = await db.Users.Include(u => u.CompanyAccesses).FirstOrDefaultAsync(u => u.Id == id, ct);
             if (user is null) return Results.NotFound();
 
+            if (user.SystemRole == SystemRole.FirmOwner && currentUser.SystemRole != SystemRole.FirmOwner)
+                return Results.Forbid();
+
             if (user.Id == currentUser.UserId && !req.IsActive)
                 return Results.BadRequest(new { message = "Anda tidak dapat menonaktifkan akun Anda sendiri." });
+
+            var accessErr = await UserEndpoints.ValidateCompanyAccessesAsync(db, user.OriginType, req.CompanyAccesses, ct);
+            if (accessErr != null)
+                return Results.BadRequest(new { message = accessErr });
 
             var oldAccess = user.CompanyAccesses.Select(a => new { a.CompanyId, Role = a.CompanyRole.ToString() }).ToList();
             var oldActive = user.IsActive;
 
             user.IsActive = req.IsActive;
+            if (!req.IsActive && oldActive)
+            {
+                user.TokenVersion += 1;
+            }
+
             db.UserCompanyAccesses.RemoveRange(user.CompanyAccesses);
 
             var now = DateTimeOffset.UtcNow;
             foreach (var access in req.CompanyAccesses)
             {
-                if (user.OriginType == UserOriginType.ExternalClient
-                    && access.CompanyRole is not (CompanyRole.ClientInput or CompanyRole.ClientViewer))
-                {
-                    return Results.BadRequest(new { message = "User eksternal klien hanya dapat diberi role ClientInput atau ClientViewer." });
-                }
-
                 db.UserCompanyAccesses.Add(new UserCompanyAccess
                 {
                     Id = Guid.NewGuid(),
@@ -75,6 +82,7 @@ public static class UserMutationEndpoints
             });
 
             await db.SaveChangesAsync(ct);
+            sessionCache.Invalidate(user.Id);
             return Results.NoContent();
         });
 
@@ -85,6 +93,7 @@ public static class UserMutationEndpoints
             CoreAccountingDbContext db,
             ITenantContext tenantContext,
             IPasswordHasher hasher,
+            IUserSessionCache sessionCache,
             CancellationToken ct) =>
         {
             if (!currentUser.IsInternalSupervisor) return Results.Forbid();
@@ -94,6 +103,12 @@ public static class UserMutationEndpoints
             tenantContext.SetBypassRls(true);
             var user = await db.Users.Include(u => u.CompanyAccesses).FirstOrDefaultAsync(u => u.Id == id, ct);
             if (user is null) return Results.NotFound();
+
+            if (user.SystemRole == SystemRole.FirmOwner && currentUser.SystemRole != SystemRole.FirmOwner)
+                return Results.Forbid();
+
+            if (req.SystemRole == SystemRole.FirmOwner && currentUser.SystemRole != SystemRole.FirmOwner)
+                return Results.Forbid();
 
             var email = req.Email.Trim().ToLowerInvariant();
             if (await db.Users.AnyAsync(u => u.Id != id && u.Email.ToLower() == email, ct))
@@ -108,11 +123,15 @@ public static class UserMutationEndpoints
                 user.Username = uname;
             }
 
+            var revokeSession = false;
             if (!string.IsNullOrWhiteSpace(req.NewPassword))
             {
-                if (req.NewPassword.Length < 6)
-                    return Results.BadRequest(new { message = "Kata sandi baru minimal 6 karakter." });
+                if (!PasswordPolicyValidation.TryValidate(req.NewPassword, out var passwordErr))
+                    return Results.BadRequest(new { message = passwordErr });
                 user.PasswordHash = hasher.Hash(req.NewPassword);
+                user.FailedLoginCount = 0;
+                user.LockoutUntil = null;
+                revokeSession = true;
             }
 
             if (user.Id == currentUser.UserId && !req.IsActive)
@@ -124,7 +143,11 @@ public static class UserMutationEndpoints
             {
                 if (user.Id == currentUser.UserId && req.SystemRole != SystemRole.FirmSupervisor)
                     return Results.BadRequest(new { message = "Anda tidak dapat menurunkan level Supervisor akun Anda sendiri." });
-                user.SystemRole = req.SystemRole.Value;
+                if (user.SystemRole != req.SystemRole.Value)
+                {
+                    user.SystemRole = req.SystemRole.Value;
+                    revokeSession = true;
+                }
             }
 
             if (req.UpdateAvatar)
@@ -134,10 +157,19 @@ public static class UserMutationEndpoints
                 user.AvatarDataUrl = normalizedAvatar;
             }
 
+            if (!req.IsActive && user.IsActive)
+            {
+                revokeSession = true;
+            }
+
             user.FullName = req.FullName.Trim();
             user.Email = email;
             user.PreferredLanguage = req.PreferredLanguage == "zh" ? "zh" : "id";
             user.IsActive = req.IsActive;
+            if (revokeSession)
+            {
+                user.TokenVersion += 1;
+            }
 
             var isSuper = user.OriginType == UserOriginType.InternalFirm
                 && user.SystemRole is SystemRole.FirmOwner or SystemRole.FirmSupervisor;
@@ -148,16 +180,14 @@ public static class UserMutationEndpoints
             }
             else
             {
+                var accessErr = await UserEndpoints.ValidateCompanyAccessesAsync(db, user.OriginType, req.CompanyAccesses, ct);
+                if (accessErr != null)
+                    return Results.BadRequest(new { message = accessErr });
+
                 db.UserCompanyAccesses.RemoveRange(user.CompanyAccesses);
                 var now = DateTimeOffset.UtcNow;
                 foreach (var access in req.CompanyAccesses)
                 {
-                    if (user.OriginType == UserOriginType.ExternalClient
-                        && access.CompanyRole is not (CompanyRole.ClientInput or CompanyRole.ClientViewer))
-                    {
-                        return Results.BadRequest(new { message = "User eksternal klien hanya dapat diberi role ClientInput atau ClientViewer." });
-                    }
-
                     db.UserCompanyAccesses.Add(new UserCompanyAccess
                     {
                         Id = Guid.NewGuid(),
@@ -184,6 +214,7 @@ public static class UserMutationEndpoints
             });
 
             await db.SaveChangesAsync(ct);
+            sessionCache.Invalidate(user.Id);
             return Results.NoContent();
         });
     }

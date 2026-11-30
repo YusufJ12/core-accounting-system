@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { CheckCircle2, Printer, Trash2, XCircle } from "lucide-react";
+import { CheckCircle2, Printer, RotateCcw, Trash2, XCircle } from "lucide-react";
 import { DocumentPreviewModal } from "@/components/reports/DocumentPreviewModal";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { AlertBanner } from "@/components/ui/AlertBanner";
@@ -17,6 +17,7 @@ interface Props {
   companyId: string;
   language: Language;
   isInternal: boolean;
+  currentUserId?: string;
   onClose: () => void;
   onUpdated: () => void;
 }
@@ -28,10 +29,13 @@ const LOCKED_SOURCES: JournalSourceType[] = [
   "YearEndRollover",
 ];
 
-export function JournalDetailDialog({ journal, companyId, language, isInternal, onClose, onUpdated }: Props) {
+export function JournalDetailDialog({ journal, companyId, language, isInternal, currentUserId, onClose, onUpdated }: Props) {
   const t = getDictionary(language);
   const { showToast } = useToast();
   const [note, setNote] = useState("");
+  const [reverseOpen, setReverseOpen] = useState(false);
+  const [reverseDate, setReverseDate] = useState(journal?.entryDate ?? "");
+  const [reverseNote, setReverseNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [confirmMode, setConfirmMode] = useState<"delete" | "reject" | null>(null);
@@ -40,6 +44,13 @@ export function JournalDetailDialog({ journal, companyId, language, isInternal, 
   if (!journal) return null;
 
   const isSystemGenerated = LOCKED_SOURCES.includes(journal.sourceType);
+  const canReverse = isInternal && journal.status === "Posted" && !isSystemGenerated;
+  const canClientDelete =
+    !isInternal &&
+    !isSystemGenerated &&
+    Boolean(currentUserId && journal.createdByUserId === currentUserId) &&
+    (journal.status === "Draft" || journal.status === "Rejected");
+  const canDelete = (isInternal || canClientDelete) && !isSystemGenerated;
 
   const runAction = async (
     path: string,
@@ -118,7 +129,14 @@ export function JournalDetailDialog({ journal, companyId, language, isInternal, 
                     <td className="font-mono-num font-semibold text-[#1e3a8a]">{l.accountCode}</td>
                     <td>{language === "zh" ? l.accountNameZh : l.accountNameId}</td>
                     <td className="font-mono-num text-[#475569]">{l.projectCode ?? "-"}</td>
-                    <td>{l.description}</td>
+                    <td>
+                      <div>{l.description}</div>
+                      {l.fiscalOverrideCategory && (
+                        <span className="inline-block mt-0.5 px-1.5 py-0.2 rounded text-[10px] font-medium bg-amber-50 text-amber-900 border border-amber-200">
+                          {t.coa.fiscalLabels[l.fiscalOverrideCategory]}
+                        </span>
+                      )}
+                    </td>
                     <td className="text-right font-mono-num">{l.debit > 0 ? formatIdr(l.debit) : "-"}</td>
                     <td className="text-right font-mono-num">{l.credit > 0 ? formatIdr(l.credit) : "-"}</td>
                   </tr>
@@ -132,12 +150,32 @@ export function JournalDetailDialog({ journal, companyId, language, isInternal, 
             </table>
           </div>
 
+          {canReverse && reverseOpen && (
+            <div className="p-3 rounded-md bg-[#f8fafc] border border-[#cbd5e1] space-y-2 text-xs">
+              <div className="font-semibold text-[#0f172a]">{t.crud.reverseBtn}</div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 items-end">
+                <div>
+                  <label htmlFor="rev-date" className="block text-[11px] text-[#475569] mb-1">{t.crud.reverseDateLabel}</label>
+                  <input id="rev-date" type="date" value={reverseDate} onChange={(e) => setReverseDate(e.target.value)} className="w-full h-8 px-2 border border-[#cbd5e1] rounded bg-white font-mono-num" />
+                </div>
+                <div className="sm:col-span-2">
+                  <label htmlFor="rev-note" className="block text-[11px] text-[#475569] mb-1">{t.journals.description}</label>
+                  <input id="rev-note" type="text" value={reverseNote} onChange={(e) => setReverseNote(e.target.value)} placeholder={t.crud.reverseNotePlaceholder} className="w-full h-8 px-2 border border-[#cbd5e1] rounded bg-white" />
+                </div>
+              </div>
+              <div className="flex justify-end gap-2">
+                <button type="button" onClick={() => setReverseOpen(false)} className="h-8 px-2.5 rounded border border-[#cbd5e1] bg-white text-[#334155]">{t.companies.cancel}</button>
+                <button type="button" disabled={busy || !reverseDate} onClick={() => void runAction(`/journals/${journal.id}/reverse`, "POST", t.crud.toastReversed, { reversalDate: reverseDate, description: reverseNote || null })} className="h-8 px-3 rounded bg-[#1e3a8a] text-white font-semibold disabled:opacity-50">{t.crud.reverseConfirmBtn}</button>
+              </div>
+            </div>
+          )}
+
           {isInternal && journal.status === "PendingReview" && (
             <div className="pt-2 border-t border-[#e2e8f0] space-y-2">
               <label htmlFor="review-note-input" className="sr-only">{t.journals.reviewNotePlaceholder}</label>
               <input id="review-note-input" type="text" value={note} onChange={(e) => setNote(e.target.value)} placeholder={t.journals.reviewNotePlaceholder} className="w-full h-9 px-2.5 border border-[#cbd5e1] rounded-md" />
               <div className="flex flex-wrap justify-between gap-2">
-                {!isSystemGenerated ? (
+                {canDelete ? (
                   <button type="button" disabled={busy} onClick={() => setConfirmMode("delete")} className="inline-flex items-center gap-1 h-8 px-2.5 rounded-md border border-red-300 text-[#b91c1c] bg-white hover:bg-red-50">
                     <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                     <span>{t.journals.deleteBtn}</span>
@@ -159,12 +197,20 @@ export function JournalDetailDialog({ journal, companyId, language, isInternal, 
             </div>
           )}
 
-          {isInternal && journal.status !== "PendingReview" && !isSystemGenerated && (
-            <div className="pt-2 border-t border-[#e2e8f0] flex justify-end">
-              <button type="button" disabled={busy} onClick={() => setConfirmMode("delete")} className="inline-flex items-center gap-1 h-8 px-2.5 rounded-md border border-red-300 text-[#b91c1c] bg-white hover:bg-red-50">
-                <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>{t.journals.deleteBtn}</span>
-              </button>
+          {!(isInternal && journal.status === "PendingReview") && (canReverse || canDelete) && (
+            <div className="pt-2 border-t border-[#e2e8f0] flex flex-wrap justify-end gap-2">
+              {canReverse && !reverseOpen && (
+                <button type="button" disabled={busy} onClick={() => { setReverseDate(journal.entryDate); setReverseOpen(true); }} className="inline-flex items-center gap-1 h-8 px-2.5 rounded-md border border-[#1e3a8a] text-[#1e3a8a] bg-white hover:bg-[#eff6ff] font-medium">
+                  <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>{t.crud.reverseBtn}</span>
+                </button>
+              )}
+              {canDelete && (
+                <button type="button" disabled={busy} onClick={() => setConfirmMode("delete")} className="inline-flex items-center gap-1 h-8 px-2.5 rounded-md border border-red-300 text-[#b91c1c] bg-white hover:bg-red-50">
+                  <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>{t.journals.deleteBtn}</span>
+                </button>
+              )}
             </div>
           )}
         </div>

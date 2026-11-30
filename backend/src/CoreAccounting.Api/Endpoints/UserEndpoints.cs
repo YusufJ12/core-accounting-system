@@ -65,29 +65,28 @@ public static class UserEndpoints
         {
             if (!currentUser.IsInternalSupervisor) return Results.Forbid();
 
+            if (req.SystemRole == SystemRole.FirmOwner && currentUser.SystemRole != SystemRole.FirmOwner)
+                return Results.Forbid();
+
             tenantContext.SetBypassRls(true);
             var email = req.Email.Trim().ToLowerInvariant();
-            if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(req.Password) || req.Password.Length < 6)
-            {
-                return Results.BadRequest(new { message = "Email valid dan password minimal 6 karakter wajib diisi." });
-            }
+            if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(req.FullName))
+                return Results.BadRequest(new { message = "Nama lengkap dan email valid wajib diisi." });
+
+            if (!PasswordPolicyValidation.TryValidate(req.Password, out var passwordErr))
+                return Results.BadRequest(new { message = passwordErr });
 
             if (await db.Users.AnyAsync(u => u.Email.ToLower() == email, ct))
-            {
                 return Results.Conflict(new { message = $"Email {email} sudah terdaftar." });
-            }
 
             string username;
             if (!string.IsNullOrWhiteSpace(req.Username))
             {
                 if (!UsernameValidation.TryNormalize(req.Username, out username, out var uErr))
-                {
                     return Results.BadRequest(new { message = uErr });
-                }
+
                 if (await db.Users.AnyAsync(u => u.Username.ToLower() == username, ct))
-                {
                     return Results.Conflict(new { message = $"Username {username} sudah terdaftar." });
-                }
             }
             else
             {
@@ -98,14 +97,17 @@ public static class UserEndpoints
             }
 
             if (req.OriginType == UserOriginType.ExternalClient && req.SystemRole != SystemRole.ClientUser)
-            {
                 return Results.BadRequest(new { message = "User eksternal klien wajib memakai SystemRole ClientUser." });
-            }
+
+            if (req.OriginType == UserOriginType.InternalFirm && req.SystemRole == SystemRole.ClientUser)
+                return Results.BadRequest(new { message = "User internal KKP tidak boleh memakai SystemRole ClientUser." });
 
             if (!AvatarValidation.TryNormalize(req.AvatarDataUrl, out var normalizedAvatar, out var avatarErr))
-            {
                 return Results.BadRequest(new { message = avatarErr });
-            }
+
+            var accessErr = await ValidateCompanyAccessesAsync(db, req.OriginType, req.CompanyAccesses, ct);
+            if (accessErr != null)
+                return Results.BadRequest(new { message = accessErr });
 
             var now = DateTimeOffset.UtcNow;
             var user = new User
@@ -120,17 +122,12 @@ public static class UserEndpoints
                 PreferredLanguage = req.PreferredLanguage == "zh" ? "zh" : "id",
                 AvatarDataUrl = normalizedAvatar,
                 IsActive = true,
+                TokenVersion = 1,
                 CreatedAt = now
             };
 
             foreach (var access in req.CompanyAccesses)
             {
-                if (req.OriginType == UserOriginType.ExternalClient
-                    && access.CompanyRole is not (CompanyRole.ClientInput or CompanyRole.ClientViewer))
-                {
-                    return Results.BadRequest(new { message = "User eksternal klien hanya dapat diberi role ClientInput atau ClientViewer." });
-                }
-
                 user.CompanyAccesses.Add(new UserCompanyAccess
                 {
                     Id = Guid.NewGuid(),
@@ -170,5 +167,39 @@ public static class UserEndpoints
         });
 
         group.MapUserMutationEndpoints();
+    }
+
+    internal static async Task<string?> ValidateCompanyAccessesAsync(
+        CoreAccountingDbContext db,
+        UserOriginType originType,
+        IReadOnlyList<UserCompanyAssignmentRequest> accesses,
+        CancellationToken ct)
+    {
+        if (accesses.Count == 0) return null;
+
+        var companyIds = accesses.Select(a => a.CompanyId).Distinct().ToList();
+        if (companyIds.Count != accesses.Count)
+            return "Daftar hak akses perusahaan mengandung entitas duplikat.";
+
+        foreach (var access in accesses)
+        {
+            if (originType == UserOriginType.ExternalClient
+                && access.CompanyRole is not (CompanyRole.ClientInput or CompanyRole.ClientViewer))
+            {
+                return "User eksternal klien hanya dapat diberi role ClientInput atau ClientViewer.";
+            }
+
+            if (originType == UserOriginType.InternalFirm
+                && access.CompanyRole is not (CompanyRole.FirmSupervisor or CompanyRole.FirmAccountant))
+            {
+                return "User internal KKP hanya dapat diberi role FirmSupervisor atau FirmAccountant.";
+            }
+        }
+
+        var existingCount = await db.Companies.AsNoTracking().CountAsync(c => companyIds.Contains(c.Id), ct);
+        if (existingCount != companyIds.Count)
+            return "Satu atau lebih perusahaan pada daftar hak akses tidak ditemukan.";
+
+        return null;
     }
 }

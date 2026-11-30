@@ -42,7 +42,9 @@ public sealed record FixedAssetDto(
     DateOnly? DisposedDate,
     decimal? DisposalProceeds,
     decimal? DisposalGainLoss,
-    IReadOnlyList<AssetDepreciationEntryDto> Entries);
+    IReadOnlyList<AssetDepreciationEntryDto> Entries,
+    decimal InitialAccumulatedDepreciation = 0m,
+    int InitialDepreciatedMonths = 0);
 
 public sealed record CreateFixedAssetRequest(
     string AssetCode,
@@ -57,7 +59,9 @@ public sealed record CreateFixedAssetRequest(
     Guid AssetAccountId,
     Guid AccumDepAccountId,
     Guid DepExpenseAccountId,
-    Guid? ProjectId);
+    Guid? ProjectId,
+    decimal InitialAccumulatedDepreciation = 0m,
+    int InitialDepreciatedMonths = 0);
 
 public sealed record UpdateFixedAssetRequest(
     string NameId,
@@ -71,7 +75,9 @@ public sealed record UpdateFixedAssetRequest(
     Guid AssetAccountId,
     Guid AccumDepAccountId,
     Guid DepExpenseAccountId,
-    Guid? ProjectId);
+    Guid? ProjectId,
+    decimal InitialAccumulatedDepreciation = 0m,
+    int InitialDepreciatedMonths = 0);
 
 public sealed record RunMonthlyDepreciationRequest(int Year, int Month);
 

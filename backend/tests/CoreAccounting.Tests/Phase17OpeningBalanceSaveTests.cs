@@ -125,6 +125,7 @@ public class Phase17OpeningBalanceSaveTests(WebApplicationFactory<Program> facto
                 var db = scope.ServiceProvider.GetRequiredService<CoreAccountingDbContext>();
                 var tenant = scope.ServiceProvider.GetRequiredService<ITenantContext>();
                 tenant.SetBypassRls(true);
+                await db.Database.ExecuteSqlInterpolatedAsync($"DELETE FROM journal_entries WHERE company_id = {companyId}");
                 await db.Database.ExecuteSqlInterpolatedAsync($"DELETE FROM companies WHERE id = {companyId}");
             }
         }

@@ -39,7 +39,8 @@ public sealed record SaveWorksheetTemplateRequest(
     string NameZh,
     Guid PrimaryAccountId,
     string? Description,
-    IReadOnlyList<SaveWorksheetColumnInput> Columns);
+    IReadOnlyList<SaveWorksheetColumnInput> Columns,
+    bool IsActive = true);
 
 public sealed record WorksheetCellAmount(
     Guid ColumnId,

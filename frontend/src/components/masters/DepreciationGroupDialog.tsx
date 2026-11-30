@@ -98,7 +98,7 @@ export function DepreciationGroupDialog({ open, initial, language, onClose, onSa
             {t.companies.cancel}
           </button>
           <button type="submit" form="dep-group-form" disabled={saving} className="h-9 px-4 rounded-md bg-[#1e3a8a] text-white font-semibold disabled:opacity-50">
-            {t.coa.save}
+            {t.polish.saveBtn}
           </button>
         </>
       }
@@ -109,7 +109,7 @@ export function DepreciationGroupDialog({ open, initial, language, onClose, onSa
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div>
-            <label htmlFor="dg-code" className="block font-medium text-[#334155] mb-1">{t.coa.code} *</label>
+            <label htmlFor="dg-code" className="block font-medium text-[#334155] mb-1">{t.companies.code} *</label>
             <input id="dg-code" name="code" required disabled={isEdit} autoCorrect="off" autoCapitalize="none" spellCheck={false} placeholder="BGN_25" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} className="w-full h-9 px-2.5 border border-[#cbd5e1] rounded-md font-mono-num disabled:bg-[#f8fafc]" />
           </div>
           <div>
@@ -124,11 +124,11 @@ export function DepreciationGroupDialog({ open, initial, language, onClose, onSa
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label htmlFor="dg-name-id" className="block font-medium text-[#334155] mb-1">{t.coa.nameId} *</label>
+            <label htmlFor="dg-name-id" className="block font-medium text-[#334155] mb-1">{t.polish.nameIdGeneric} *</label>
             <input id="dg-name-id" name="nameId" required value={nameId} onChange={(e) => setNameId(e.target.value)} className="w-full h-9 px-2.5 border border-[#cbd5e1] rounded-md" />
           </div>
           <div>
-            <label htmlFor="dg-name-zh" className="block font-medium text-[#334155] mb-1">{t.coa.nameZh}</label>
+            <label htmlFor="dg-name-zh" className="block font-medium text-[#334155] mb-1">{t.polish.nameZhGeneric}</label>
             <input id="dg-name-zh" name="nameZh" value={nameZh} onChange={(e) => setNameZh(e.target.value)} className="w-full h-9 px-2.5 border border-[#cbd5e1] rounded-md" />
           </div>
         </div>

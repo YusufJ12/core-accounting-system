@@ -1,5 +1,8 @@
+using System.Text.Json;
+using CoreAccounting.Application.Common.Models;
 using CoreAccounting.Infrastructure.Persistence;
 using CoreAccounting.Infrastructure.Services;
+using Microsoft.EntityFrameworkCore;
 
 namespace CoreAccounting.Api.Endpoints;
 
@@ -34,6 +37,12 @@ public static class ReportEndpoints
             var y = year ?? DateTime.UtcNow.Year;
             var fm = Math.Clamp(fromMonth ?? 1, 1, 12);
             var tm = Math.Clamp(toMonth ?? 12, fm, 12);
+            if (fm == 1 && tm == 12)
+            {
+                var snap = await TryLoadFrozenSnapshotAsync(db, y, ct);
+                if (snap?.Worksheet10 is not null)
+                    return Results.Ok(snap.Worksheet10 with { IsFrozenSnapshot = true });
+            }
             return Results.Ok(await FinancialReportEngine.BuildWorksheet10Async(db, y, fm, tm, ct));
         });
 
@@ -48,6 +57,12 @@ public static class ReportEndpoints
             var y = year ?? DateTime.UtcNow.Year;
             var fm = Math.Clamp(fromMonth ?? 1, 1, 12);
             var tm = Math.Clamp(toMonth ?? 12, fm, 12);
+            if (fm == 1 && tm == 12 && !projectId.HasValue)
+            {
+                var snap = await TryLoadFrozenSnapshotAsync(db, y, ct);
+                if (snap?.IncomeStatement is not null)
+                    return Results.Ok(snap.IncomeStatement with { IsFrozenSnapshot = true });
+            }
             return Results.Ok(await FinancialStatementCalculator.BuildIncomeStatementAsync(db, y, fm, tm, projectId, ct));
         });
 
@@ -68,7 +83,34 @@ public static class ReportEndpoints
         {
             var y = year ?? DateTime.UtcNow.Year;
             var m = Math.Clamp(asOfMonth ?? 12, 1, 12);
+            if (m == 12)
+            {
+                var snap = await TryLoadFrozenSnapshotAsync(db, y, ct);
+                if (snap?.BalanceSheet is not null)
+                    return Results.Ok(snap.BalanceSheet with { IsFrozenSnapshot = true });
+            }
             return Results.Ok(await FinancialStatementCalculator.BuildBalanceSheetAsync(db, y, m, ct));
         });
+    }
+
+    internal static async Task<AnnualClosingSnapshotDto?> TryLoadFrozenSnapshotAsync(
+        CoreAccountingDbContext db,
+        int year,
+        CancellationToken ct)
+    {
+        var lockedWs = await db.AnnualTaxWorksheets
+            .AsNoTracking()
+            .FirstOrDefaultAsync(w => w.TaxYear == year && w.IsLocked, ct);
+        if (lockedWs is null || string.IsNullOrWhiteSpace(lockedWs.SnapshotJson))
+            return null;
+
+        try
+        {
+            return JsonSerializer.Deserialize<AnnualClosingSnapshotDto>(lockedWs.SnapshotJson);
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
     }
 }

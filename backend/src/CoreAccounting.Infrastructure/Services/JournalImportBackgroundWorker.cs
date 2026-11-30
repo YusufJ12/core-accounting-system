@@ -1,7 +1,5 @@
-using System.Globalization;
 using System.Text.Json;
 using System.Threading.Channels;
-using ClosedXML.Excel;
 using CoreAccounting.Application.Common.Interfaces;
 using CoreAccounting.Application.Common.Models;
 using CoreAccounting.Domain.Entities;
@@ -16,36 +14,22 @@ namespace CoreAccounting.Infrastructure.Services;
 
 public sealed class JournalImportQueue : IJournalImportQueue
 {
-    private readonly Channel<ImportWorkItem> _channel = Channel.CreateBounded<ImportWorkItem>(new BoundedChannelOptions(100)
-    {
-        FullMode = BoundedChannelFullMode.Wait
-    });
-
-    public ValueTask EnqueueAsync(ImportWorkItem item, CancellationToken ct = default) =>
-        _channel.Writer.WriteAsync(item, ct);
-
-    public ValueTask<ImportWorkItem> DequeueAsync(CancellationToken ct = default) =>
-        _channel.Reader.ReadAsync(ct);
+    private readonly Channel<ImportWorkItem> _channel = Channel.CreateBounded<ImportWorkItem>(new BoundedChannelOptions(100) { FullMode = BoundedChannelFullMode.Wait });
+    public ValueTask EnqueueAsync(ImportWorkItem item, CancellationToken ct = default) => _channel.Writer.WriteAsync(item, ct);
+    public ValueTask<ImportWorkItem> DequeueAsync(CancellationToken ct = default) => _channel.Reader.ReadAsync(ct);
 }
-
-internal sealed record ParsedImportRow(
-    int RowNumber,
-    DateOnly? EntryDate,
-    string ReferenceNo,
-    string Description,
-    string AccountCode,
-    string? ProjectCode,
-    decimal Debit,
-    decimal Credit,
-    string? ParseError);
 
 public sealed class JournalImportBackgroundWorker(
     IJournalImportQueue queue,
     IServiceScopeFactory scopeFactory,
     ILogger<JournalImportBackgroundWorker> logger) : BackgroundService
 {
+    private readonly DateTimeOffset _bootTime = DateTimeOffset.UtcNow;
+
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
+        await RecoverStaleJobsOnStartupAsync(stoppingToken);
+
         while (!stoppingToken.IsCancellationRequested)
         {
             ImportWorkItem item;
@@ -69,6 +53,43 @@ public sealed class JournalImportBackgroundWorker(
         }
     }
 
+    private async Task RecoverStaleJobsOnStartupAsync(CancellationToken ct)
+    {
+        try
+        {
+            using var scope = scopeFactory.CreateScope();
+            var tenantContext = scope.ServiceProvider.GetRequiredService<ITenantContext>();
+            var db = scope.ServiceProvider.GetRequiredService<CoreAccountingDbContext>();
+            tenantContext.SetBypassRls(true);
+            await db.Database.CloseConnectionAsync();
+
+            var cutoff = _bootTime.AddSeconds(-5);
+            var stale = await db.ImportJobs
+                .Where(j => (j.Status == ImportJobStatus.Queued || j.Status == ImportJobStatus.Processing) && j.CreatedAt < cutoff)
+                .ToListAsync(ct);
+
+            if (stale.Count == 0) return;
+
+            var errJson = JsonSerializer.Serialize(new[]
+            {
+                new ImportRowErrorDto(0, "Proses import terhenti karena restart server. Silakan unggah ulang berkas.")
+            });
+            var now = DateTimeOffset.UtcNow;
+            foreach (var job in stale)
+            {
+                job.Status = ImportJobStatus.Failed;
+                job.ErrorJson = errJson;
+                job.CompletedAt = now;
+            }
+
+            await db.SaveChangesAsync(ct);
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Failed to sweep stale import jobs on startup.");
+        }
+    }
+
     private async Task ProcessItemAsync(ImportWorkItem item, CancellationToken ct)
     {
         using var scope = scopeFactory.CreateScope();
@@ -87,7 +108,7 @@ public sealed class JournalImportBackgroundWorker(
             job.Status = ImportJobStatus.Processing;
             await db.SaveChangesAsync(ct);
 
-            var rows = ParseRows(item.FileName, item.Content);
+            var rows = JournalImportFileParser.ParseRows(item.FileName, item.Content);
             job.TotalRows = rows.Count;
             if (rows.Count == 0)
             {
@@ -99,14 +120,16 @@ public sealed class JournalImportBackgroundWorker(
                 return;
             }
 
-            tenantContext.SetBypassRls(true);
-            await db.Database.CloseConnectionAsync();
             var company = await db.Companies.AsNoTracking().FirstAsync(c => c.Id == item.CompanyId, ct);
-            tenantContext.SetCompany(item.CompanyId);
-            await db.Database.CloseConnectionAsync();
+            var accountList = await db.Accounts.AsNoTracking().ToListAsync(ct);
+            var accountsByCode = accountList.ToDictionary(a => a.Code.ToUpperInvariant(), a => a);
+            var accountsById = accountList.ToDictionary(a => a.Id, a => a);
 
-            var accounts = await db.Accounts.AsNoTracking().ToDictionaryAsync(a => a.Code.ToUpperInvariant(), a => a, ct);
-            var projects = await db.CompanyProjects.AsNoTracking().ToDictionaryAsync(p => p.Code.ToUpperInvariant(), p => p, ct);
+            var projectList = await db.CompanyProjects.AsNoTracking().ToListAsync(ct);
+            var projectsByCode = projectList.ToDictionary(p => p.Code.ToUpperInvariant(), p => p);
+            var activeProjectIds = projectList.Where(p => p.IsActive).Select(p => p.Id).ToHashSet();
+
+            var periodErrCache = new Dictionary<(int Year, int Month), string?>();
 
             foreach (var r in rows.Where(r => r.ParseError != null))
                 errors.Add(new ImportRowErrorDto(r.RowNumber, r.ParseError!));
@@ -119,7 +142,13 @@ public sealed class JournalImportBackgroundWorker(
 
             foreach (var grp in groups)
             {
-                var periodError = await JournalAccountingService.CheckPeriodOpenAsync(db, item.CompanyId, grp.Key.Date, ct);
+                var ymKey = (grp.Key.Date.Year, grp.Key.Date.Month);
+                if (!periodErrCache.TryGetValue(ymKey, out var periodError))
+                {
+                    periodError = await JournalAccountingService.CheckPeriodOpenAsync(db, item.CompanyId, grp.Key.Date, ct);
+                    periodErrCache[ymKey] = periodError;
+                }
+
                 if (periodError != null)
                 {
                     foreach (var r in grp) errors.Add(new ImportRowErrorDto(r.RowNumber, periodError));
@@ -131,18 +160,19 @@ public sealed class JournalImportBackgroundWorker(
                 var groupHasError = false;
                 foreach (var r in grp)
                 {
-                    if (!accounts.TryGetValue(r.AccountCode.ToUpperInvariant(), out var acc))
+                    if (!accountsByCode.TryGetValue(r.AccountCode.ToUpperInvariant(), out var acc))
                     {
                         errors.Add(new ImportRowErrorDto(r.RowNumber, $"Kode akun '{r.AccountCode}' tidak ditemukan."));
                         groupHasError = true;
                         continue;
                     }
+
                     Guid? projId = null;
                     if (!string.IsNullOrWhiteSpace(r.ProjectCode))
                     {
-                        if (!projects.TryGetValue(r.ProjectCode.ToUpperInvariant(), out var proj))
+                        if (!projectsByCode.TryGetValue(r.ProjectCode.ToUpperInvariant(), out var proj) || !proj.IsActive)
                         {
-                            errors.Add(new ImportRowErrorDto(r.RowNumber, $"Kode proyek '{r.ProjectCode}' tidak ditemukan."));
+                            errors.Add(new ImportRowErrorDto(r.RowNumber, $"Kode proyek '{r.ProjectCode}' tidak ditemukan atau nonaktif."));
                             groupHasError = true;
                             continue;
                         }
@@ -155,14 +185,20 @@ public sealed class JournalImportBackgroundWorker(
                 {
                     var entryId = Guid.NewGuid();
                     var (valErr, lines, td, tc) = await JournalAccountingService.BuildValidatedLinesAsync(
-                        db, item.CompanyId, entryId, lineInputs, requireBalanced: true, ct);
+                        db, item.CompanyId, entryId, lineInputs, requireBalanced: true, ct,
+                        allowFiscalOverride: false,
+                        preloadedAccounts: accountsById,
+                        preloadedActiveProjectIds: activeProjectIds);
+
                     if (valErr != null)
                     {
                         errors.Add(new ImportRowErrorDto(grp.First().RowNumber, $"Ref '{grp.Key.Ref}': {valErr}"));
                     }
                     else
                     {
-                        var jnum = await JournalAccountingService.NextJournalNumberAsync(db, "IMP", grp.Key.Date.Year, grp.Key.Date.Month, ct);
+                        await using var tx = await db.Database.BeginTransactionAsync(ct);
+                        var jnum = await JournalAccountingService.NextJournalNumberAsync(
+                            db, "IMP", grp.Key.Date.Year, grp.Key.Date.Month, ct, item.CompanyId);
                         var now = DateTimeOffset.UtcNow;
                         db.JournalEntries.Add(new JournalEntry
                         {
@@ -172,7 +208,7 @@ public sealed class JournalImportBackgroundWorker(
                             EntryDate = grp.Key.Date,
                             Year = grp.Key.Date.Year,
                             Month = grp.Key.Date.Month,
-                            ReferenceNo = string.IsNullOrWhiteSpace(grp.Key.Ref) ? jnum : grp.Key.Ref,
+                            ReferenceNo = grp.Key.Ref,
                             SourceType = JournalSourceType.BulkImport,
                             Status = targetStatus,
                             Description = grp.First().Description,
@@ -181,12 +217,16 @@ public sealed class JournalImportBackgroundWorker(
                             CreatedByUserId = item.UserId,
                             CreatedByName = item.UserName,
                             CreatedByOrigin = item.UserOrigin,
+                            ReviewedByUserId = targetStatus == JournalStatus.Posted ? item.UserId : null,
+                            ReviewedByName = targetStatus == JournalStatus.Posted ? item.UserName : null,
+                            ReviewedAt = targetStatus == JournalStatus.Posted ? now : null,
                             CreatedAt = now,
                             UpdatedAt = now,
                             Lines = lines
                         });
                         createdCount++;
                         await db.SaveChangesAsync(ct);
+                        await tx.CommitAsync(ct);
                     }
                 }
 
@@ -221,121 +261,16 @@ public sealed class JournalImportBackgroundWorker(
         }
         catch (Exception ex)
         {
-            errors.Add(new ImportRowErrorDto(0, $"Kesalahan pembacaan berkas: {ex.Message}"));
-            job.Status = ImportJobStatus.Failed;
-            job.ErrorJson = JsonSerializer.Serialize(errors);
-            job.CompletedAt = DateTimeOffset.UtcNow;
-            await db.SaveChangesAsync(ct);
-        }
-    }
-
-    private static List<ParsedImportRow> ParseRows(string fileName, byte[] content)
-    {
-        if (fileName.EndsWith(".xlsx", StringComparison.OrdinalIgnoreCase))
-            return ParseXlsxRows(content);
-        return ParseDelimitedRows(content);
-    }
-
-    private static List<ParsedImportRow> ParseXlsxRows(byte[] content)
-    {
-        var list = new List<ParsedImportRow>();
-        using var ms = new MemoryStream(content);
-        using var wb = new XLWorkbook(ms);
-        var ws = wb.Worksheets.First();
-        var lastRow = ws.LastRowUsed()?.RowNumber() ?? 0;
-
-        for (var r = 2; r <= lastRow; r++)
-        {
-            var rawDate = ws.Cell(r, 1).GetValue<string>().Trim();
-            var refNo = ws.Cell(r, 2).GetValue<string>().Trim();
-            var desc = ws.Cell(r, 3).GetValue<string>().Trim();
-            var accCode = ws.Cell(r, 4).GetValue<string>().Trim();
-            var projCode = ws.Cell(r, 5).GetValue<string>().Trim();
-            var rawDebit = ws.Cell(r, 6).Value;
-            var rawCredit = ws.Cell(r, 7).Value;
-
-            if (string.IsNullOrWhiteSpace(rawDate) && string.IsNullOrWhiteSpace(accCode))
-                continue;
-
-            DateOnly? parsedDate = ws.Cell(r, 1).DataType == XLDataType.DateTime
-                ? DateOnly.FromDateTime(ws.Cell(r, 1).GetDateTime())
-                : ParseDateString(rawDate);
-
-            list.Add(BuildParsedRow(
-                r, parsedDate, refNo, desc, accCode,
-                string.IsNullOrWhiteSpace(projCode) ? null : projCode,
-                rawDebit.IsNumber ? Convert.ToDecimal(rawDebit.GetNumber()) : ParseDecimalString(rawDebit.ToString()),
-                rawCredit.IsNumber ? Convert.ToDecimal(rawCredit.GetNumber()) : ParseDecimalString(rawCredit.ToString())));
-        }
-        return list;
-    }
-
-    private static List<ParsedImportRow> ParseDelimitedRows(byte[] content)
-    {
-        var list = new List<ParsedImportRow>();
-        using var ms = new MemoryStream(content);
-        using var reader = new StreamReader(ms);
-        var rowNum = 0;
-        char? sep = null;
-        while (!reader.EndOfStream)
-        {
-            var line = reader.ReadLine();
-            rowNum++;
-            if (string.IsNullOrWhiteSpace(line)) continue;
-            if (rowNum == 1)
+            db.ChangeTracker.Clear();
+            var failedJob = await db.ImportJobs.FirstOrDefaultAsync(j => j.Id == item.JobId, ct);
+            if (failedJob is not null)
             {
-                sep = line.Contains(';') ? ';' : (line.Contains('\t') ? '\t' : ',');
-                continue;
+                errors.Add(new ImportRowErrorDto(0, $"Kesalahan pembacaan berkas: {ex.Message}"));
+                failedJob.Status = ImportJobStatus.Failed;
+                failedJob.ErrorJson = JsonSerializer.Serialize(errors);
+                failedJob.CompletedAt = DateTimeOffset.UtcNow;
+                await db.SaveChangesAsync(ct);
             }
-            var cols = line.Split(sep ?? ',');
-            if (cols.Length < 4)
-            {
-                list.Add(new ParsedImportRow(rowNum, null, string.Empty, string.Empty, string.Empty, null, 0m, 0m, "Jumlah kolom minimal 7 (Tanggal, NoRef, Keterangan, KodeAkun, KodeProyek, Debit, Kredit)."));
-                continue;
-            }
-            var dateStr = cols[0].Trim().Trim('"');
-            var refNo = cols.Length > 1 ? cols[1].Trim().Trim('"') : string.Empty;
-            var desc = cols.Length > 2 ? cols[2].Trim().Trim('"') : string.Empty;
-            var accCode = cols.Length > 3 ? cols[3].Trim().Trim('"') : string.Empty;
-            var projCode = cols.Length > 4 ? cols[4].Trim().Trim('"') : string.Empty;
-            var debit = cols.Length > 5 ? ParseDecimalString(cols[5]) : 0m;
-            var credit = cols.Length > 6 ? ParseDecimalString(cols[6]) : 0m;
-            list.Add(BuildParsedRow(rowNum, ParseDateString(dateStr), refNo, desc, accCode, string.IsNullOrWhiteSpace(projCode) ? null : projCode, debit, credit));
         }
-        return list;
-    }
-
-    private static ParsedImportRow BuildParsedRow(
-        int rowNumber, DateOnly? date, string refNo, string desc, string accCode, string? projCode, decimal debit, decimal credit)
-    {
-        string? err = null;
-        if (!date.HasValue) err = "Format tanggal tidak valid (gunakan YYYY-MM-DD).";
-        else if (string.IsNullOrWhiteSpace(accCode)) err = "Kode akun wajib diisi.";
-        return new ParsedImportRow(rowNumber, date, refNo, desc, accCode, projCode, debit, credit, err);
-    }
-
-    private static DateOnly? ParseDateString(string s)
-    {
-        if (DateOnly.TryParseExact(s, ["yyyy-MM-dd", "dd/MM/yyyy", "dd-MM-yyyy", "M/d/yyyy"], CultureInfo.InvariantCulture, DateTimeStyles.None, out var d))
-            return d;
-        return DateOnly.TryParse(s, CultureInfo.InvariantCulture, DateTimeStyles.None, out d) ? d : null;
-    }
-
-    private static decimal ParseDecimalString(string? s)
-    {
-        if (string.IsNullOrWhiteSpace(s)) return 0m;
-        var clean = s.Trim().Trim('"').Replace(" ", string.Empty);
-        if (clean.Contains(',') && clean.Contains('.'))
-        {
-            clean = clean.LastIndexOf(',') > clean.LastIndexOf('.')
-                ? clean.Replace(".", string.Empty).Replace(',', '.')
-                : clean.Replace(",", string.Empty);
-        }
-        else if (clean.Contains(','))
-        {
-            var parts = clean.Split(',');
-            clean = parts[^1].Length <= 2 ? clean.Replace(',', '.') : clean.Replace(",", string.Empty);
-        }
-        return decimal.TryParse(clean, NumberStyles.Any, CultureInfo.InvariantCulture, out var v) ? v : 0m;
     }
 }
