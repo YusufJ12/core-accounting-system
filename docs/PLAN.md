@@ -1,6 +1,6 @@
 # LIVING PROJECT PLAN — CoreAccountingSystem
 
-Dokumen ini melacak progres pembangunan aktual dari **Fase 1 s/d Fase 27** (beserta roadmap opsional Fase 28).
+Dokumen ini melacak progres pembangunan aktual dari **Fase 1 s/d Fase 28** (beserta roadmap opsional Fase 29).
 Setiap item `[x]` menandakan selesai diimplementasikan dan terverifikasi; `[ ]` menandakan belum dikerjakan.
 
 ## Catatan Perubahan Teknis (Changelog Plan)
@@ -257,5 +257,13 @@ Setiap item `[x]` menandakan selesai diimplementasikan dan terverifikasi; `[ ]` 
 
 ---
 
-## Roadmap Pasca-Audit Opsional (Fase 28)
-- [ ] **Fase 28 (`[P3]`):** Pengembangan Komersial Opsional (PSAK Cash Flow/Ekuitas/Komparatif, Multi-Currency PMA, Lampiran & Rekonsiliasi Bank, Ekspor Coretax DJP)
+## Fase 28: Panduan Kontekstual (`?`), Tur Spotlight Interaktif, & Penjaga Sinkronisasi Otomatis
+- [x] **28.1 Aturan Permanen Sinkronisasi Panduan & Tur (`AGENTS.md` #9 & `financial-grid-ui/SKILL.md`)** (kodifikasi kewajiban memperbarui `frontend/src/guides/*` dan jangkar `data-tour="..."` setiap kali ada rute, tab, tombol, filter, atau alur kerja baru/berubah)
+- [x] **28.2 Mesin Help Drawer Slide-Over, Spotlight Tour Interaktif, & Registry Terikat Tipe** (`frontend/src/guides/types.ts`, `uiLabels.ts`, `registry.ts`; `HelpDrawer.tsx` slide-over kanan dengan filter RBAC otomatis, tujuan halaman, langkah urut, tombol/shortcut, & FAQ; `SpotlightTourOverlay.tsx` zero-dependency cutout + popover viewport-clamped + navigasi keyboard `Esc`/`ArrowLeft`/`ArrowRight` + fallback selector `|`; serta `WorkspaceHelpController.tsx` dengan auto-trigger Global Welcome Tour 1x per `user.id` di `localStorage` dan replay kapan saja lewat tombol `?`)
+- [x] **28.3 Panduan & Tur Dwibahasa (`ID` / `简体中文`) Lengkap Seluruh 19 Halaman + Jangkar `data-tour`** (`frontend/src/guides/id/*` & `frontend/src/guides/zh/*` masing-masing 5 modul modular `<= 230` baris mencakup seluruh 19 rute workspace; pemasangan tombol `?` & penyesuaian lebar mobile `375px` di `WorkspaceShell.tsx` + `CompanySwitcherPopover.tsx`; serta pemasangan 69 jangkar `data-tour="..."` di shell dan 19 halaman)
+- [x] **28.4 Script Guard Otomatis (`check-guides.mjs`) di `lint`/`prebuild` & Verifikasi E2E** (`frontend/scripts/check-guides.mjs` memverifikasi 100% cakupan rute `src/app/**/page.tsx` di `registry.ts`/`id`/`zh`, 100% keutuhan setiap target `data-tour`, 0 orphaned anchor, dan 0 em-dash `—`; terpasang pada `npm run check:guides`, `npm run lint`, dan `prebuild`; verifikasi build, hygiene `<= 280` baris, serta uji live browser E2E)
+
+---
+
+## Roadmap Pasca-Audit Opsional (Fase 29)
+- [ ] **Fase 29 (`[P3]`):** Pengembangan Komersial Opsional (PSAK Cash Flow/Ekuitas/Komparatif, Multi-Currency PMA, Lampiran & Rekonsiliasi Bank, Ekspor Coretax DJP)

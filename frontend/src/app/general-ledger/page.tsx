@@ -105,22 +105,24 @@ export default function GeneralLedgerPage() {
             <p className="text-xs text-[#475569] mt-0.5">{t.reports.glDesc}</p>
           </div>
           {activeCompanyId && (
-            <ReportExportToolbar
-              companyId={activeCompanyId}
-              companyCode={activeCompany?.code}
-              reportType="general-ledger"
-              year={fiscalYear}
-              fromMonth={fromMonth}
-              toMonth={tm}
-              accountId={accountId || undefined}
-              projectId={projectId || undefined}
-              language={language}
-              controlsId="gl-report-region"
-            />
+            <div data-tour="gl-export">
+              <ReportExportToolbar
+                companyId={activeCompanyId}
+                companyCode={activeCompany?.code}
+                reportType="general-ledger"
+                year={fiscalYear}
+                fromMonth={fromMonth}
+                toMonth={tm}
+                accountId={accountId || undefined}
+                projectId={projectId || undefined}
+                language={language}
+                controlsId="gl-report-region"
+              />
+            </div>
           )}
         </div>
 
-        <div className="no-print bg-white border border-[#e2e8f0] rounded-md p-3 flex flex-wrap items-center justify-between gap-3 text-xs">
+        <div data-tour="gl-filters" className="no-print bg-white border border-[#e2e8f0] rounded-md p-3 flex flex-wrap items-center justify-between gap-3 text-xs">
           <div className="flex flex-wrap items-center gap-3">
             <label className="flex items-center gap-1.5">
               <span>{t.reports.fromMonth}:</span>
@@ -180,15 +182,15 @@ export default function GeneralLedgerPage() {
         {error && <AlertBanner tone="error">{error}</AlertBanner>}
 
         {!report && !error ? (
-          <div id="gl-report-region" className="bg-white border border-[#e2e8f0] rounded-md p-6 text-center text-xs text-[#475569]">
+          <div id="gl-report-region" data-tour="gl-region" className="bg-white border border-[#e2e8f0] rounded-md p-6 text-center text-xs text-[#475569]">
             {t.common.loading}
           </div>
         ) : report && report.accounts.length === 0 ? (
-          <div id="gl-report-region" className="bg-white border border-[#e2e8f0] rounded-md p-6 text-center text-xs text-[#475569]">
+          <div id="gl-report-region" data-tour="gl-region" className="bg-white border border-[#e2e8f0] rounded-md p-6 text-center text-xs text-[#475569]">
             {t.reports.noMutations}
           </div>
         ) : (
-          <div id="gl-report-region" className="space-y-3">
+          <div id="gl-report-region" data-tour="gl-region" className="space-y-3">
             {(report?.accounts ?? []).map((acc) => {
               const isOpen = openIds.has(acc.accountId);
               return (

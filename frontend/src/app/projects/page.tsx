@@ -81,6 +81,7 @@ export default function ProjectsPage() {
           {isInternal && activeCompanyId && (
             <button
               type="button"
+              data-tour="proj-add-btn"
               onClick={() => { setEditing(null); setModalOpen(true); }}
               className="inline-flex items-center gap-1.5 h-9 px-3 rounded-md bg-[#1e3a8a] hover:bg-[#172554] text-white text-xs font-semibold"
             >
@@ -90,7 +91,7 @@ export default function ProjectsPage() {
           )}
         </div>
 
-        <search className="bg-white border border-[#e2e8f0] rounded-md p-3 text-xs">
+        <search data-tour="proj-search" className="bg-white border border-[#e2e8f0] rounded-md p-3 text-xs">
           <label htmlFor="projects-search" className="sr-only">{t.auditUx.searchProjectsPlaceholder}</label>
           <input
             id="projects-search"
@@ -105,7 +106,7 @@ export default function ProjectsPage() {
 
         {error && <AlertBanner tone="error">{error}</AlertBanner>}
 
-        <div tabIndex={0} role="region" aria-labelledby="projects-table-title" className="table-wrapper">
+        <div data-tour="proj-table" tabIndex={0} role="region" aria-labelledby="projects-table-title" className="table-wrapper">
           <table className="fin-table fin-table-responsive">
             <caption id="projects-table-title" className="sr-only">{t.projects.title}</caption>
             <thead>

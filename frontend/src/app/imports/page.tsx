@@ -107,7 +107,7 @@ export default function ImportsPage() {
             <p className="text-xs text-[#475569] mt-0.5">{t.imports.desc}</p>
           </div>
           {activeCompanyId && (
-            <div className="flex flex-wrap gap-2">
+            <div data-tour="imp-templates" className="flex flex-wrap gap-2">
               <Link href="/journals?sourceType=BulkImport" className="inline-flex items-center gap-1.5 h-9 px-3 rounded-md border border-[#cbd5e1] bg-white hover:bg-[#f1f5f9] text-xs font-medium text-[#1e3a8a]">
                 <span>{t.auditUx.openJournalsLink}</span>
                 <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
@@ -132,7 +132,7 @@ export default function ImportsPage() {
           )}
         </div>
 
-        <form onSubmit={handleUpload} className="bg-white border border-[#e2e8f0] rounded-md p-4 flex flex-wrap items-end gap-3 text-xs">
+        <form data-tour="imp-upload-form" onSubmit={handleUpload} className="bg-white border border-[#e2e8f0] rounded-md p-4 flex flex-wrap items-end gap-3 text-xs">
           <div className="flex-1 min-w-[240px]">
             <label htmlFor="import-file-input" className="block font-medium text-[#334155] mb-1">{t.imports.uploadLabel}</label>
             <input id="import-file-input" ref={fileRef} type="file" accept=".xlsx,.csv,.tsv" required className="block w-full text-xs text-[#334155] file:mr-3 file:py-1.5 file:px-3 file:rounded-md file:border file:border-[#cbd5e1] file:bg-[#f8fafc] file:text-xs file:font-medium" />
@@ -155,7 +155,7 @@ export default function ImportsPage() {
         )}
         {error && <AlertBanner tone="error">{error}</AlertBanner>}
 
-        <div className="table-wrapper">
+        <div data-tour="imp-jobs-table" className="table-wrapper">
           <table className="fin-table fin-table-responsive">
             <thead>
               <tr>

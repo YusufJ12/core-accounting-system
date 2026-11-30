@@ -100,32 +100,36 @@ export default function IncomeStatementPage() {
             <p className="text-xs text-[#475569] mt-0.5">{t.reports.plDesc}</p>
           </div>
           {activeCompanyId && (
-            <ReportExportToolbar
-              companyId={activeCompanyId}
-              companyCode={activeCompany?.code}
-              reportType={tab === "matrix" ? "income-statement-12m" : "income-statement"}
-              year={fiscalYear}
-              fromMonth={fromMonth}
-              toMonth={Math.max(fromMonth, toMonth)}
-              projectId={tab === "std" && projectId ? projectId : undefined}
-              language={language}
-            />
+            <div data-tour="pl-export">
+              <ReportExportToolbar
+                companyId={activeCompanyId}
+                companyCode={activeCompany?.code}
+                reportType={tab === "matrix" ? "income-statement-12m" : "income-statement"}
+                year={fiscalYear}
+                fromMonth={fromMonth}
+                toMonth={Math.max(fromMonth, toMonth)}
+                projectId={tab === "std" && projectId ? projectId : undefined}
+                language={language}
+              />
+            </div>
           )}
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <UnderlineTabs
-            activeKey={tab}
-            onChange={setTab}
-            ariaLabel={t.reports.plTitle}
-            items={[
-              { key: "std", label: t.reports.tabStandardPl },
-              { key: "matrix", label: t.reports.tabMatrix12m },
-            ]}
-          />
+          <div data-tour="pl-tabs">
+            <UnderlineTabs
+              activeKey={tab}
+              onChange={setTab}
+              ariaLabel={t.reports.plTitle}
+              items={[
+                { key: "std", label: t.reports.tabStandardPl },
+                { key: "matrix", label: t.reports.tabMatrix12m },
+              ]}
+            />
+          </div>
 
           {tab === "std" && (
-            <div className="flex flex-wrap items-center gap-2 text-xs">
+            <div data-tour="pl-filters" className="flex flex-wrap items-center gap-2 text-xs">
               <select aria-label={t.reports.fromMonth} value={fromMonth} onChange={(e) => setFromMonth(Number(e.target.value))} className="h-8 px-2 border border-[#cbd5e1] rounded-md bg-white">
                 {t.periods.months.map((m, i) => <option key={m} value={i + 1}>{m}</option>)}
               </select>
@@ -162,75 +166,77 @@ export default function IncomeStatementPage() {
           <div className="bg-white border border-[#e2e8f0] rounded-md p-6 text-center text-xs text-[#475569]">{t.common.loading}</div>
         )}
 
-        {tab === "std" && stdData && (
-          <div className="table-wrapper">
-            <table className="fin-table">
-              <tbody>
-                <tr className="bg-[#f1f5f9] font-semibold"><td colSpan={3}>{t.reports.secRevenue}</td></tr>
-                {renderLines(stdData.revenueLines)}
-                <tr className="bg-[#f8fafc] font-semibold">
-                  <td colSpan={2}>{t.reports.secRevenue}</td>
-                  <td className={`text-right font-mono-num ${stdData.totalOperatingRevenue < 0 ? "text-[#b91c1c]" : ""}`}>{formatIdr(stdData.totalOperatingRevenue)}</td>
-                </tr>
+        <div data-tour="pl-report">
+          {tab === "std" && stdData && (
+            <div className="table-wrapper">
+              <table className="fin-table">
+                <tbody>
+                  <tr className="bg-[#f1f5f9] font-semibold"><td colSpan={3}>{t.reports.secRevenue}</td></tr>
+                  {renderLines(stdData.revenueLines)}
+                  <tr className="bg-[#f8fafc] font-semibold">
+                    <td colSpan={2}>{t.reports.secRevenue}</td>
+                    <td className={`text-right font-mono-num ${stdData.totalOperatingRevenue < 0 ? "text-[#b91c1c]" : ""}`}>{formatIdr(stdData.totalOperatingRevenue)}</td>
+                  </tr>
 
-                <tr className="bg-[#f1f5f9] font-semibold"><td colSpan={3}>{t.reports.secCogs}</td></tr>
-                {renderLines(stdData.cogsLines)}
-                {(stdData.cogsBreakdown.rawMaterialUsed > 0 || stdData.cogsBreakdown.factoryOverhead > 0) && (
-                  <tr className="bg-[#f8fafc] text-[11px] text-[#475569]">
-                    <td>COGM</td>
-                    <td colSpan={2}>
-                      {t.reports.cogsRm}: {formatIdr(stdData.cogsBreakdown.rawMaterialUsed)} | {t.reports.cogsDl}:{" "}
-                      {formatIdr(stdData.cogsBreakdown.directLabor)} | {t.reports.cogsOh}:{" "}
-                      {formatIdr(stdData.cogsBreakdown.factoryOverhead)}
+                  <tr className="bg-[#f1f5f9] font-semibold"><td colSpan={3}>{t.reports.secCogs}</td></tr>
+                  {renderLines(stdData.cogsLines)}
+                  {(stdData.cogsBreakdown.rawMaterialUsed > 0 || stdData.cogsBreakdown.factoryOverhead > 0) && (
+                    <tr className="bg-[#f8fafc] text-[11px] text-[#475569]">
+                      <td>COGM</td>
+                      <td colSpan={2}>
+                        {t.reports.cogsRm}: {formatIdr(stdData.cogsBreakdown.rawMaterialUsed)} | {t.reports.cogsDl}:{" "}
+                        {formatIdr(stdData.cogsBreakdown.directLabor)} | {t.reports.cogsOh}:{" "}
+                        {formatIdr(stdData.cogsBreakdown.factoryOverhead)}
+                      </td>
+                    </tr>
+                  )}
+                  <tr className="bg-[#f8fafc] font-semibold">
+                    <td colSpan={2}>{t.reports.grossProfit}</td>
+                    <td className={`text-right font-mono-num ${stdData.grossProfit < 0 ? "text-[#b91c1c]" : "text-[#0f766e]"}`}>
+                      {formatIdr(stdData.grossProfit)}
                     </td>
                   </tr>
-                )}
-                <tr className="bg-[#f8fafc] font-semibold">
-                  <td colSpan={2}>{t.reports.grossProfit}</td>
-                  <td className={`text-right font-mono-num ${stdData.grossProfit < 0 ? "text-[#b91c1c]" : "text-[#0f766e]"}`}>
-                    {formatIdr(stdData.grossProfit)}
-                  </td>
-                </tr>
 
-                <tr className="bg-[#f1f5f9] font-semibold"><td colSpan={3}>{t.reports.secOpEx}</td></tr>
-                {renderLines(stdData.operatingExpenseLines)}
-                <tr className="bg-[#f8fafc] font-semibold">
-                  <td colSpan={2}>{t.reports.operatingProfit}</td>
-                  <td className={`text-right font-mono-num ${stdData.operatingProfit < 0 ? "text-[#b91c1c]" : ""}`}>
-                    {formatIdr(stdData.operatingProfit)}
-                  </td>
-                </tr>
+                  <tr className="bg-[#f1f5f9] font-semibold"><td colSpan={3}>{t.reports.secOpEx}</td></tr>
+                  {renderLines(stdData.operatingExpenseLines)}
+                  <tr className="bg-[#f8fafc] font-semibold">
+                    <td colSpan={2}>{t.reports.operatingProfit}</td>
+                    <td className={`text-right font-mono-num ${stdData.operatingProfit < 0 ? "text-[#b91c1c]" : ""}`}>
+                      {formatIdr(stdData.operatingProfit)}
+                    </td>
+                  </tr>
 
-                <tr className="bg-[#f1f5f9] font-semibold"><td colSpan={3}>{t.reports.secOther}</td></tr>
-                {renderLines(stdData.otherIncomeExpenseLines, true)}
-                <tr className="bg-[#f8fafc] font-semibold">
-                  <td colSpan={2}>{t.reports.profitBeforeTax}</td>
-                  <td className={`text-right font-mono-num ${stdData.profitBeforeTax < 0 ? "text-[#b91c1c]" : ""}`}>
-                    {formatIdr(stdData.profitBeforeTax)}
-                  </td>
-                </tr>
+                  <tr className="bg-[#f1f5f9] font-semibold"><td colSpan={3}>{t.reports.secOther}</td></tr>
+                  {renderLines(stdData.otherIncomeExpenseLines, true)}
+                  <tr className="bg-[#f8fafc] font-semibold">
+                    <td colSpan={2}>{t.reports.profitBeforeTax}</td>
+                    <td className={`text-right font-mono-num ${stdData.profitBeforeTax < 0 ? "text-[#b91c1c]" : ""}`}>
+                      {formatIdr(stdData.profitBeforeTax)}
+                    </td>
+                  </tr>
 
-                {stdData.taxExpenseLines.some((x) => x.amount !== 0) && (
-                  <>
-                    <tr className="bg-[#f1f5f9] font-semibold"><td colSpan={3}>{t.reports.secTax}</td></tr>
-                    {renderLines(stdData.taxExpenseLines)}
-                  </>
-                )}
+                  {stdData.taxExpenseLines.some((x) => x.amount !== 0) && (
+                    <>
+                      <tr className="bg-[#f1f5f9] font-semibold"><td colSpan={3}>{t.reports.secTax}</td></tr>
+                      {renderLines(stdData.taxExpenseLines)}
+                    </>
+                  )}
 
-                <tr className="bg-[#eff6ff] font-semibold text-sm">
-                  <td colSpan={2}>{t.reports.netProfit}</td>
-                  <td className={`text-right font-mono-num ${stdData.netProfit < 0 ? "text-[#b91c1c]" : "text-[#0f766e]"}`}>
-                    {formatIdr(stdData.netProfit)}
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        )}
+                  <tr className="bg-[#eff6ff] font-semibold text-sm">
+                    <td colSpan={2}>{t.reports.netProfit}</td>
+                    <td className={`text-right font-mono-num ${stdData.netProfit < 0 ? "text-[#b91c1c]" : "text-[#0f766e]"}`}>
+                      {formatIdr(stdData.netProfit)}
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          )}
 
-        {tab === "matrix" && matrixData && (
-          <IncomeStatement12mTable matrixData={matrixData} language={language} />
-        )}
+          {tab === "matrix" && matrixData && (
+            <IncomeStatement12mTable matrixData={matrixData} language={language} />
+          )}
+        </div>
       </div>
     </WorkspaceShell>
   );

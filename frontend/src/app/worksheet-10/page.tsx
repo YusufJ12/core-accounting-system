@@ -70,20 +70,22 @@ export default function Worksheet10Page() {
             <p className="text-xs text-[#475569] mt-0.5">{t.reports.ws10Desc}</p>
           </div>
           {activeCompanyId && (
-            <ReportExportToolbar
-              companyId={activeCompanyId}
-              companyCode={activeCompany?.code}
-              reportType="worksheet-10col"
-              year={fiscalYear}
-              fromMonth={fromMonth}
-              toMonth={Math.max(fromMonth, toMonth)}
-              hideZero={hideZero}
-              language={language}
-            />
+            <div data-tour="ws10-export">
+              <ReportExportToolbar
+                companyId={activeCompanyId}
+                companyCode={activeCompany?.code}
+                reportType="worksheet-10col"
+                year={fiscalYear}
+                fromMonth={fromMonth}
+                toMonth={Math.max(fromMonth, toMonth)}
+                hideZero={hideZero}
+                language={language}
+              />
+            </div>
           )}
         </div>
 
-        <div className="bg-white border border-[#e2e8f0] rounded-md p-3 flex flex-wrap items-center gap-4 text-xs">
+        <div data-tour="ws10-filters" className="bg-white border border-[#e2e8f0] rounded-md p-3 flex flex-wrap items-center gap-4 text-xs">
           <label className="flex items-center gap-1.5">
             <span>{t.reports.fromMonth}:</span>
             <select value={fromMonth} onChange={(e) => setFromMonth(Number(e.target.value))} className="h-8 px-2 border border-[#cbd5e1] rounded-md bg-white">
@@ -109,7 +111,7 @@ export default function Worksheet10Page() {
         )}
 
         {data && (
-          <div tabIndex={0} role="region" aria-label={t.reports.ws10Title} className="table-wrapper">
+          <div data-tour="ws10-table" tabIndex={0} role="region" aria-label={t.reports.ws10Title} className="table-wrapper">
             <table className="fin-table min-w-[1180px]">
               <thead>
                 <tr>

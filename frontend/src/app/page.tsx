@@ -83,7 +83,7 @@ export default function WorkspaceHomePage() {
             </p>
           </div>
           {isSupervisor && (
-            <div className="flex flex-wrap items-center gap-3">
+            <div data-tour="home-add-company" className="flex flex-wrap items-center gap-3">
               {overviewTab === "companies" && (
                 <label className="inline-flex items-center gap-1.5 text-xs text-[#334155] cursor-pointer">
                   <input
@@ -104,19 +104,21 @@ export default function WorkspaceHomePage() {
         <CompanySetupBanner company={activeCompany} language={language} />
 
         {!isExternalClient && (
-          <UnderlineTabs
-            activeKey={overviewTab}
-            onChange={setOverviewTab}
-            ariaLabel={t.companies.firmTitle}
-            items={[
-              { key: "companies", label: `${t.polish.tabOverviewCompanies} (${displayedCompanies.length})` },
-              { key: "monitor", label: t.polish.tabOverviewMonitor },
-            ]}
-          />
+          <div data-tour="home-tabs">
+            <UnderlineTabs
+              activeKey={overviewTab}
+              onChange={setOverviewTab}
+              ariaLabel={t.companies.firmTitle}
+              items={[
+                { key: "companies", label: `${t.polish.tabOverviewCompanies} (${displayedCompanies.length})` },
+                { key: "monitor", label: t.polish.tabOverviewMonitor },
+              ]}
+            />
+          </div>
         )}
 
         {isExternalClient && activeCompany ? (
-          <section className="bg-white border border-[#e2e8f0] rounded-md p-4 space-y-3">
+          <section data-tour="home-client-card" className="bg-white border border-[#e2e8f0] rounded-md p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#e2e8f0]">
               <div>
                 <span className="font-mono-num text-xs font-semibold px-2 py-0.5 rounded bg-[#eff6ff] text-[#1e3a8a] mr-2">
@@ -154,7 +156,7 @@ export default function WorkspaceHomePage() {
             </dl>
           </section>
         ) : overviewTab === "companies" ? (
-          <div tabIndex={0} role="region" aria-labelledby="company-table-title" className="table-wrapper">
+          <div data-tour="home-companies-table" tabIndex={0} role="region" aria-labelledby="company-table-title" className="table-wrapper">
             <table className="fin-table fin-table-responsive">
               <caption id="company-table-title" className="sr-only">{t.companies.firmTitle}</caption>
               <thead>
@@ -230,12 +232,14 @@ export default function WorkspaceHomePage() {
             </table>
           </div>
         ) : (
-          <FirmMonitorPanel
-            year={fiscalYear}
-            language={language}
-            activeCompanyId={activeCompanyId}
-            onSelectCompany={setActiveCompanyId}
-          />
+          <div data-tour="home-monitor-panel">
+            <FirmMonitorPanel
+              year={fiscalYear}
+              language={language}
+              activeCompanyId={activeCompanyId}
+              onSelectCompany={setActiveCompanyId}
+            />
+          </div>
         )}
       </div>
     </WorkspaceShell>

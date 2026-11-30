@@ -111,18 +111,20 @@ export default function AuditLogsPage() {
             <p className="text-xs text-[#475569] mt-0.5">{t.audit.desc}</p>
           </div>
           {!isExternalClient && activeCompanyId && (
-            <ReportExportToolbar
-              companyId={activeCompanyId}
-              companyCode={activeCompany?.code}
-              reportType="audit-logs"
-              year={fiscalYear}
-              fromDate={fromDate || undefined}
-              toDate={toDate || undefined}
-              action={action || undefined}
-              search={appliedSearch.trim() || undefined}
-              tzOffsetMinutes={tzOffsetMinutes}
-              language={language}
-            />
+            <div data-tour="aud-export">
+              <ReportExportToolbar
+                companyId={activeCompanyId}
+                companyCode={activeCompany?.code}
+                reportType="audit-logs"
+                year={fiscalYear}
+                fromDate={fromDate || undefined}
+                toDate={toDate || undefined}
+                action={action || undefined}
+                search={appliedSearch.trim() || undefined}
+                tzOffsetMinutes={tzOffsetMinutes}
+                language={language}
+              />
+            </div>
           )}
         </div>
 
@@ -130,7 +132,7 @@ export default function AuditLogsPage() {
           <AlertBanner tone="error">{t.common.forbidden}</AlertBanner>
         ) : (
           <>
-            <search className="bg-white border border-[#e2e8f0] rounded-md p-3 flex flex-wrap items-end gap-2.5 text-xs">
+            <search data-tour="aud-filters" className="bg-white border border-[#e2e8f0] rounded-md p-3 flex flex-wrap items-end gap-2.5 text-xs">
               <div className="flex-1 min-w-[200px]">
                 <label htmlFor="audit-search" className="sr-only">{t.crud.auditSearchPlaceholder}</label>
                 <input
@@ -170,7 +172,7 @@ export default function AuditLogsPage() {
 
             {error && <AlertBanner tone="error">{error}</AlertBanner>}
 
-            <div tabIndex={0} role="region" aria-labelledby="audit-table-title" className="table-wrapper">
+            <div data-tour="aud-table" tabIndex={0} role="region" aria-labelledby="audit-table-title" className="table-wrapper">
               <table className="fin-table fin-table-responsive">
                 <caption id="audit-table-title" className="sr-only">{t.audit.title}</caption>
                 <thead>

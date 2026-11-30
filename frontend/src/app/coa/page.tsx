@@ -113,7 +113,7 @@ export default function CoaPage() {
             <h1 className="text-lg font-semibold text-[#0f172a]">{t.coa.title}</h1>
             <p className="text-xs text-[#475569] mt-0.5">{t.coa.desc}</p>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
+          <div data-tour="coa-actions" className="flex flex-wrap items-center gap-2">
             {activeCompanyId && (
               <ReportExportToolbar
                 companyId={activeCompanyId}
@@ -153,7 +153,7 @@ export default function CoaPage() {
           </div>
         </div>
 
-        <search className="bg-white border border-[#e2e8f0] rounded-md p-3 flex flex-wrap items-center gap-3 text-xs">
+        <search data-tour="coa-search-filter" className="bg-white border border-[#e2e8f0] rounded-md p-3 flex flex-wrap items-center gap-3 text-xs">
           <div className="flex-1 min-w-[220px]">
             <label htmlFor="coa-search" className="sr-only">{t.coa.searchPlaceholder}</label>
             <input id="coa-search" type="search" spellCheck={false} value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} placeholder={t.coa.searchPlaceholder} className="w-full h-9 px-3 border border-[#cbd5e1] rounded-md" />
@@ -175,30 +175,32 @@ export default function CoaPage() {
 
         {error && <AlertBanner tone="error">{error}</AlertBanner>}
 
-        {!loading && accounts.length === 0 ? (
-          <div className="bg-white border border-[#e2e8f0] rounded-md p-6 text-center space-y-3">
-            <h2 className="text-sm font-semibold text-[#0f172a]">{t.coa.emptyTitle}</h2>
-            <p className="text-xs text-[#475569]">{t.coa.emptyDesc}</p>
-            {isInternal && (
-              <div className="flex justify-center gap-2 pt-1">
-                <button type="button" onClick={() => setToolMode("template")} className="h-9 px-3 rounded-md bg-[#1e3a8a] text-white text-xs font-semibold">{t.coa.applyTemplate}</button>
-                <button type="button" onClick={() => setToolMode("copy")} className="h-9 px-3 rounded-md border border-[#cbd5e1] bg-white text-[#0f172a] text-xs font-semibold">{t.coa.copyFromCompany}</button>
-              </div>
-            )}
-          </div>
-        ) : (
-          <CoaAccountsTable
-            accounts={filtered}
-            loading={loading}
-            isInternal={Boolean(isInternal)}
-            language={language}
-            onEdit={(a) => {
-              setEditing(a);
-              setFormOpen(true);
-            }}
-            onDelete={(a) => setPendingDelete(a)}
-          />
-        )}
+        <div data-tour="coa-table">
+          {!loading && accounts.length === 0 ? (
+            <div className="bg-white border border-[#e2e8f0] rounded-md p-6 text-center space-y-3">
+              <h2 className="text-sm font-semibold text-[#0f172a]">{t.coa.emptyTitle}</h2>
+              <p className="text-xs text-[#475569]">{t.coa.emptyDesc}</p>
+              {isInternal && (
+                <div className="flex justify-center gap-2 pt-1">
+                  <button type="button" onClick={() => setToolMode("template")} className="h-9 px-3 rounded-md bg-[#1e3a8a] text-white text-xs font-semibold">{t.coa.applyTemplate}</button>
+                  <button type="button" onClick={() => setToolMode("copy")} className="h-9 px-3 rounded-md border border-[#cbd5e1] bg-white text-[#0f172a] text-xs font-semibold">{t.coa.copyFromCompany}</button>
+                </div>
+              )}
+            </div>
+          ) : (
+            <CoaAccountsTable
+              accounts={filtered}
+              loading={loading}
+              isInternal={Boolean(isInternal)}
+              language={language}
+              onEdit={(a) => {
+                setEditing(a);
+                setFormOpen(true);
+              }}
+              onDelete={(a) => setPendingDelete(a)}
+            />
+          )}
+        </div>
 
         <ConfirmDialog
           open={pendingDelete !== null}

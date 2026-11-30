@@ -78,16 +78,18 @@ export default function BalanceSheetPage() {
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {activeCompanyId && (
-              <ReportExportToolbar
-                companyId={activeCompanyId}
-                companyCode={activeCompany?.code}
-                reportType="balance-sheet"
-                year={fiscalYear}
-                asOfMonth={asOfMonth}
-                language={language}
-              />
+              <div data-tour="bs-export">
+                <ReportExportToolbar
+                  companyId={activeCompanyId}
+                  companyCode={activeCompany?.code}
+                  reportType="balance-sheet"
+                  year={fiscalYear}
+                  asOfMonth={asOfMonth}
+                  language={language}
+                />
+              </div>
             )}
-            <label className="no-print flex items-center gap-2 text-xs bg-white border border-[#e2e8f0] rounded-md px-3 py-1.5">
+            <label data-tour="bs-month" className="no-print flex items-center gap-2 text-xs bg-white border border-[#e2e8f0] rounded-md px-3 py-1.5">
             <span>{t.reports.asOfMonth}:</span>
             <select value={asOfMonth} onChange={(e) => setAsOfMonth(Number(e.target.value))} className="h-7 px-1.5 border border-[#cbd5e1] rounded bg-white">
               {t.periods.months.map((m, i) => <option key={m} value={i + 1}>{m}</option>)}
@@ -103,7 +105,7 @@ export default function BalanceSheetPage() {
         )}
 
         {data && (
-          <>
+          <div data-tour="bs-report" className="space-y-4">
             <AlertBanner tone={data.isBalanced ? "success" : "error"} className="font-semibold">
               {data.isBalanced ? t.reports.bsBalancedOk : `${t.reports.bsBalancedDiff}: ${formatIdr(data.difference)}`}
             </AlertBanner>
@@ -171,7 +173,7 @@ export default function BalanceSheetPage() {
                 </table>
               </div>
             </div>
-          </>
+          </div>
         )}
       </div>
     </WorkspaceShell>

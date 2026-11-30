@@ -83,14 +83,18 @@ export default function UsersPage() {
             <h1 className="text-lg font-semibold text-[#0f172a]">{t.users.title}</h1>
             <p className="text-xs text-[#475569] mt-0.5">{t.users.desc}</p>
           </div>
-          {isSupervisor && <AddUserDialog language={language} companies={companies} onCreated={loadUsers} />}
+          {isSupervisor && (
+            <div data-tour="usr-add-btn">
+              <AddUserDialog language={language} companies={companies} onCreated={loadUsers} />
+            </div>
+          )}
         </div>
 
         {!isSupervisor ? (
           <AlertBanner tone="error">{t.common.forbidden}</AlertBanner>
         ) : (
           <>
-            <search className="bg-white border border-[#e2e8f0] rounded-md p-3 text-xs">
+            <search data-tour="usr-search" className="bg-white border border-[#e2e8f0] rounded-md p-3 text-xs">
               <label htmlFor="users-search" className="sr-only">{t.picker.searchUsersPlaceholder}</label>
               <input
                 id="users-search"
@@ -105,7 +109,7 @@ export default function UsersPage() {
 
             {error && <AlertBanner tone="error">{error}</AlertBanner>}
 
-            <div tabIndex={0} role="region" aria-labelledby="users-table-title" className="table-wrapper">
+            <div data-tour="usr-table" tabIndex={0} role="region" aria-labelledby="users-table-title" className="table-wrapper">
               <table className="fin-table fin-table-responsive">
                 <caption id="users-table-title" className="sr-only">{t.users.title}</caption>
                 <thead>

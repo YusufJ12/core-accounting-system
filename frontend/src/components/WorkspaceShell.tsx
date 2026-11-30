@@ -8,6 +8,7 @@ import { AppFooter } from "@/components/AppFooter";
 import { WorkspaceNavList, SidebarActiveCompanyCard } from "@/components/WorkspaceNavList";
 import { CompanySwitcherPopover } from "@/components/shell/CompanySwitcherPopover";
 import { UserProfileMenu } from "@/components/shell/UserProfileMenu";
+import { WorkspaceHelpController } from "@/components/help/WorkspaceHelpController";
 import { BrandMark } from "@/components/ui/BrandMark";
 import { useWorkspace } from "@/context/WorkspaceContext";
 import { getDictionary } from "@/i18n";
@@ -106,6 +107,7 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
       <a href="#main-content" className="skip-link">{t.skipToContent}</a>
 
       <aside
+        data-tour="shell-sidebar-nav"
         className={`no-print hidden md:flex flex-col shrink-0 bg-white border-r border-[#e2e8f0] sticky top-0 h-screen transition-[width] duration-150 ${
           sidebarCollapsed ? "w-16" : "w-60"
         }`}
@@ -162,10 +164,11 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
       )}
 
       <div className="flex-1 min-w-0 flex flex-col min-h-screen overflow-x-clip">
-        <header className="no-print h-12 bg-white border-b border-[#e2e8f0] px-2 sm:px-3 md:px-4 flex items-center justify-between gap-1.5 sm:gap-2 sticky top-0 z-30 shrink-0">
-          <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-1">
+        <header className="no-print h-12 bg-white border-b border-[#e2e8f0] px-2 sm:px-3 md:px-4 flex items-center justify-between gap-1 sm:gap-2 sticky top-0 z-30 shrink-0">
+          <div className="flex items-center gap-1 sm:gap-2 min-w-0 flex-1">
             <button
               type="button"
+              data-tour="shell-mobile-menu-btn"
               className="md:hidden inline-flex items-center justify-center w-8 h-8 rounded-md border border-[#cbd5e1] bg-white text-[#0f172a] shrink-0"
               aria-expanded={mobileNavOpen}
               aria-controls="workspace-sidebar-mobile"
@@ -195,22 +198,31 @@ export function WorkspaceShell({ children }: { children: React.ReactNode }) {
             {companies.length > 0 && (
               <>
                 <label htmlFor="fiscal-year-select" className="sr-only">{t.nav.fiscalYear}</label>
-                <select id="fiscal-year-select" name="fiscalYear" value={fiscalYear} onChange={(e) => setFiscalYear(Number(e.target.value))} className="h-8 text-xs font-mono-num bg-white border border-[#cbd5e1] rounded-md px-1.5 sm:px-2 text-[#0f172a] shrink-0">
+                <select id="fiscal-year-select" data-tour="shell-fiscal-year" name="fiscalYear" value={fiscalYear} onChange={(e) => setFiscalYear(Number(e.target.value))} className="h-8 text-xs font-mono-num bg-white border border-[#cbd5e1] rounded-md px-1.5 sm:px-2 text-[#0f172a] shrink-0">
                   {yearOptions.map((y) => <option key={y} value={y}>{y}</option>)}
                 </select>
               </>
             )}
           </div>
 
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-            <div className="inline-flex rounded-md border border-[#cbd5e1] overflow-hidden text-xs" role="group" aria-label={t.polish.languageGroupLabel}>
-              <button type="button" onClick={() => void setLanguage("id")} aria-pressed={language === "id"} className={`h-8 px-2 font-medium ${language === "id" ? "bg-[#1e3a8a] text-white" : "bg-white text-[#475569] hover:bg-[#f8fafc]"}`}>
+          <div className="flex items-center gap-1 sm:gap-2 shrink-0">
+            <div data-tour="shell-language-toggle" className="inline-flex rounded-md border border-[#cbd5e1] overflow-hidden text-xs" role="group" aria-label={t.polish.languageGroupLabel}>
+              <button type="button" onClick={() => void setLanguage("id")} aria-pressed={language === "id"} className={`h-8 px-1.5 sm:px-2 font-medium ${language === "id" ? "bg-[#1e3a8a] text-white" : "bg-white text-[#475569] hover:bg-[#f8fafc]"}`}>
                 ID
               </button>
-              <button type="button" onClick={() => void setLanguage("zh")} aria-pressed={language === "zh"} className={`h-8 px-2 font-medium ${language === "zh" ? "bg-[#1e3a8a] text-white" : "bg-white text-[#475569] hover:bg-[#f8fafc]"}`}>
+              <button type="button" onClick={() => void setLanguage("zh")} aria-pressed={language === "zh"} className={`h-8 px-1.5 sm:px-2 font-medium ${language === "zh" ? "bg-[#1e3a8a] text-white" : "bg-white text-[#475569] hover:bg-[#f8fafc]"}`}>
                 中文
               </button>
             </div>
+
+            <WorkspaceHelpController
+              pathname={pathname}
+              userId={user.id}
+              language={language}
+              isSupervisor={isSupervisor}
+              isExternalClient={isExternalClient}
+              effectiveCompanyRole={activeCompany?.effectiveRole}
+            />
 
             <UserProfileMenu
               user={user}

@@ -34,3 +34,8 @@ description: >-
 ## Standardized Alerts & Toast Notifications
 - **Inline Banners (`AlertBanner`):** Always use `<AlertBanner tone="error|warning|success|info">` with `border-l-[3px]`, `rounded-md`, and semantic Lucide icon (`aria-hidden="true"`). Reserve `role="alert"` strictly for `tone="error"`, and use `role="status"` for `warning`, `success`, and `info`.
 - **Transient Toasts (`useToast()`):** Supports 4 tones (`success`, `error`, `warning`, `info`) inside a `<div role="region" aria-label="Notifications">` at `bottom-12 right-4` (above the `40px` sticky footer) with a persistent polite live-region announcer and auto-dismiss timer paused on pointer hover or keyboard focus.
+
+## Living Contextual Help (`?`) & Interactive Spotlight Tour
+- **Single Source of Truth:** All 19 workspace routes MUST be registered in `frontend/src/guides/registry.ts` (`Record<WorkspaceRoute, PageGuideDefinition>`) with full bilingual (`id` & `zh`) content split modularly under `frontend/src/guides/` (`<= 280` lines per file).
+- **Stable Tour Anchors:** Target elements with explicit `data-tour="<kebab-id>"` attributes (never brittle CSS classes or text selectors). The tour engine (`SpotlightTourOverlay.tsx`) auto-skips steps whose target is hidden for the current RBAC role (`ClientInput`, `ClientViewer`, `FirmStaff`).
+- **Sync Enforcement:** Any change to routes, tabs, buttons, shortcuts, or workflows MUST update `frontend/src/guides/` (`id` & `zh`) and pass `npm run check:guides` before completion.

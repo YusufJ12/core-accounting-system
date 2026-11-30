@@ -175,7 +175,7 @@ export default function WorksheetsPage() {
           </div>
         </div>
 
-        <div className="bg-white border border-[#e2e8f0] rounded-md p-3 flex flex-wrap items-center justify-between gap-3 text-xs">
+        <div data-tour="ws-template-bar" className="bg-white border border-[#e2e8f0] rounded-md p-3 flex flex-wrap items-center justify-between gap-3 text-xs">
           <div className="flex flex-wrap items-center gap-3">
             <label htmlFor="ws-tpl-select" className="font-medium text-[#334155]">{t.worksheets.selectTemplate}:</label>
             <SearchableSelect
@@ -195,7 +195,7 @@ export default function WorksheetsPage() {
             />
           </div>
           {activeTpl && (
-            <button type="button" onClick={() => setPasteOpen(true)} className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md border border-[#1e3a8a] text-[#1e3a8a] bg-white font-semibold">
+            <button type="button" data-tour="ws-paste-btn" onClick={() => setPasteOpen(true)} className="inline-flex items-center gap-1.5 h-8 px-3 rounded-md border border-[#1e3a8a] text-[#1e3a8a] bg-white font-semibold">
               <ClipboardPaste className="w-3.5 h-3.5" aria-hidden="true" />
               <span>{t.worksheets.pasteExcel}</span>
             </button>
@@ -216,8 +216,8 @@ export default function WorksheetsPage() {
 
         {activeTpl && (
           <>
-            <WorksheetGridTable template={activeTpl} rows={rows} colTotals={colTotals} projects={projects} language={language} onChangeRows={setRows} />
-            <div className="bg-white border border-[#e2e8f0] rounded-md p-3 flex flex-wrap items-center justify-between gap-3 text-xs">
+            <div data-tour="ws-grid"><WorksheetGridTable template={activeTpl} rows={rows} colTotals={colTotals} projects={projects} language={language} onChangeRows={setRows} /></div>
+            <div data-tour="ws-submit-bar" className="bg-white border border-[#e2e8f0] rounded-md p-3 flex flex-wrap items-center justify-between gap-3 text-xs">
               <div className="flex flex-wrap items-center gap-3">
                 <button type="button" onClick={() => setRows((p) => [...p, makeEmptyRow(p.length + 1, fiscalYear)])} className="inline-flex items-center gap-1 h-8 px-2.5 rounded-md border border-[#cbd5e1] bg-white">
                   <Plus className="w-3.5 h-3.5" aria-hidden="true" />

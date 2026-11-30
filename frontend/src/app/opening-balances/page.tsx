@@ -194,7 +194,7 @@ export default function OpeningBalancesPage() {
             <h1 className="text-lg font-semibold text-[#0f172a]">{t.openingBalances.title}</h1>
             <p className="text-xs text-[#475569] mt-0.5">{t.openingBalances.desc}</p>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
+          <div data-tour="ob-actions" className="flex flex-wrap items-center gap-2">
             {activeCompanyId && <ReportExportToolbar companyId={activeCompanyId} companyCode={activeCompany?.code} reportType="opening-balances" year={fiscalYear} language={language} />}
             {canEdit && activeCompanyId && (
               <button type="button" onClick={() => setExcelImportOpen(true)} className="inline-flex items-center gap-1.5 h-9 px-3 rounded-md border border-[#cbd5e1] bg-white hover:bg-[#f1f5f9] text-[#0f172a] text-xs font-medium">
@@ -205,15 +205,17 @@ export default function OpeningBalancesPage() {
           </div>
         </div>
 
-        <UnderlineTabs
-          activeKey={tab}
-          onChange={setTab}
-          ariaLabel={t.openingBalances.title}
-          items={[
-            { key: "input", label: t.openingBalances.tabInput },
-            { key: "rollover", label: t.openingBalances.tabRollover },
-          ]}
-        />
+        <div data-tour="ob-tabs">
+          <UnderlineTabs
+            activeKey={tab}
+            onChange={setTab}
+            ariaLabel={t.openingBalances.title}
+            items={[
+              { key: "input", label: t.openingBalances.tabInput },
+              { key: "rollover", label: t.openingBalances.tabRollover },
+            ]}
+          />
+        </div>
 
         {error && <div ref={errorRef} tabIndex={-1} className="outline-none"><AlertBanner tone="error">{error}</AlertBanner></div>}
         {savedBannerMsg && sheet && (
@@ -229,25 +231,27 @@ export default function OpeningBalancesPage() {
         {tab === "input" && sheet && sheet.rows.length === 0 && <CompanySetupBanner company={activeCompany} language={language} />}
 
         {tab === "input" && sheet && sheet.rows.length > 0 && (
-          <OpeningBalanceGridSection
-            sheet={sheet}
-            visibleRows={visibleRows}
-            edits={edits}
-            totals={totals}
-            searchQuery={searchQuery}
-            filledOnly={filledOnly}
-            canEdit={canEdit}
-            canAutoBalance={Boolean(equityAccount)}
-            saving={saving}
-            language={language}
-            onChangeSearch={setSearchQuery}
-            onChangeFilledOnly={setFilledOnly}
-            onChangeEdit={handleChangeEdit}
-            onAutoBalanceEquity={handleAutoBalanceEquity}
-            onSaveDraft={() => void persistOpening(false)}
-            onSubmitPost={(e) => { e.preventDefault(); void persistOpening(true); }}
-            onInspectJournal={(id) => void openJournal(id)}
-          />
+          <div data-tour="ob-grid">
+            <OpeningBalanceGridSection
+              sheet={sheet}
+              visibleRows={visibleRows}
+              edits={edits}
+              totals={totals}
+              searchQuery={searchQuery}
+              filledOnly={filledOnly}
+              canEdit={canEdit}
+              canAutoBalance={Boolean(equityAccount)}
+              saving={saving}
+              language={language}
+              onChangeSearch={setSearchQuery}
+              onChangeFilledOnly={setFilledOnly}
+              onChangeEdit={handleChangeEdit}
+              onAutoBalanceEquity={handleAutoBalanceEquity}
+              onSaveDraft={() => void persistOpening(false)}
+              onSubmitPost={(e) => { e.preventDefault(); void persistOpening(true); }}
+              onInspectJournal={(id) => void openJournal(id)}
+            />
+          </div>
         )}
 
         {tab === "rollover" && <OpeningRolloverPanel targetYear={targetYear} yearOptions={yearOptions} rollover={rollover} language={language} onChangeYear={setTargetYear} />}

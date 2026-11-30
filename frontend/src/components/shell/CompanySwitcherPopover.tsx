@@ -64,7 +64,7 @@ export function CompanySwitcherPopover({
 
   if (isExternalClient && companies.length === 1 && activeCompany) {
     return (
-      <div className="inline-flex items-center gap-1.5 h-8 px-2 bg-[#f8fafc] border border-[#e2e8f0] rounded-md text-xs font-medium text-[#0f172a] max-w-[116px] sm:max-w-[240px] min-w-0">
+      <div data-tour="shell-company-switcher" className="inline-flex items-center gap-1.5 h-8 px-2 bg-[#f8fafc] border border-[#e2e8f0] rounded-md text-xs font-medium text-[#0f172a] max-w-[96px] sm:max-w-[240px] min-w-0">
         <Building2 className="w-3.5 h-3.5 text-[#1e3a8a] shrink-0" aria-hidden="true" />
         <span className="font-mono-num text-[#1e3a8a] font-semibold shrink-0">{activeCompany.code}</span>
         <span className="truncate hidden sm:inline">{displayName(activeCompany)}</span>
@@ -103,7 +103,7 @@ export function CompanySwitcherPopover({
   };
 
   return (
-    <div ref={wrapRef} className="relative min-w-0">
+    <div ref={wrapRef} data-tour="shell-company-switcher" className="relative min-w-0">
       <button
         ref={triggerRef}
         type="button"
@@ -124,7 +124,7 @@ export function CompanySwitcherPopover({
             window.setTimeout(() => searchRef.current?.focus(), 0);
           }
         }}
-        className={`h-8 inline-flex items-center justify-between gap-1.5 sm:gap-2 px-2 sm:px-2.5 rounded-md border text-xs transition-colors max-w-[112px] sm:max-w-[230px] lg:max-w-[290px] min-w-0 ${
+        className={`h-8 inline-flex items-center justify-between gap-1 sm:gap-2 px-1.5 sm:px-2.5 rounded-md border text-xs transition-colors max-w-[96px] sm:max-w-[230px] lg:max-w-[290px] min-w-0 ${
           open
             ? "border-[#1e3a8a] bg-[#eff6ff] text-[#0f172a]"
             : "border-[#cbd5e1] bg-white text-[#0f172a] hover:bg-[#f8fafc]"

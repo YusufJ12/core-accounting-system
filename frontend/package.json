@@ -4,9 +4,11 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
+    "prebuild": "node scripts/check-guides.mjs",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "check:guides": "node scripts/check-guides.mjs",
+    "lint": "eslint && node scripts/check-guides.mjs"
   },
   "dependencies": {
     "lucide-react": "^1.80.0",

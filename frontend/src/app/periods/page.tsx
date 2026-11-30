@@ -112,7 +112,7 @@ export default function PeriodsPage() {
         </div>
 
         {annualStatus && (
-          <section className="bg-white border border-[#e2e8f0] rounded-md p-4 space-y-2 text-xs">
+          <section data-tour="per-annual-card" className="bg-white border border-[#e2e8f0] rounded-md p-4 space-y-2 text-xs">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h2 className="text-sm font-semibold text-[#0f172a]">
@@ -161,7 +161,7 @@ export default function PeriodsPage() {
 
         {error && <AlertBanner tone="error">{error}</AlertBanner>}
 
-        <div tabIndex={0} role="region" aria-labelledby="periods-table-title" className="table-wrapper">
+        <div data-tour="per-table" tabIndex={0} role="region" aria-labelledby="periods-table-title" className="table-wrapper">
           <table className="fin-table fin-table-responsive">
             <caption id="periods-table-title" className="sr-only">{t.periods.title}</caption>
             <thead>

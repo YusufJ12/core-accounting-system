@@ -123,7 +123,7 @@ export default function JournalsPage() {
             <h1 className="text-lg font-semibold text-[#0f172a]">{t.journals.title}</h1>
             <p className="text-xs text-[#475569] mt-0.5">{t.journals.desc}</p>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
+          <div data-tour="jv-actions" className="flex flex-wrap items-center gap-2">
             {activeCompanyId && (
               <ReportExportToolbar
                 companyId={activeCompanyId}
@@ -151,7 +151,7 @@ export default function JournalsPage() {
         </div>
 
         {summary && (
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+          <div data-tour="jv-kpi-cards" className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
             <div className="bg-white border border-[#e2e8f0] rounded-md p-3">
               <div className="text-[#475569]">{t.journals.postedDebit}</div>
               <div className="text-base font-mono-num font-semibold text-[#0f172a] mt-0.5">{formatIdr(summary.totalPostedDebit)}</div>
@@ -176,7 +176,7 @@ export default function JournalsPage() {
           </div>
         )}
 
-        <search className="bg-white border border-[#e2e8f0] rounded-md p-3 flex flex-wrap items-center gap-3 text-xs">
+        <search data-tour="jv-filters" className="bg-white border border-[#e2e8f0] rounded-md p-3 flex flex-wrap items-center gap-3 text-xs">
           <div className="flex-1 min-w-[200px]">
             <label htmlFor="jv-search" className="sr-only">{t.journals.searchPlaceholder}</label>
             <input
@@ -223,20 +223,22 @@ export default function JournalsPage() {
         {error && <AlertBanner tone="error">{error}</AlertBanner>}
         {activeCompany && activeCompany.accountsCount === 0 && <CompanySetupBanner company={activeCompany} language={language} />}
 
-        <JournalListTable
-          items={summary?.items ?? []}
-          hasLoaded={Boolean(summary)}
-          totalFiltered={summary?.filteredCount ?? summary?.totalCount ?? 0}
-          page={page}
-          pageSize={pageSize}
-          language={language}
-          canMutate={canMutate}
-          isInternal={Boolean(isInternal)}
-          onInspect={(j) => patch({ inspecting: j })}
-          onEdit={(j) => patch({ editing: j, formOpen: true })}
-          onPageChange={(p) => patch({ page: p })}
-          onPageSizeChange={(sz) => patch({ pageSize: sz, page: 1 })}
-        />
+        <div data-tour="jv-table">
+          <JournalListTable
+            items={summary?.items ?? []}
+            hasLoaded={Boolean(summary)}
+            totalFiltered={summary?.filteredCount ?? summary?.totalCount ?? 0}
+            page={page}
+            pageSize={pageSize}
+            language={language}
+            canMutate={canMutate}
+            isInternal={Boolean(isInternal)}
+            onInspect={(j) => patch({ inspecting: j })}
+            onEdit={(j) => patch({ editing: j, formOpen: true })}
+            onPageChange={(p) => patch({ page: p })}
+            onPageSizeChange={(sz) => patch({ pageSize: sz, page: 1 })}
+          />
+        </div>
 
         {activeCompanyId && canMutate && (
           <JournalFormModal

@@ -137,7 +137,7 @@ export default function InventoryClosingsPage() {
 
         {error && <AlertBanner tone="error">{error}</AlertBanner>}
 
-        <form onSubmit={handleSubmit} className="bg-white border border-[#e2e8f0] rounded-md p-4 space-y-3 text-xs">
+        <form data-tour="ic-form" onSubmit={handleSubmit} className="bg-white border border-[#e2e8f0] rounded-md p-4 space-y-3 text-xs">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             <div>
               <label htmlFor="ic-month" className="block font-medium mb-1">{t.inventoryClosing.month}</label>
@@ -177,7 +177,7 @@ export default function InventoryClosingsPage() {
           </div>
         </form>
 
-        <div className="table-wrapper">
+        <div data-tour="ic-history" className="table-wrapper">
           <table className="fin-table fin-table-responsive">
             <thead>
               <tr>

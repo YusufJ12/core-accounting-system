@@ -169,7 +169,7 @@ export default function TaxWorksheetsPage() {
             <h1 className="text-lg font-semibold text-[#0f172a]">{t.taxWorksheets.title}</h1>
             <p className="text-xs text-[#475569] mt-0.5">{t.taxWorksheets.desc}</p>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
+          <div data-tour="tw-actions" className="flex flex-wrap items-center gap-2">
             {activeCompanyId && <ReportExportToolbar companyId={activeCompanyId} companyCode={activeCompany?.code} reportType="tax-reconciliation" year={fiscalYear} language={language} />}
             <Link href="/periods" className="inline-flex items-center gap-1.5 h-9 px-3 rounded-md border border-[#cbd5e1] bg-white hover:bg-[#f1f5f9] text-xs font-medium text-[#0f172a]">
               <CalendarClock className="w-3.5 h-3.5 text-[#1e3a8a]" aria-hidden="true" />
@@ -184,15 +184,17 @@ export default function TaxWorksheetsPage() {
           </div>
         </div>
 
-        <UnderlineTabs
-          activeKey={tab}
-          onChange={setTab}
-          ariaLabel={t.taxWorksheets.title}
-          items={[
-            { key: "spt", label: t.taxWorksheets.tabReconciliation },
-            { key: "loss", label: `${t.taxWorksheets.tabLossCarryforward} (${losses.length})` },
-          ]}
-        />
+        <div data-tour="tw-tabs">
+          <UnderlineTabs
+            activeKey={tab}
+            onChange={setTab}
+            ariaLabel={t.taxWorksheets.title}
+            items={[
+              { key: "spt", label: t.taxWorksheets.tabReconciliation },
+              { key: "loss", label: `${t.taxWorksheets.tabLossCarryforward} (${losses.length})` },
+            ]}
+          />
+        </div>
 
         {error && <AlertBanner tone="error">{error}</AlertBanner>}
         {statusMsg && <AlertBanner tone="success">{statusMsg}</AlertBanner>}
@@ -203,8 +205,8 @@ export default function TaxWorksheetsPage() {
 
         {tab === "spt" && data && livePreview && (
           <div className="space-y-4 text-xs">
-            <TaxTopSummaryCards data={data} live={livePreview} hasUnsaved={hasUnsavedChanges} language={language} />
-            <div className="table-wrapper">
+            <div data-tour="tw-summary"><TaxTopSummaryCards data={data} live={livePreview} hasUnsaved={hasUnsavedChanges} language={language} /></div>
+            <div data-tour="tw-recon-table" className="table-wrapper">
               <table className="fin-table">
                 <thead>
                   <tr>
@@ -237,21 +239,23 @@ export default function TaxWorksheetsPage() {
               </table>
             </div>
 
-            <ManualAdjustmentsAndCreditsForm
-              data={data} live={livePreview} language={language} isInternal={Boolean(isInternal)} saving={saving}
-              manualRows={manualRows} c22={c22} c23={c23} c24={c24} c25={c25} notes={notes}
-              onAddManualRow={() => setManualRows((p) => [...p, { id: `ADJ-${Date.now()}`, description: "", regulationRef: "PMK", posInput: "", negInput: "" }])}
-              onChangeManualRow={(idx, patch) => setManualRows((p) => p.map((x, i) => (i === idx ? { ...x, ...patch } : x)))}
-              onRemoveManualRow={(idx) => setManualRows((p) => p.filter((_, i) => i !== idx))}
-              onChangeCredit={(k, v) => { if (k === "c22") setC22(v); else if (k === "c23") setC23(v); else if (k === "c24") setC24(v); else setC25(v); }}
-              onChangeNotes={setNotes}
-              onSyncFromLedger={() => {
-                setC22(data.ledgerPrepaidPph22 > 0 ? numberToIdrInput(data.ledgerPrepaidPph22) : "0");
-                setC23(data.ledgerPrepaidPph23 > 0 ? numberToIdrInput(data.ledgerPrepaidPph23) : "0");
-                setC25(data.ledgerPrepaidPph25 > 0 ? numberToIdrInput(data.ledgerPrepaidPph25) : "0");
-              }}
-              onSubmit={handleSave}
-            />
+            <div data-tour="tw-manual-form">
+              <ManualAdjustmentsAndCreditsForm
+                data={data} live={livePreview} language={language} isInternal={Boolean(isInternal)} saving={saving}
+                manualRows={manualRows} c22={c22} c23={c23} c24={c24} c25={c25} notes={notes}
+                onAddManualRow={() => setManualRows((p) => [...p, { id: `ADJ-${Date.now()}`, description: "", regulationRef: "PMK", posInput: "", negInput: "" }])}
+                onChangeManualRow={(idx, patch) => setManualRows((p) => p.map((x, i) => (i === idx ? { ...x, ...patch } : x)))}
+                onRemoveManualRow={(idx) => setManualRows((p) => p.filter((_, i) => i !== idx))}
+                onChangeCredit={(k, v) => { if (k === "c22") setC22(v); else if (k === "c23") setC23(v); else if (k === "c24") setC24(v); else setC25(v); }}
+                onChangeNotes={setNotes}
+                onSyncFromLedger={() => {
+                  setC22(data.ledgerPrepaidPph22 > 0 ? numberToIdrInput(data.ledgerPrepaidPph22) : "0");
+                  setC23(data.ledgerPrepaidPph23 > 0 ? numberToIdrInput(data.ledgerPrepaidPph23) : "0");
+                  setC25(data.ledgerPrepaidPph25 > 0 ? numberToIdrInput(data.ledgerPrepaidPph25) : "0");
+                }}
+                onSubmit={handleSave}
+              />
+            </div>
           </div>
         )}
 

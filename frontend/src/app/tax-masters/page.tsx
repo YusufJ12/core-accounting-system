@@ -161,6 +161,7 @@ export default function TaxMastersPage() {
           {isSupervisor && (
             <button
               type="button"
+              data-tour="tm-add-btn"
               onClick={handleOpenAdd}
               className="inline-flex items-center gap-1.5 h-9 px-3 rounded-md bg-[#1e3a8a] hover:bg-[#172554] text-white text-xs font-semibold"
             >
@@ -176,7 +177,7 @@ export default function TaxMastersPage() {
           <>
             {error && <AlertBanner tone="error">{error}</AlertBanner>}
 
-            <div role="tablist" aria-label={t.masters.title} className="flex overflow-x-auto border-b border-[#e2e8f0] bg-white rounded-t-md px-2">
+            <div data-tour="tm-tabs" role="tablist" aria-label={t.masters.title} className="flex overflow-x-auto border-b border-[#e2e8f0] bg-white rounded-t-md px-2">
               {tabOrder.map((tab, idx) => {
                 const selected = activeTab === tab;
                 return (
@@ -201,29 +202,31 @@ export default function TaxMastersPage() {
               })}
             </div>
 
-            <div role="tabpanel" aria-labelledby="tab-regulations" hidden={activeTab !== "regulations"} className="space-y-3">
-              <div className="bg-white border border-[#e2e8f0] rounded-md p-3 flex flex-wrap items-center gap-3 text-xs">
-                <label htmlFor="sim-date" className="font-medium text-[#334155]">{t.masters.checkDateLabel}:</label>
-                <input id="sim-date" type="date" value={asOfDate} onChange={(e) => setAsOfDate(e.target.value)} className="h-8 px-2 border border-[#cbd5e1] rounded-md font-mono-num" />
-                {asOfDate && (
-                  <button type="button" onClick={() => setAsOfDate("")} className="h-8 px-2.5 rounded-md border border-[#cbd5e1] text-[#334155] hover:bg-[#f1f5f9]">
-                    {t.masters.showAllDates}
-                  </button>
-                )}
+            <div data-tour="tm-table-region">
+              <div role="tabpanel" aria-labelledby="tab-regulations" hidden={activeTab !== "regulations"} className="space-y-3">
+                <div data-tour="tm-sim-date" className="bg-white border border-[#e2e8f0] rounded-md p-3 flex flex-wrap items-center gap-3 text-xs">
+                  <label htmlFor="sim-date" className="font-medium text-[#334155]">{t.masters.checkDateLabel}:</label>
+                  <input id="sim-date" type="date" value={asOfDate} onChange={(e) => setAsOfDate(e.target.value)} className="h-8 px-2 border border-[#cbd5e1] rounded-md font-mono-num" />
+                  {asOfDate && (
+                    <button type="button" onClick={() => setAsOfDate("")} className="h-8 px-2.5 rounded-md border border-[#cbd5e1] text-[#334155] hover:bg-[#f1f5f9]">
+                      {t.masters.showAllDates}
+                    </button>
+                  )}
+                </div>
+                <TaxRegulationsTable rows={regulations} language={language} isSupervisor={isSupervisor} onEdit={(r) => setRuleModal({ item: r })} onDelete={(r) => setPendingDelete({ path: `/masters/tax-regulations/${r.id}`, label: `${r.ruleCode} (${r.effectiveFrom})`, kind: "reg" })} />
               </div>
-              <TaxRegulationsTable rows={regulations} language={language} isSupervisor={isSupervisor} onEdit={(r) => setRuleModal({ item: r })} onDelete={(r) => setPendingDelete({ path: `/masters/tax-regulations/${r.id}`, label: `${r.ruleCode} (${r.effectiveFrom})`, kind: "reg" })} />
-            </div>
 
-            <div role="tabpanel" aria-labelledby="tab-depreciation" hidden={activeTab !== "depreciation"}>
-              <DepreciationGroupsTable rows={depGroups} language={language} isSupervisor={isSupervisor} onEdit={(g) => setDepModal({ item: g })} onDelete={(g) => setPendingDelete({ path: `/masters/depreciation-groups/${g.id}`, label: `${g.code} - ${language === "zh" ? g.nameZh : g.nameId}`, kind: "other" })} />
-            </div>
+              <div role="tabpanel" aria-labelledby="tab-depreciation" hidden={activeTab !== "depreciation"}>
+                <DepreciationGroupsTable rows={depGroups} language={language} isSupervisor={isSupervisor} onEdit={(g) => setDepModal({ item: g })} onDelete={(g) => setPendingDelete({ path: `/masters/depreciation-groups/${g.id}`, label: `${g.code} - ${language === "zh" ? g.nameZh : g.nameId}`, kind: "other" })} />
+              </div>
 
-            <div role="tabpanel" aria-labelledby="tab-accountTypes" hidden={activeTab !== "accountTypes"}>
-              <AccountTypesTable rows={accountTypes} language={language} isSupervisor={isSupervisor} onEdit={(a) => setTypeModal({ item: a })} onDelete={(a) => setPendingDelete({ path: `/masters/account-types/${a.id}`, label: `${a.code} - ${language === "zh" ? a.nameZh : a.nameId}`, kind: "other" })} />
-            </div>
+              <div role="tabpanel" aria-labelledby="tab-accountTypes" hidden={activeTab !== "accountTypes"}>
+                <AccountTypesTable rows={accountTypes} language={language} isSupervisor={isSupervisor} onEdit={(a) => setTypeModal({ item: a })} onDelete={(a) => setPendingDelete({ path: `/masters/account-types/${a.id}`, label: `${a.code} - ${language === "zh" ? a.nameZh : a.nameId}`, kind: "other" })} />
+              </div>
 
-            <div role="tabpanel" aria-labelledby="tab-sptMappings" hidden={activeTab !== "sptMappings"}>
-              <SptMappingsTable rows={sptMappings} language={language} isSupervisor={isSupervisor} onEdit={(s) => setSptModal({ item: s })} onDelete={(s) => setPendingDelete({ path: `/masters/spt-mappings/${s.id}`, label: `${s.code} - ${language === "zh" ? s.nameZh : s.nameId}`, kind: "other" })} />
+              <div role="tabpanel" aria-labelledby="tab-sptMappings" hidden={activeTab !== "sptMappings"}>
+                <SptMappingsTable rows={sptMappings} language={language} isSupervisor={isSupervisor} onEdit={(s) => setSptModal({ item: s })} onDelete={(s) => setPendingDelete({ path: `/masters/spt-mappings/${s.id}`, label: `${s.code} - ${language === "zh" ? s.nameZh : s.nameId}`, kind: "other" })} />
+              </div>
             </div>
           </>
         )}

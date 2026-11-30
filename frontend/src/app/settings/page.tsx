@@ -129,6 +129,7 @@ export default function SettingsPage() {
 
         <div
           ref={tablistRef}
+          data-tour="set-tabs"
           role="tablist"
           aria-label={t.settings.tabsAriaLabel}
           onKeyDown={handleTabKeyDown}
@@ -186,7 +187,7 @@ export default function SettingsPage() {
           )}
         </div>
 
-        <div>
+        <div data-tour="set-panels">
           <div
             ref={profilePanelRef}
             role="tabpanel"

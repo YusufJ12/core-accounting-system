@@ -163,7 +163,7 @@ export default function FixedAssetsPage() {
             <h1 className="text-lg font-semibold text-[#0f172a]">{t.fixedAssets.title}</h1>
             <p className="text-xs text-[#475569] mt-0.5">{t.fixedAssets.desc}</p>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
+          <div data-tour="fa-actions" className="flex flex-wrap items-center gap-2">
             {activeCompanyId && <ReportExportToolbar companyId={activeCompanyId} companyCode={activeCompany?.code} reportType="fixed-assets" year={fiscalYear} language={language} />}
             {isInternal && activeCompanyId && (
               <>
@@ -180,7 +180,7 @@ export default function FixedAssetsPage() {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+        <div data-tour="fa-summary" className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
           <div className="bg-white border border-[#e2e8f0] rounded-md p-3">
             <div className="text-[#475569]">{t.fixedAssets.totalCost}</div>
             <div className="text-base font-mono-num font-semibold text-[#0f172a] mt-0.5">{formatIdr(totals.cost)}</div>
@@ -196,7 +196,7 @@ export default function FixedAssetsPage() {
         </div>
 
         {isInternal && (
-          <div className="bg-white border border-[#e2e8f0] rounded-md p-3 flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div data-tour="fa-run-dep" className="bg-white border border-[#e2e8f0] rounded-md p-3 flex flex-wrap items-center justify-between gap-3 text-xs">
             <div className="flex items-center gap-2">
               <span className="font-semibold text-[#0f172a]">{t.fixedAssets.runDepTitle}:</span>
               <select aria-label={t.periods.month} value={runMonth} onChange={(e) => setRunMonth(Number(e.target.value))} className="h-8 px-2 border border-[#cbd5e1] rounded-md bg-white">
@@ -234,16 +234,18 @@ export default function FixedAssetsPage() {
           </select>
         </search>
 
-        <FixedAssetCardList
-          assets={visibleAssets}
-          language={language}
-          isInternal={isInternal}
-          onEdit={(a) => { setEditing(a); setFormOpen(true); }}
-          onDelete={(a) => setAssetAction({ kind: "delete", asset: a })}
-          onDispose={(a) => setDisposing(a)}
-          onUndoDispose={(a) => setAssetAction({ kind: "undoDispose", asset: a })}
-          onInspectJournal={(id) => void openJournal(id)}
-        />
+        <div data-tour="fa-list">
+          <FixedAssetCardList
+            assets={visibleAssets}
+            language={language}
+            isInternal={isInternal}
+            onEdit={(a) => { setEditing(a); setFormOpen(true); }}
+            onDelete={(a) => setAssetAction({ kind: "delete", asset: a })}
+            onDispose={(a) => setDisposing(a)}
+            onUndoDispose={(a) => setAssetAction({ kind: "undoDispose", asset: a })}
+            onInspectJournal={(id) => void openJournal(id)}
+          />
+        </div>
 
         {activeCompanyId && isInternal && groups.length > 0 && (
           <FixedAssetFormDialog key={`${formOpen}-${activeCompanyId}-${editing?.id ?? "new"}`} open={formOpen} editing={editing} companyId={activeCompanyId} fiscalYear={fiscalYear} language={language} groups={groups} accounts={accounts} projects={projects} onClose={() => { setFormOpen(false); setEditing(null); }} onSaved={() => void reloadAssets()} />
