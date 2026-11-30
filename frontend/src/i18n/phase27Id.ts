@@ -47,5 +47,7 @@ export const phase27IdDict = {
     nameZhGeneric: "Nama (简体中文)",
     assetNameId: "Nama Aset (Indonesia)",
     assetNameZh: "Nama Aset (简体中文)",
+    pasteDetectedPrefix: "Terdeteksi",
+    pasteDetectedSuffix: "baris valid (mendukung sel multi-baris Alt+Enter, baris header/TOTAL & kolom margin kosong dilewati otomatis).",
   },
 } as const;

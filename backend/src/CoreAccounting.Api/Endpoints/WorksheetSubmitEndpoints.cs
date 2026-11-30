@@ -11,6 +11,15 @@ namespace CoreAccounting.Api.Endpoints;
 
 internal static class WorksheetSubmitEndpoints
 {
+    private static string NormalizeText(string? raw, int maxLength, string fallback = "")
+    {
+        var value = string.IsNullOrWhiteSpace(raw) ? fallback : raw;
+        var flattened = string.Join(" | ", value
+            .Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+        if (string.IsNullOrWhiteSpace(flattened)) flattened = fallback;
+        return flattened.Length <= maxLength ? flattened : flattened[..(maxLength - 3)].TrimEnd() + "...";
+    }
+
     public static void MapWorksheetSubmitEndpoints(this RouteGroupBuilder group)
     {
         group.MapPost("/templates/{id:guid}/submit", async (
@@ -96,10 +105,10 @@ internal static class WorksheetSubmitEndpoints
                     EntryDate = summaryDate,
                     Year = summaryDate.Year,
                     Month = summaryDate.Month,
-                    ReferenceNo = string.IsNullOrWhiteSpace(req.ReferenceNo) ? tpl.Code : req.ReferenceNo.Trim(),
+                    ReferenceNo = NormalizeText(req.ReferenceNo, 80, tpl.Code),
                     SourceType = JournalSourceType.CashBankWorksheet,
                     Status = targetStatus,
-                    Description = string.IsNullOrWhiteSpace(req.SummaryDescription) ? tpl.NameId : req.SummaryDescription.Trim(),
+                    Description = NormalizeText(req.SummaryDescription, 500, tpl.NameId),
                     TotalDebit = td,
                     TotalCredit = tc,
                     CreatedByUserId = currentUser.UserId,
@@ -130,11 +139,12 @@ internal static class WorksheetSubmitEndpoints
                     var lineInputs = new List<SaveJournalLineInput>();
                     decimal primaryDebit = 0m;
                     decimal primaryCredit = 0m;
+                    var rowLineDesc = NormalizeText(row.Description, 300, tpl.NameId);
                     foreach (var cell in nonZero)
                     {
                         var col = colMap[cell.ColumnId];
                         var amt = Math.Round(cell.Amount, 4, MidpointRounding.AwayFromZero);
-                        var note = string.IsNullOrWhiteSpace(row.Description) ? col.HeaderId : row.Description.Trim();
+                        var note = NormalizeText(row.Description, 300, col.HeaderId);
                         if (col.Direction == WorksheetDirection.Outflow)
                         {
                             lineInputs.Add(new SaveJournalLineInput(col.ContraAccountId, row.ProjectId, note, amt, 0m, null));
@@ -147,9 +157,9 @@ internal static class WorksheetSubmitEndpoints
                         }
                     }
                     if (primaryDebit > 0m)
-                        lineInputs.Insert(0, new SaveJournalLineInput(tpl.PrimaryAccountId, row.ProjectId, row.Description, primaryDebit, 0m, null));
+                        lineInputs.Insert(0, new SaveJournalLineInput(tpl.PrimaryAccountId, row.ProjectId, rowLineDesc, primaryDebit, 0m, null));
                     if (primaryCredit > 0m)
-                        lineInputs.Add(new SaveJournalLineInput(tpl.PrimaryAccountId, row.ProjectId, row.Description, 0m, primaryCredit, null));
+                        lineInputs.Add(new SaveJournalLineInput(tpl.PrimaryAccountId, row.ProjectId, rowLineDesc, 0m, primaryCredit, null));
 
                     var eId = Guid.NewGuid();
                     var (err, lines, td, tc) = await JournalAccountingService.BuildValidatedLinesAsync(db, companyId, eId, lineInputs, true, ct);
@@ -168,10 +178,10 @@ internal static class WorksheetSubmitEndpoints
                         EntryDate = row.EntryDate,
                         Year = row.EntryDate.Year,
                         Month = row.EntryDate.Month,
-                        ReferenceNo = string.IsNullOrWhiteSpace(row.ReferenceNo) ? num : row.ReferenceNo.Trim(),
+                        ReferenceNo = NormalizeText(row.ReferenceNo, 80, num),
                         SourceType = JournalSourceType.CashBankWorksheet,
                         Status = targetStatus,
-                        Description = string.IsNullOrWhiteSpace(row.Description) ? tpl.NameId : row.Description.Trim(),
+                        Description = NormalizeText(row.Description, 500, tpl.NameId),
                         TotalDebit = td,
                         TotalCredit = tc,
                         CreatedByUserId = currentUser.UserId,

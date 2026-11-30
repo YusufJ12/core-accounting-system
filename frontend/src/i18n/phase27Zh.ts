@@ -47,5 +47,7 @@ export const phase27ZhDict = {
     nameZhGeneric: "名称（简体中文）",
     assetNameId: "资产名称（印尼语）",
     assetNameZh: "资产名称（简体中文）",
+    pasteDetectedPrefix: "已识别",
+    pasteDetectedSuffix: "行有效数据（支持 Excel Alt+Enter 多行单元格，自动跳过标题/合计行与首列空白边距）。",
   },
 } as const;

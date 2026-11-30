@@ -1,17 +1,13 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import { ModalShell } from "@/components/ui/ModalShell";
-import { defaultDateForFiscalYear, numberToIdrInput, parseAmountInput } from "@/lib/format";
+import { defaultDateForFiscalYear } from "@/lib/format";
+import { parseWorksheetPasteRows, type ParsedWorksheetRow } from "@/lib/tsv";
 import { getDictionary } from "@/i18n";
 import type { Language, WorksheetColumnDto } from "@/types/accounting";
 
-export interface ParsedPasteRow {
-  entryDate: string;
-  referenceNo: string;
-  description: string;
-  cells: Record<string, string>;
-}
+export type ParsedPasteRow = ParsedWorksheetRow;
 
 interface Props {
   open: boolean;
@@ -27,32 +23,15 @@ export function WorksheetPasteDialog({ open, fiscalYear, language, columns, onCl
   const [rawText, setRawText] = useState("");
   const fallbackDate = defaultDateForFiscalYear(fiscalYear);
 
+  const previewRows = useMemo(
+    () => (rawText.trim() ? parseWorksheetPasteRows(rawText, columns, fallbackDate) : []),
+    [rawText, columns, fallbackDate]
+  );
+
   const handleApply = (e: React.FormEvent) => {
     e.preventDefault();
-    const lines = rawText
-      .split(/\r?\n/)
-      .map((l) => l.trimEnd())
-      .filter((l) => l.trim().length > 0);
-
-    const parsed: ParsedPasteRow[] = lines.map((line) => {
-      const parts = line.split("\t");
-      const rawDate = (parts[0] ?? "").trim();
-      const isoDate = /^\d{4}-\d{2}-\d{2}$/.test(rawDate) ? rawDate : fallbackDate;
-      const cells: Record<string, string> = {};
-      columns.forEach((col, i) => {
-        const val = parts[3 + i] ?? "";
-        const num = parseAmountInput(val);
-        if (num > 0) cells[col.id] = numberToIdrInput(num);
-      });
-      return {
-        entryDate: isoDate,
-        referenceNo: (parts[1] ?? "").trim(),
-        description: (parts[2] ?? "").trim(),
-        cells,
-      };
-    });
-
-    onApply(parsed);
+    if (previewRows.length === 0) return;
+    onApply(previewRows);
     setRawText("");
     onClose();
   };
@@ -69,8 +48,14 @@ export function WorksheetPasteDialog({ open, fiscalYear, language, columns, onCl
           <button type="button" onClick={onClose} className="h-9 px-3 rounded-md border border-[#cbd5e1] bg-white">
             {t.companies.cancel}
           </button>
-          <button type="submit" form="ws-paste-form" className="h-9 px-3 rounded-md bg-[#1e3a8a] text-white font-semibold">
+          <button
+            type="submit"
+            form="ws-paste-form"
+            disabled={previewRows.length === 0}
+            className="h-9 px-3 rounded-md bg-[#1e3a8a] text-white font-semibold disabled:opacity-50"
+          >
             {t.worksheets.applyPaste}
+            {previewRows.length > 0 ? ` (${previewRows.length})` : ""}
           </button>
         </>
       }
@@ -86,13 +71,18 @@ export function WorksheetPasteDialog({ open, fiscalYear, language, columns, onCl
         </label>
         <textarea
           id="tsv-paste-box"
-          rows={8}
+          rows={9}
           autoFocus
           value={rawText}
           onChange={(e) => setRawText(e.target.value)}
           placeholder={t.polish.pasteSamplePlaceholder}
           className="w-full p-2.5 border border-[#cbd5e1] rounded-md font-mono text-xs"
         />
+        <div className="text-[11px] text-[#475569]" role="status">
+          {t.polish.pasteDetectedPrefix}{" "}
+          <strong className="font-mono-num text-[#1e3a8a]">{previewRows.length}</strong>{" "}
+          {t.polish.pasteDetectedSuffix}
+        </div>
       </form>
     </ModalShell>
   );

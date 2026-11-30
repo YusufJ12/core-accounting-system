@@ -106,6 +106,51 @@ public class Phase27ExportLocalizationTests(WebApplicationFactory<Program> facto
         }
     }
 
+    [Fact]
+    public async Task Worksheet_Submit_PerRow_Normalizes_And_Clamps_Long_Multiline_Receipts()
+    {
+        using var client = await LoginSupervisorAsync();
+        var tplRes = await GetCoAsync(client, "/api/worksheets/templates", SbmId);
+        Assert.Equal(HttpStatusCode.OK, tplRes.StatusCode);
+        var templates = await tplRes.Content.ReadFromJsonAsync<List<WorksheetTemplateDto>>(JsonOptions);
+        var tpl = Assert.Single(templates!);
+        var col = tpl.Columns.First();
+
+        var multilineReceipt = string.Join("\n", Enumerable.Range(1, 12).Select(i =>
+            $"{i} item material pipa/kabel eterna 50m @181.500 / 181.500"));
+        Assert.True(multilineReceipt.Length > 550);
+
+        var req = new HttpRequestMessage(HttpMethod.Post, $"/api/worksheets/templates/{tpl.Id}/submit")
+        {
+            Content = JsonContent.Create(new SubmitWorksheetRequest(
+                "PerRow",
+                null,
+                "WS-TEST",
+                "",
+                [new WorksheetRowInput(new DateOnly(2026, 2, 10), "material / pipa", multilineReceipt, null, [new WorksheetCellAmount(col.Id, 462500m)])]))
+        };
+        req.Headers.Add("X-Company-Id", SbmId.ToString());
+        var res = await client.SendAsync(req);
+        Assert.Equal(HttpStatusCode.OK, res.StatusCode);
+        var result = await res.Content.ReadFromJsonAsync<WorksheetSubmitResultDto>(JsonOptions);
+        Assert.NotNull(result);
+        Assert.Equal(1, result!.CreatedJournalsCount);
+        var created = result.Journals.Single();
+        Assert.DoesNotContain("\n", created.Description);
+        Assert.True(created.Description.Length <= 500);
+        Assert.All(created.Lines, l =>
+        {
+            Assert.DoesNotContain("\n", l.Description);
+            Assert.True(l.Description.Length <= 300);
+        });
+
+        // Cleanup temporary test journal from core_accounting_test
+        var delReq = new HttpRequestMessage(HttpMethod.Delete, $"/api/journals/{created.Id}");
+        delReq.Headers.Add("X-Company-Id", SbmId.ToString());
+        var delRes = await client.SendAsync(delReq);
+        Assert.Equal(HttpStatusCode.NoContent, delRes.StatusCode);
+    }
+
     private static async Task<XLWorkbook> DownloadWorkbookAsync(HttpClient client, string url, Guid companyId)
     {
         var res = await GetCoAsync(client, url, companyId);
