@@ -11,6 +11,7 @@ import { phase12ZhDict } from "./phase12Zh";
 import { phase14ZhDict } from "./phase14Zh";
 import { phase26ZhDict } from "./phase26Zh";
 import { phase27ZhDict } from "./phase27Zh";
+import { phase29Zh } from "./phase29Zh";
 
 export const zhDict = {
   appName: "CoreAccounting",
@@ -236,6 +237,7 @@ export const zhDict = {
   ...phase14ZhDict,
   ...phase26ZhDict,
   ...phase27ZhDict,
+  rev29: phase29Zh,
   common: {
     loading: "正在加载数据...",
     forbidden: "您没有权限访问此页面。",

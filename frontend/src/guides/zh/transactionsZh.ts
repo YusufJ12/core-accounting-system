@@ -9,7 +9,7 @@ export const transactionsZhGuides: Record<"/opening-balances" | "/worksheets" | 
     roleNotes: {
       supervisor: "可保存草稿、正式过账、修改期初余额及通过Excel批量导入。",
       staff: "可在已分配企业内编制草稿、Excel导入并正式过账期初余额。",
-      clientInput: "可录入期初余额草稿；一旦过账后仅事务所内部人员可进行调整。",
+      clientInput: "可在会计期间未锁定的情况下随时灵活录入或更新期初余额（支持先保存草稿）。",
       clientViewer: "只读查看期初余额明细与跨年结转预览。",
     },
     steps: [
@@ -78,7 +78,7 @@ export const transactionsZhGuides: Record<"/opening-balances" | "/worksheets" | 
     roleNotes: {
       supervisor: "完整权限：新增、编辑、删除、审核批准/驳回客户凭证、红字冲销已过账凭证及设置单行税务覆盖。",
       staff: "在已分配企业内享有完整凭证操作、客户审核及红字冲销权限。",
-      clientInput: "可编制草稿或提交待审凭证（不含单行税务覆盖），并可删除本人创建的草稿或被驳回凭证。",
+      clientInput: "可编制草稿或提交待审凭证（不显示内部明细备注与单行税务覆盖），并可删除本人创建的草稿或被驳回凭证。",
       clientViewer: "只读浏览凭证序时账、凭证明细及打印官方记账凭证PDF。",
     },
     steps: [
@@ -90,7 +90,7 @@ export const transactionsZhGuides: Record<"/opening-balances" | "/worksheets" | 
       { name: "凭证弹窗保存草稿", detail: "暂存未完成的分录，不计入正式财务报表。", shortcut: "Ctrl + S" },
       { name: "凭证弹窗过账 / 提交审核", detail: "校验借贷试算平衡后直接过账或推送至待审核队列。", shortcut: "Ctrl + Enter" },
       { name: "增行 / 自动配平", detail: "快速增加分录行，或自动将剩余差额填入末行借贷方。", shortcut: "Alt+N / Alt+B" },
-      { name: "单行税务属性覆盖", detail: "仅供事务所内部人员针对单笔特殊分录临时覆盖科目默认纳税调整属性。", audience: "internal" },
+      { name: "单行税务覆盖与打印备注开关", detail: "仅供事务所内部人员设置单行纳税调整覆盖，并在导出或打印凭证时选择是否显示明细摘要备注。", audience: "internal" },
     ],
     tips: [
       {

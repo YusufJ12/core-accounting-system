@@ -13,9 +13,11 @@ public static class FinancialStatementCalculator
         int fromMonth,
         int toMonth,
         Guid? projectId,
-        CancellationToken ct)
+        CancellationToken ct,
+        bool excludeOpeningBalance = true)
     {
-        var (rollups, _) = await FinancialReportEngine.LoadPeriodRollupsAsync(db, year, fromMonth, toMonth, projectId, ct);
+        var (rollups, _) = await FinancialReportEngine.LoadPeriodRollupsAsync(
+            db, year, fromMonth, toMonth, projectId, ct, excludeOpeningBalanceForPl: excludeOpeningBalance);
 
         var revLines = new List<ReportAccountLineDto>();
         var cogsLines = new List<ReportAccountLineDto>();
@@ -27,8 +29,11 @@ public static class FinancialStatementCalculator
 
         foreach (var r in rollups.Where(x => x.Account.AccountType!.ReportPosition == ReportPosition.IncomeStatement))
         {
-            // Period income statement strictly reflects mutations within fromMonth..toMonth (not YTD Opening + Mutation).
-            var netDebitMinusCredit = r.MutationDebit - r.MutationCredit;
+            // When excludeOpeningBalance is true (partial), strictly reflect mutations within fromMonth..toMonth.
+            // When false, include OpeningBalance / prior-month YTD accumulation for P&L accounts.
+            var netDebitMinusCredit = excludeOpeningBalance
+                ? (r.MutationDebit - r.MutationCredit)
+                : (r.OpeningDebit - r.OpeningCredit) + (r.MutationDebit - r.MutationCredit);
             var sec = r.Account.AccountType!.ReportSection;
             var signedAmount = sec is ReportSection.OperatingRevenue or ReportSection.OtherIncome
                 ? -netDebitMinusCredit
@@ -103,7 +108,8 @@ public static class FinancialStatementCalculator
     public static async Task<IncomeStatement12MonthDto> BuildIncomeStatement12MonthAsync(
         CoreAccountingDbContext db,
         int year,
-        CancellationToken ct)
+        CancellationToken ct,
+        bool excludeOpeningBalance = true)
     {
         var accounts = await db.Accounts
             .Include(a => a.AccountType)
@@ -112,8 +118,12 @@ public static class FinancialStatementCalculator
             .AsNoTracking()
             .ToListAsync(ct);
 
-        var lines = await db.JournalLines
-            .Where(l => l.JournalEntry!.Status == JournalStatus.Posted && l.JournalEntry.Year == year)
+        var linesQuery = db.JournalLines
+            .Where(l => l.JournalEntry!.Status == JournalStatus.Posted && l.JournalEntry.Year == year);
+        if (excludeOpeningBalance)
+            linesQuery = linesQuery.Where(l => l.JournalEntry!.SourceType != JournalSourceType.OpeningBalance);
+
+        var lines = await linesQuery
             .GroupBy(l => new { l.AccountId, l.JournalEntry!.Month })
             .Select(g => new { g.Key.AccountId, g.Key.Month, Debit = g.Sum(x => x.Debit), Credit = g.Sum(x => x.Credit) })
             .ToListAsync(ct);

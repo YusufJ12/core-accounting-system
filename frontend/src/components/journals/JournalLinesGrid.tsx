@@ -55,12 +55,12 @@ export function JournalLinesGrid({
       <table className="fin-table [&_th]:px-2 [&_td]:px-2">
         <thead>
           <tr>
-            <th scope="col">{t.journals.lineAccount}</th>
-            <th scope="col">{t.journals.lineProject}</th>
-            <th scope="col">{t.journals.lineDesc}</th>
-            {isInternal && <th scope="col">{t.crud.fiscalOverrideCol}</th>}
-            <th scope="col" className="text-right">{t.journals.debit}</th>
-            <th scope="col" className="text-right">{t.journals.credit}</th>
+            <th scope="col" className="min-w-[200px]">{t.journals.lineAccount}</th>
+            <th scope="col" className="min-w-[116px]">{t.journals.lineProject}</th>
+            {isInternal && <th scope="col" className="min-w-[160px]">{t.journals.lineDesc}</th>}
+            {isInternal && <th scope="col" className="min-w-[116px]">{t.crud.fiscalOverrideCol}</th>}
+            <th scope="col" className="min-w-[152px] w-40 text-right whitespace-nowrap">{t.journals.debit}</th>
+            <th scope="col" className="min-w-[152px] w-40 text-right whitespace-nowrap">{t.journals.credit}</th>
             <th scope="col" className="w-8"></th>
           </tr>
         </thead>
@@ -76,7 +76,7 @@ export function JournalLinesGrid({
                   onChange={(accId) =>
                     onChangeLines((prev) => prev.map((x, i) => (i === idx ? { ...x, accountId: accId } : x)))
                   }
-                  className="w-48"
+                  className="w-full min-w-[200px]"
                 />
               </td>
               <td>
@@ -96,20 +96,22 @@ export function JournalLinesGrid({
                   dropdownMinWidth={220}
                 />
               </td>
-              <td>
-                <input
-                  type="text"
-                  aria-label={`${t.journals.lineDesc} ${idx + 1}`}
-                  value={line.description}
-                  onKeyDown={(e) => onLineEnter(e, idx)}
-                  onChange={(e) =>
-                    onChangeLines((prev) =>
-                      prev.map((x, i) => (i === idx ? { ...x, description: e.target.value } : x))
-                    )
-                  }
-                  className="w-32 h-8 px-2 border border-[#cbd5e1] rounded"
-                />
-              </td>
+              {isInternal && (
+                <td>
+                  <input
+                    type="text"
+                    aria-label={`${t.journals.lineDesc} ${idx + 1}`}
+                    value={line.description}
+                    onKeyDown={(e) => onLineEnter(e, idx)}
+                    onChange={(e) =>
+                      onChangeLines((prev) =>
+                        prev.map((x, i) => (i === idx ? { ...x, description: e.target.value } : x))
+                      )
+                    }
+                    className="w-40 h-8 px-2 border border-[#cbd5e1] rounded"
+                  />
+                </td>
+              )}
               {isInternal && (
                 <td>
                   <select
@@ -133,12 +135,12 @@ export function JournalLinesGrid({
                   </select>
                 </td>
               )}
-              <td className="text-right">
+              <td className="min-w-[152px] w-40 text-right">
                 <AmountInput
                   ariaLabel={`${t.journals.debit} ${idx + 1}`}
                   value={line.debit}
                   onKeyDown={(e) => onLineEnter(e, idx)}
-                  className="w-28 h-8 px-2 text-right font-mono-num border border-[#cbd5e1] rounded bg-white"
+                  className="w-full min-w-[136px] h-8 px-2.5 text-right font-mono-num border border-[#cbd5e1] rounded bg-white focus:border-[#1e3a8a] focus:ring-1 focus:ring-[#1e3a8a]"
                   onChange={(val) =>
                     onChangeLines((prev) =>
                       prev.map((x, i) => {
@@ -151,12 +153,12 @@ export function JournalLinesGrid({
                   }
                 />
               </td>
-              <td className="text-right">
+              <td className="min-w-[152px] w-40 text-right">
                 <AmountInput
                   ariaLabel={`${t.journals.credit} ${idx + 1}`}
                   value={line.credit}
                   onKeyDown={(e) => onLineEnter(e, idx)}
-                  className="w-28 h-8 px-2 text-right font-mono-num border border-[#cbd5e1] rounded bg-white"
+                  className="w-full min-w-[136px] h-8 px-2.5 text-right font-mono-num border border-[#cbd5e1] rounded bg-white focus:border-[#1e3a8a] focus:ring-1 focus:ring-[#1e3a8a]"
                   onChange={(val) =>
                     onChangeLines((prev) =>
                       prev.map((x, i) => {

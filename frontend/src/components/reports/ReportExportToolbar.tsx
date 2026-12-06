@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { FileSpreadsheet, FileText, Printer } from "lucide-react";
 import { DocumentPreviewModal } from "@/components/reports/DocumentPreviewModal";
 import { AlertBanner } from "@/components/ui/AlertBanner";
+import { ToggleSwitch } from "@/components/ui/ToggleSwitch";
 import { apiDownloadFile } from "@/lib/api";
 import { getDictionary } from "@/i18n";
 import { useWorkspace } from "@/context/WorkspaceContext";
@@ -45,6 +46,8 @@ interface Props {
   tzOffsetMinutes?: number;
   accountId?: string;
   projectId?: string;
+  showNotesToggle?: boolean;
+  excludeOpeningBalance?: boolean;
   language: Language;
   controlsId?: string;
 }
@@ -70,12 +73,16 @@ export function ReportExportToolbar({
   tzOffsetMinutes,
   accountId,
   projectId,
+  showNotesToggle = false,
+  excludeOpeningBalance,
   language,
   controlsId,
 }: Props) {
   const t = getDictionary(language);
-  const { systemSettings } = useWorkspace();
+  const { user, systemSettings } = useWorkspace();
+  const isInternal = user?.originType === "InternalFirm";
   const toolbarRef = useRef<HTMLDivElement>(null);
+  const [includeNotes, setIncludeNotes] = useState(true);
 
   const defaultChosen: ExportLang =
     systemSettings.defaultExportLangMode === "bilingual" ? "bilingual" : language;
@@ -164,6 +171,8 @@ export function ReportExportToolbar({
     if (tzOffsetMinutes !== undefined) params.set("tzOffsetMinutes", String(tzOffsetMinutes));
     if (accountId) params.set("accountId", accountId);
     if (projectId) params.set("projectId", projectId);
+    if (showNotesToggle) params.set("includeNotes", String(isInternal ? includeNotes : false));
+    if (excludeOpeningBalance !== undefined) params.set("excludeOpeningBalance", String(excludeOpeningBalance));
     return `/exports/${reportType}/${format}?${params.toString()}`;
   };
 
@@ -186,6 +195,13 @@ export function ReportExportToolbar({
 
   return (
     <div className="no-print flex flex-wrap items-center gap-2">
+      {showNotesToggle && isInternal && (
+        <ToggleSwitch
+          checked={includeNotes}
+          onChange={setIncludeNotes}
+          label={t.rev29.includeNotesLabel}
+        />
+      )}
       <div
         ref={toolbarRef}
         role="toolbar"

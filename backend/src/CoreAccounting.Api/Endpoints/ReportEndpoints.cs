@@ -1,5 +1,7 @@
 using System.Text.Json;
+using CoreAccounting.Application.Common.Interfaces;
 using CoreAccounting.Application.Common.Models;
+using CoreAccounting.Domain.Enums;
 using CoreAccounting.Infrastructure.Persistence;
 using CoreAccounting.Infrastructure.Services;
 using Microsoft.EntityFrameworkCore;
@@ -18,13 +20,15 @@ public static class ReportEndpoints
             int? toMonth,
             Guid? accountId,
             Guid? projectId,
+            ICurrentUserService currentUser,
             CoreAccountingDbContext db,
             CancellationToken ct) =>
         {
             var y = year ?? DateTime.UtcNow.Year;
             var fm = Math.Clamp(fromMonth ?? 1, 1, 12);
             var tm = Math.Clamp(toMonth ?? 12, fm, 12);
-            return Results.Ok(await FinancialReportEngine.BuildGeneralLedgerAsync(db, y, fm, tm, accountId, projectId, ct));
+            var includeLineNotes = currentUser.OriginType != UserOriginType.ExternalClient;
+            return Results.Ok(await FinancialReportEngine.BuildGeneralLedgerAsync(db, y, fm, tm, accountId, projectId, ct, includeLineNotes));
         });
 
         group.MapGet("/worksheet-10col", async (
@@ -51,28 +55,32 @@ public static class ReportEndpoints
             int? fromMonth,
             int? toMonth,
             Guid? projectId,
+            bool? excludeOpeningBalance,
             CoreAccountingDbContext db,
             CancellationToken ct) =>
         {
             var y = year ?? DateTime.UtcNow.Year;
             var fm = Math.Clamp(fromMonth ?? 1, 1, 12);
             var tm = Math.Clamp(toMonth ?? 12, fm, 12);
-            if (fm == 1 && tm == 12 && !projectId.HasValue)
+            var excludeOb = excludeOpeningBalance ?? true;
+            if (excludeOb && fm == 1 && tm == 12 && !projectId.HasValue)
             {
                 var snap = await TryLoadFrozenSnapshotAsync(db, y, ct);
                 if (snap?.IncomeStatement is not null)
                     return Results.Ok(snap.IncomeStatement with { IsFrozenSnapshot = true });
             }
-            return Results.Ok(await FinancialStatementCalculator.BuildIncomeStatementAsync(db, y, fm, tm, projectId, ct));
+            return Results.Ok(await FinancialStatementCalculator.BuildIncomeStatementAsync(db, y, fm, tm, projectId, ct, excludeOb));
         });
 
         group.MapGet("/income-statement-12m", async (
             int? year,
+            bool? excludeOpeningBalance,
             CoreAccountingDbContext db,
             CancellationToken ct) =>
         {
             var y = year ?? DateTime.UtcNow.Year;
-            return Results.Ok(await FinancialStatementCalculator.BuildIncomeStatement12MonthAsync(db, y, ct));
+            var excludeOb = excludeOpeningBalance ?? true;
+            return Results.Ok(await FinancialStatementCalculator.BuildIncomeStatement12MonthAsync(db, y, ct, excludeOb));
         });
 
         group.MapGet("/balance-sheet", async (

@@ -99,7 +99,7 @@ export function DocumentPreviewModal({
       ref={dialogRef}
       onClose={onClose}
       aria-labelledby="doc-preview-title"
-      className="m-auto w-[95vw] max-w-5xl h-[90vh] rounded-md border border-[#cbd5e1] bg-white p-0 shadow-lg flex flex-col"
+      className="m-auto w-[96vw] max-w-6xl h-[92vh] rounded-md border border-[#cbd5e1] bg-white p-0 shadow-lg flex flex-col"
     >
       <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 border-b border-[#e2e8f0] bg-[#f8fafc]">
         <div className="min-w-0">

@@ -14,11 +14,11 @@ import { getDictionary } from "@/i18n";
 import type { ImportJobDto } from "@/types/accounting";
 
 export default function ImportsPage() {
-  const { activeCompany, activeCompanyId, fiscalYear, language, refreshCompanies } = useWorkspace();
+  const { user, activeCompany, activeCompanyId, fiscalYear, language, refreshCompanies } = useWorkspace();
   const { showToast } = useToast();
   const t = getDictionary(language);
   const fileRef = useRef<HTMLInputElement>(null);
-  const isBlocked = activeCompany?.effectiveRole === "ClientViewer";
+  const isBlocked = user?.originType === "ExternalClient" || activeCompany?.effectiveRole === "ClientViewer";
   const coKey = activeCompanyId ?? "";
 
   const [loaded, setLoaded] = useState<{ co: string; jobs: ImportJobDto[] }>({ co: "", jobs: [] });

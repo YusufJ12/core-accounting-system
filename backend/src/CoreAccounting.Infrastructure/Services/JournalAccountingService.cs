@@ -268,4 +268,11 @@ public static class JournalAccountingService
                     l.Credit,
                     l.FiscalOverrideCategory))
                 .ToList());
+
+    public static JournalEntryDto StripLineNotes(JournalEntryDto dto) =>
+        dto with
+        {
+            ReviewNote = null,
+            Lines = dto.Lines.Select(l => l with { Description = string.Empty }).ToList()
+        };
 }

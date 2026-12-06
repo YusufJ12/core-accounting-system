@@ -265,5 +265,17 @@ Setiap item `[x]` menandakan selesai diimplementasikan dan terverifikasi; `[ ]` 
 
 ---
 
-## Roadmap Pasca-Audit Opsional (Fase 29)
-- [ ] **Fase 29 (`[P3]`):** Pengembangan Komersial Opsional (PSAK Cash Flow/Ekuitas/Komparatif, Multi-Currency PMA, Lampiran & Rekonsiliasi Bank, Ekspor Coretax DJP)
+## Fase 29: Paket Revisi Klien (9 Poin UX, RBAC, Cetak PDF, & Template CoA)
+- [x] **29.1 Modal Tidak Menutup Saat Klik Backdrop (`ModalShell.tsx`)** (penghapusan handler klik luar backdrop sambil tetap mempertahankan `Esc`, tombol `×`, dan Batal)
+- [x] **29.2 Pembatasan Menu `ClientInput` (Jurnal & Saldo Awal) & Fleksibilitas Saldo Awal** (`WorkspaceNavList.tsx`, redirect `/`, `ForbiddenView` rute non-skop, serta pembaruan `OpeningBalanceEndpoints.cs` & `opening-balances/page.tsx` agar Saldo Awal dapat diisi/diperbarui fleksibel kapan saja selama periode terbuka)
+- [x] **29.3 Opsi Tampil/Tidak Catatan (`Uraian Baris`) saat Cetak & Isolasi Eksternal** (`JournalAccountingService.StripLineNotes`, param `includeNotes` pada `ExportEndpoints`/`LedgerExportService`/`VoucherAndMatrixExportService`/`ReportEndpoints`, penyembunyian kolom catatan bagi `ExternalClient`, serta checkbox toggle bagi internal di `JournalDetailDialog.tsx` & `ReportExportToolbar.tsx`)
+- [x] **29.4 Toggle Laporan Laba Rugi Tanpa Saldo Awal (Parsial)** (`excludeOpeningBalance` default `true` pada `FinancialReportEngine.cs`, `FinancialStatementCalculator.cs`, `ReportEndpoints.cs`, `ExportEndpoints.cs`, & `income-statement/page.tsx` untuk Standar & Matriks 12 Bulan)
+- [x] **29.5 Cetak Terpisah per Akun Buku Besar & Perapian Print View** (`PageBreak()` per akun pada `LedgerExportService.GenerateGeneralLedgerPdf`, `GeneralLedgerAccountCard.tsx` + tombol *Cetak Akun*, `.ShowEntire()` blok tanda tangan & perataan header angka di layanan PDF, serta perluasan `DocumentPreviewModal.tsx`)
+- [x] **29.6 Perapian Kolom DataTables & Input Debit/Kredit** (`JournalLinesGrid.tsx`, `JournalListTable.tsx`, `OpeningBalanceGridSection.tsx`, & `GeneralLedgerAccountCard.tsx`)
+- [x] **29.7 Pengelola & Editor Template CoA Penuh** (`CoaTemplateManagerDialog.tsx` & `CoaTemplateEditorDialog.tsx` di `/coa` untuk memilih, meninjau, menyesuaikan, menduplikasi, membuat baru dari nol/CoA PT aktif, & menghapus template kustom)
+- [x] **29.8 Sinkronisasi i18n, Panduan (`check:guides`), & Uji Integrasi `Phase29RevisionTests.cs`**
+
+---
+
+## Roadmap Pasca-Audit Opsional (Fase 30)
+- [ ] **Fase 30 (`[P3]`):** Pengembangan Komersial Opsional (PSAK Cash Flow/Ekuitas/Komparatif, Multi-Currency PMA, Lampiran & Rekonsiliasi Bank, Ekspor Coretax DJP)

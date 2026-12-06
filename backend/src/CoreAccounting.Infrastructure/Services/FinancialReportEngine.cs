@@ -21,7 +21,8 @@ public static class FinancialReportEngine
              || a.NameZh.Contains("未分配利润", StringComparison.OrdinalIgnoreCase)));
 
     internal static async Task<(List<AccountRollup> Rollups, decimal PriorYearsNetProfit)> LoadPeriodRollupsAsync(
-        CoreAccountingDbContext db, int year, int fromMonth, int toMonth, Guid? projectId, CancellationToken ct)
+        CoreAccountingDbContext db, int year, int fromMonth, int toMonth, Guid? projectId, CancellationToken ct,
+        bool excludeOpeningBalanceForPl = false)
     {
         var yearStart = new DateOnly(year, 1, 1);
         var periodStart = new DateOnly(year, fromMonth, 1);
@@ -60,6 +61,9 @@ public static class FinancialReportEngine
         {
             if (!accById.TryGetValue(l.AccountId, out var acc)) continue;
             var isBs = acc.AccountType!.ReportPosition == ReportPosition.BalanceSheet;
+
+            if (excludeOpeningBalanceForPl && !isBs && l.SourceType == JournalSourceType.OpeningBalance)
+                continue;
 
             if (!isBs && l.EntryDate < yearStart)
             {
@@ -102,15 +106,7 @@ public static class FinancialReportEngine
             else
             {
                 var eqType = accounts.FirstOrDefault(a => a.AccountType!.ReportSection == ReportSection.Equity)?.AccountType
-                    ?? new AccountType
-                    {
-                        Code = "EQUITY",
-                        NameId = "Modal & Laba Ditahan",
-                        NameZh = "实收资本与留存收益",
-                        NormalBalance = NormalBalance.Credit,
-                        ReportPosition = ReportPosition.BalanceSheet,
-                        ReportSection = ReportSection.Equity
-                    };
+                    ?? new AccountType { Code = "EQUITY", NameId = "Modal & Laba Ditahan", NameZh = "实收资本与留存收益", NormalBalance = NormalBalance.Credit, ReportPosition = ReportPosition.BalanceSheet, ReportSection = ReportSection.Equity };
 
                 var synthAcc = new Account
                 {
@@ -163,7 +159,8 @@ public static class FinancialReportEngine
         int toMonth,
         Guid? accountId,
         Guid? projectId,
-        CancellationToken ct)
+        CancellationToken ct,
+        bool includeLineNotes = true)
     {
         var periodStart = new DateOnly(year, fromMonth, 1);
         var periodEnd = new DateOnly(year, toMonth, DateTime.DaysInMonth(year, toMonth));
@@ -218,7 +215,7 @@ public static class FinancialReportEngine
                     l.JournalEntry.ReferenceNo,
                     l.JournalEntry.SourceType,
                     l.Project?.Code,
-                    string.IsNullOrWhiteSpace(l.Description) ? l.JournalEntry.Description : l.Description,
+                    !includeLineNotes || string.IsNullOrWhiteSpace(l.Description) ? l.JournalEntry.Description : l.Description,
                     l.Debit,
                     l.Credit,
                     running));

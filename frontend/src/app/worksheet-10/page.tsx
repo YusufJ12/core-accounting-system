@@ -5,6 +5,7 @@ import Link from "next/link";
 import { WorkspaceShell } from "@/components/WorkspaceShell";
 import { ReportExportToolbar } from "@/components/reports/ReportExportToolbar";
 import { AlertBanner } from "@/components/ui/AlertBanner";
+import { ForbiddenView } from "@/components/ui/ForbiddenView";
 import { apiFetch } from "@/lib/api";
 import { formatIdr } from "@/lib/format";
 import { useWorkspace } from "@/context/WorkspaceContext";
@@ -12,8 +13,9 @@ import { getDictionary } from "@/i18n";
 import type { Worksheet10ReportDto } from "@/types/accounting";
 
 export default function Worksheet10Page() {
-  const { activeCompany, activeCompanyId, fiscalYear, language } = useWorkspace();
+  const { user, activeCompany, activeCompanyId, fiscalYear, language } = useWorkspace();
   const t = getDictionary(language);
+  const isClientInput = user?.originType === "ExternalClient" && activeCompany?.effectiveRole === "ClientInput";
 
   const [fromMonth, setFromMonth] = useState(1);
   const [toMonth, setToMonth] = useState(12);
@@ -60,6 +62,8 @@ export default function Worksheet10Page() {
   }, [data, hideZero]);
 
   const fmtCell = (val: number) => (val === 0 ? "-" : formatIdr(val));
+
+  if (isClientInput) return <ForbiddenView language={language} />;
 
   return (
     <WorkspaceShell>

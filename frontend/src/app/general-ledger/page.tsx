@@ -1,20 +1,22 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
-import { ChevronDown, ChevronsDownUp, ChevronsUpDown } from "lucide-react";
+import { ChevronsDownUp, ChevronsUpDown } from "lucide-react";
 import { WorkspaceShell } from "@/components/WorkspaceShell";
 import { JournalDetailDialog } from "@/components/journals/JournalDetailDialog";
+import { DocumentPreviewModal } from "@/components/reports/DocumentPreviewModal";
+import { GeneralLedgerAccountCard } from "@/components/reports/GeneralLedgerAccountCard";
 import { ReportExportToolbar } from "@/components/reports/ReportExportToolbar";
 import { AccountCombobox } from "@/components/ui/AccountCombobox";
 import { AlertBanner } from "@/components/ui/AlertBanner";
+import { ForbiddenView } from "@/components/ui/ForbiddenView";
 import { SearchableSelect } from "@/components/ui/SearchableSelect";
 import { useJournalQuickView } from "@/hooks/useJournalQuickView";
 import { useUrlSearch } from "@/hooks/useUrlQueryParams";
 import { apiFetch } from "@/lib/api";
-import { formatIdr } from "@/lib/format";
 import { useWorkspace } from "@/context/WorkspaceContext";
 import { getDictionary } from "@/i18n";
-import type { AccountDto, CompanyProjectDto, GeneralLedgerReportDto } from "@/types/accounting";
+import type { AccountDto, CompanyProjectDto, GeneralLedgerAccountDto, GeneralLedgerReportDto } from "@/types/accounting";
 
 function parseMonthParam(raw: string | null, fallback: number): number {
   const n = Number(raw);
@@ -25,6 +27,7 @@ export default function GeneralLedgerPage() {
   const { user, activeCompany, activeCompanyId, fiscalYear, language } = useWorkspace();
   const t = getDictionary(language);
   const isInternal = user?.originType === "InternalFirm";
+  const isClientInput = user?.originType === "ExternalClient" && activeCompany?.effectiveRole === "ClientInput";
   const urlSearch = useUrlSearch();
   const urlParams = useMemo(() => new URLSearchParams(urlSearch), [urlSearch]);
 
@@ -47,6 +50,7 @@ export default function GeneralLedgerPage() {
     setFilterOverride((prev) => ({ ...(prev.scope === filterScope ? prev : { scope: filterScope }), ...patch }));
 
   const [reloadTick, setReloadTick] = useState(0);
+  const [printingAccount, setPrintingAccount] = useState<GeneralLedgerAccountDto | null>(null);
   const [meta, setMeta] = useState<{ co: string; accounts: AccountDto[]; projects: CompanyProjectDto[] }>({ co: "", accounts: [], projects: [] });
   const [loaded, setLoaded] = useState<{ key: string; report: GeneralLedgerReportDto; openIds: Set<string> } | null>(null);
   const [errorState, setErrorState] = useState<{ key: string; msg: string } | null>(null);
@@ -96,6 +100,8 @@ export default function GeneralLedgerPage() {
   const setOpenIdsForCurrent = (next: Set<string>) =>
     setLoaded((prev) => (prev && prev.key === queryKey ? { ...prev, openIds: next } : prev));
 
+  if (isClientInput) return <ForbiddenView language={language} />;
+
   return (
     <WorkspaceShell>
       <div className="space-y-4">
@@ -115,6 +121,7 @@ export default function GeneralLedgerPage() {
                 toMonth={tm}
                 accountId={accountId || undefined}
                 projectId={projectId || undefined}
+                showNotesToggle={Boolean(isInternal)}
                 language={language}
                 controlsId="gl-report-region"
               />
@@ -194,71 +201,34 @@ export default function GeneralLedgerPage() {
             {(report?.accounts ?? []).map((acc) => {
               const isOpen = openIds.has(acc.accountId);
               return (
-                <details
+                <GeneralLedgerAccountCard
                   key={acc.accountId}
-                  open={isOpen}
-                  onToggle={(e) => {
-                    const nextOpen = (e.currentTarget as HTMLDetailsElement).open;
+                  account={acc}
+                  isOpen={isOpen}
+                  language={language}
+                  onToggle={(nextOpen) => {
                     const copy = new Set(openIds);
                     if (nextOpen) copy.add(acc.accountId); else copy.delete(acc.accountId);
                     setOpenIdsForCurrent(copy);
                   }}
-                  className="fin-details text-xs"
-                >
-                  <summary className="bg-[#f8fafc] border-b border-[#e2e8f0] font-medium">
-                    <span className="flex items-center gap-2">
-                      <ChevronDown className={`w-4 h-4 text-[#475569] transition-transform ${isOpen ? "" : "-rotate-90"}`} aria-hidden="true" />
-                      <span className="font-mono-num font-semibold text-[#1e3a8a]">{acc.accountCode}</span>
-                      <span className="font-semibold text-[#0f172a]">{language === "zh" ? acc.nameZh : acc.nameId}</span>
-                    </span>
-                    <span className="flex flex-wrap items-center gap-4 text-[11px] font-mono-num">
-                      <span>{t.reports.openingBal}: {formatIdr(acc.openingBalance)}</span>
-                      <span>{t.polish.debitShort}: {formatIdr(acc.totalDebit)}</span>
-                      <span>{t.polish.creditShort}: {formatIdr(acc.totalCredit)}</span>
-                      <span className={acc.endingBalance < 0 ? "text-[#b91c1c] font-semibold" : "text-[#0f766e] font-semibold"}>
-                        {t.reports.endingBal}: {formatIdr(acc.endingBalance)}
-                      </span>
-                    </span>
-                  </summary>
-
-                  <div className="overflow-x-auto">
-                    <table className="fin-table">
-                      <thead>
-                        <tr>
-                          <th scope="col">{t.journals.date}</th>
-                          <th scope="col">{t.journals.journalNo}</th>
-                          <th scope="col">{t.journals.refNo}</th>
-                          <th scope="col">{t.journals.lineProject}</th>
-                          <th scope="col">{t.journals.description}</th>
-                          <th scope="col" className="text-right">{t.journals.debit}</th>
-                          <th scope="col" className="text-right">{t.journals.credit}</th>
-                          <th scope="col" className="text-right">{t.reports.runningBal}</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {acc.mutations.map((m, i) => (
-                          <tr key={`${m.journalEntryId}-${i}`}>
-                            <td className="font-mono-num">{m.entryDate}</td>
-                            <td>
-                              <button type="button" onClick={() => void openJournal(m.journalEntryId)} className="font-mono-num font-semibold text-[#1e3a8a] hover:underline">
-                                {m.journalNumber}
-                              </button>
-                            </td>
-                            <td>{m.referenceNo}</td>
-                            <td className="font-mono-num text-[#475569]">{m.projectCode ?? "-"}</td>
-                            <td>{m.description}</td>
-                            <td className="text-right font-mono-num">{m.debit > 0 ? formatIdr(m.debit) : "-"}</td>
-                            <td className="text-right font-mono-num">{m.credit > 0 ? formatIdr(m.credit) : "-"}</td>
-                            <td className={`text-right font-mono-num font-medium ${m.runningBalance < 0 ? "text-[#b91c1c]" : ""}`}>{formatIdr(m.runningBalance)}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </details>
+                  onInspectJournal={(id) => void openJournal(id)}
+                  onPrintAccount={setPrintingAccount}
+                />
               );
             })}
           </div>
+        )}
+
+        {activeCompanyId && printingAccount && (
+          <DocumentPreviewModal
+            open={Boolean(printingAccount)}
+            companyId={activeCompanyId}
+            pdfPath={`/exports/general-ledger/pdf?year=${fiscalYear}&fromMonth=${fromMonth}&toMonth=${tm}&accountId=${printingAccount.accountId}&lang=${language}${projectId ? `&projectId=${projectId}` : ""}`}
+            fileName={`${activeCompany?.code ?? "GL"}-${printingAccount.accountCode}-${fiscalYear}.pdf`}
+            title={`${printingAccount.accountCode} - ${language === "zh" ? printingAccount.nameZh : printingAccount.nameId}`}
+            language={language}
+            onClose={() => setPrintingAccount(null)}
+          />
         )}
 
         {activeCompanyId && (

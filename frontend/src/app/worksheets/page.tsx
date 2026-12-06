@@ -32,7 +32,7 @@ export default function WorksheetsPage() {
   const { showToast } = useToast();
   const t = getDictionary(language);
   const isInternal = user?.originType === "InternalFirm";
-  const isBlocked = activeCompany?.effectiveRole === "ClientViewer";
+  const isBlocked = user?.originType === "ExternalClient" || activeCompany?.effectiveRole === "ClientViewer";
 
   const coKey = activeCompanyId ?? "";
   const gridScope = `${coKey}:${fiscalYear}`;

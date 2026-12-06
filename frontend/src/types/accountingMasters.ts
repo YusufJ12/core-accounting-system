@@ -82,6 +82,53 @@ export interface CoaTemplateSummaryDto {
   itemsCount: number;
 }
 
+export interface CoaTemplateItemDto {
+  id: string;
+  code: string;
+  parentCode: string | null;
+  nameId: string;
+  nameZh: string;
+  accountTypeCode: string;
+  isHeader: boolean;
+  fiscalCategory: FiscalCategory;
+  sptMappingCode: string | null;
+  sortOrder: number;
+}
+
+export interface CoaTemplateDetailDto {
+  id: string;
+  code: string;
+  nameId: string;
+  nameZh: string;
+  industryType: IndustryType;
+  descriptionId: string;
+  descriptionZh: string;
+  isSystem: boolean;
+  items: CoaTemplateItemDto[];
+}
+
+export interface SaveCoaTemplateItemInput {
+  code: string;
+  parentCode: string | null;
+  nameId: string;
+  nameZh: string;
+  accountTypeCode: string;
+  isHeader: boolean;
+  fiscalCategory: FiscalCategory;
+  sptMappingCode: string | null;
+  sortOrder: number;
+}
+
+export interface SaveCoaTemplateRequest {
+  code: string;
+  nameId: string;
+  nameZh: string;
+  industryType: IndustryType;
+  descriptionId: string;
+  descriptionZh: string;
+  items: SaveCoaTemplateItemInput[];
+}
+
 export interface AccountDto {
   id: string;
   companyId: string;

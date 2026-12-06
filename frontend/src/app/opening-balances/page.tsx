@@ -218,6 +218,7 @@ export default function OpeningBalancesPage() {
         </div>
 
         {error && <div ref={errorRef} tabIndex={-1} className="outline-none"><AlertBanner tone="error">{error}</AlertBanner></div>}
+        {tab === "input" && <AlertBanner tone="info">{t.rev29.obFlexibleNote}</AlertBanner>}
         {savedBannerMsg && sheet && (
           <AlertBanner tone="success" onDismiss={() => setSavedBanner(null)} dismissLabel={t.alerts.dismissLabel}>
             {savedBannerMsg} {sheet.journalNumber ? `(${sheet.journalNumber})` : ""}

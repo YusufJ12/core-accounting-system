@@ -53,8 +53,12 @@ public static class FixedAssetExportService
                         Label("Harga Perolehan", "资产原值", lang), Label("Akum. Penyusutan", "累计折旧", lang),
                         Label("Nilai Buku", "账面净值", lang)
                     ];
-                    foreach (var lbl in hdrs)
-                        h.Cell().Background("#F1F5F9").BorderBottom(0.75f).BorderColor("#CBD5E1").Padding(3).Text(lbl).SemiBold();
+                    for (var hi = 0; hi < hdrs.Length; hi++)
+                    {
+                        var hc = h.Cell().Background("#F1F5F9").BorderBottom(0.75f).BorderColor("#CBD5E1").Padding(3);
+                        if (hi >= 6) hc.AlignRight().Text(hdrs[hi]).SemiBold();
+                        else hc.Text(hdrs[hi]).SemiBold();
+                    }
                 });
 
                 foreach (var a in items)

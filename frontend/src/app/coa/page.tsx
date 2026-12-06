@@ -7,10 +7,12 @@ import { WorkspaceShell } from "@/components/WorkspaceShell";
 import { AccountFormDialog } from "@/components/coa/AccountFormDialog";
 import { CoaAccountsTable } from "@/components/coa/CoaAccountsTable";
 import { CoaImportToolsDialog } from "@/components/coa/CoaImportToolsDialog";
+import { CoaTemplateManagerDialog } from "@/components/coa/CoaTemplateManagerDialog";
 import { ReportExportToolbar } from "@/components/reports/ReportExportToolbar";
 import { ExcelMasterImportDialog } from "@/components/ui/ExcelMasterImportDialog";
 import { AlertBanner } from "@/components/ui/AlertBanner";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { ForbiddenView } from "@/components/ui/ForbiddenView";
 import { useToast } from "@/context/ToastContext";
 import { apiFetch } from "@/lib/api";
 import { useWorkspace } from "@/context/WorkspaceContext";
@@ -22,6 +24,7 @@ export default function CoaPage() {
   const { showToast } = useToast();
   const t = getDictionary(language);
   const isInternal = user?.originType === "InternalFirm";
+  const isSupervisor = isInternal && (user?.systemRole === "FirmOwner" || user?.systemRole === "FirmSupervisor");
 
   const [accounts, setAccounts] = useState<AccountDto[]>([]);
   const [accountTypes, setAccountTypes] = useState<AccountTypeDto[]>([]);
@@ -41,6 +44,11 @@ export default function CoaPage() {
   const [toolMode, setToolMode] = useState<"template" | "copy" | null>(null);
   const [excelImportOpen, setExcelImportOpen] = useState(false);
 
+  const loadTemplates = useCallback(async () => {
+    const list = await apiFetch<CoaTemplateSummaryDto[]>("/masters/coa-templates");
+    setTemplates(list);
+  }, []);
+
   const loadAccounts = useCallback(async () => {
     if (!activeCompanyId) return;
     try {
@@ -58,16 +66,9 @@ export default function CoaPage() {
     if (!activeCompanyId) return;
     let active = true;
     apiFetch<AccountDto[]>("/accounts", { companyId: activeCompanyId })
-      .then((list) => {
-        if (!active) return;
-        setAccounts(list);
-        setError("");
-        setLoadedCompanyId(activeCompanyId);
-      })
+      .then((list) => { if (active) { setAccounts(list); setError(""); setLoadedCompanyId(activeCompanyId); } })
       .catch((err) => active && setError(err instanceof Error ? err.message : "Error"));
-    return () => {
-      active = false;
-    };
+    return () => { active = false; };
   }, [activeCompanyId]);
 
   useEffect(() => {
@@ -77,20 +78,11 @@ export default function CoaPage() {
       .then((list) => active && setAccountTypes(list))
       .catch((err) => active && setError(err instanceof Error ? err.message : "Error"));
     if (isInternal) {
-      Promise.all([
-        apiFetch<SptAccountMappingDto[]>("/masters/spt-mappings"),
-        apiFetch<CoaTemplateSummaryDto[]>("/masters/coa-templates"),
-      ])
-        .then(([spts, tpls]) => {
-          if (!active) return;
-          setSptMappings(spts);
-          setTemplates(tpls);
-        })
+      Promise.all([apiFetch<SptAccountMappingDto[]>("/masters/spt-mappings"), apiFetch<CoaTemplateSummaryDto[]>("/masters/coa-templates")])
+        .then(([spts, tpls]) => { if (active) { setSptMappings(spts); setTemplates(tpls); } })
         .catch((err) => active && setError(err instanceof Error ? err.message : "Error"));
     }
-    return () => {
-      active = false;
-    };
+    return () => { active = false; };
   }, [user, isInternal]);
 
   const filtered = useMemo(() => {
@@ -104,6 +96,8 @@ export default function CoaPage() {
   }, [accounts, searchTerm, posFilter, fiscalFilter]);
 
   const loading = Boolean(activeCompanyId && loadedCompanyId !== activeCompanyId && !error);
+  const isClientInput = user?.originType === "ExternalClient" && activeCompany?.effectiveRole === "ClientInput";
+  if (isClientInput) return <ForbiddenView language={language} />;
 
   return (
     <WorkspaceShell>
@@ -138,7 +132,7 @@ export default function CoaPage() {
                 </button>
                 <button type="button" onClick={() => setToolMode("template")} className="inline-flex items-center gap-1.5 h-9 px-3 rounded-md border border-[#cbd5e1] bg-white hover:bg-[#f1f5f9] text-[#0f172a] text-xs font-medium">
                   <Layers className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>{t.coa.applyTemplate}</span>
+                  <span>{t.rev29.manageTemplatesBtn}</span>
                 </button>
                 <button type="button" onClick={() => setToolMode("copy")} className="inline-flex items-center gap-1.5 h-9 px-3 rounded-md border border-[#cbd5e1] bg-white hover:bg-[#f1f5f9] text-[#0f172a] text-xs font-medium">
                   <Copy className="w-3.5 h-3.5" aria-hidden="true" />
@@ -241,8 +235,20 @@ export default function CoaPage() {
               onClose={() => setFormOpen(false)}
               onSaved={loadAccounts}
             />
+            <CoaTemplateManagerDialog
+              open={toolMode === "template"}
+              companyId={activeCompanyId}
+              language={language}
+              templates={templates}
+              accountTypes={accountTypes}
+              companyAccounts={accounts}
+              isSupervisor={Boolean(isSupervisor)}
+              onClose={() => setToolMode(null)}
+              onApplied={loadAccounts}
+              onTemplatesChanged={loadTemplates}
+            />
             <CoaImportToolsDialog
-              mode={toolMode}
+              mode={toolMode === "copy" ? "copy" : null}
               companyId={activeCompanyId}
               language={language}
               templates={templates}

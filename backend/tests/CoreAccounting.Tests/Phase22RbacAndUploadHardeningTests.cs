@@ -97,15 +97,17 @@ public class Phase22RbacAndUploadHardeningTests(WebApplicationFactory<Program> f
             tempUserRes.EnsureSuccessStatusCode();
             tempUserId = (await tempUserRes.Content.ReadFromJsonAsync<UserSummaryDto>(JsonOptions))!.Id;
 
+            // Fase 29: Excel bulk import on an already-Posted Opening Balance remains restricted to InternalFirm,
+            // whereas ClientInput MAY flexibly update Opening Balance via UI/JSON while period is open.
             var obClient = await LoginAsync(tempEmail, "ClientOB#2026!");
-            var putRes = await SendCoAsync(obClient, HttpMethod.Put, "/api/opening-balances", tempCo.Id,
-                JsonContent.Create(new SaveOpeningBalanceRequest(
-                    [new(debitAcc.AccountId, 99_000_000m, 0m), new(creditAcc.AccountId, 0m, 99_000_000m)], false)));
-            Assert.Equal(HttpStatusCode.Forbidden, putRes.StatusCode);
-
             using var obFileForm = new MultipartFormDataContent();
             obFileForm.Add(new ByteArrayContent(Encoding.UTF8.GetBytes("PK\x03\x04")), "file", "ob.xlsx");
             Assert.Equal(HttpStatusCode.Forbidden, (await SendCoAsync(obClient, HttpMethod.Post, "/api/imports/opening-balances", tempCo.Id, obFileForm)).StatusCode);
+
+            var putRes = await SendCoAsync(obClient, HttpMethod.Put, "/api/opening-balances", tempCo.Id,
+                JsonContent.Create(new SaveOpeningBalanceRequest(
+                    [new(debitAcc.AccountId, 99_000_000m, 0m), new(creditAcc.AccountId, 0m, 99_000_000m)], false)));
+            Assert.Equal(HttpStatusCode.OK, putRes.StatusCode);
         }
         finally
         {

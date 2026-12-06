@@ -89,7 +89,7 @@ export const assetsReportsZhGuides: Record<"/fixed-assets" | "/inventory-closing
     controls: [
       { name: "科目与项目联动筛选", detail: "全面支持从科目表、十栏工作底稿、利润表、资产负债表及纳税调整表一键带参钻取。" },
       { name: "全部展开 / 全部折叠", detail: "一键控制所有科目明细卡片的展开状态，提升逐项复核效率。" },
-      { name: "导出总分类账 PDF / Excel", detail: "严格同步当前筛选条件（月份、科目、项目）生成可供税务稽查（SP2DK）提交的正式账册。" },
+      { name: "导出总分类账与按科目分页打印", detail: "PDF 总账默认按科目自动分页输出，也可点击单个科目卡片上的打印单科按钮直接预览。" },
     ],
     tips: [
       {

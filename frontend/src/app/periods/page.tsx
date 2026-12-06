@@ -6,6 +6,7 @@ import { Lock, Unlock } from "lucide-react";
 import { WorkspaceShell } from "@/components/WorkspaceShell";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { AlertBanner } from "@/components/ui/AlertBanner";
+import { ForbiddenView } from "@/components/ui/ForbiddenView";
 import { useToast } from "@/context/ToastContext";
 import { apiFetch } from "@/lib/api";
 import { formatIdr } from "@/lib/format";
@@ -14,9 +15,10 @@ import { getDictionary } from "@/i18n";
 import type { AnnualClosingStatusDto, FiscalPeriodDto } from "@/types/accounting";
 
 export default function PeriodsPage() {
-  const { user, activeCompanyId, fiscalYear, language, refreshCompanies } = useWorkspace();
+  const { user, activeCompany, activeCompanyId, fiscalYear, language, refreshCompanies } = useWorkspace();
   const { showToast } = useToast();
   const t = getDictionary(language);
+  const isClientInput = user?.originType === "ExternalClient" && activeCompany?.effectiveRole === "ClientInput";
 
   const [loaded, setLoaded] = useState<{ key: string; periods: FiscalPeriodDto[]; annual: AnnualClosingStatusDto } | null>(null);
   const [errorState, setErrorState] = useState<{ key: string; msg: string } | null>(null);
@@ -102,6 +104,8 @@ export default function PeriodsPage() {
       setClosingBusy(false);
     }
   };
+
+  if (isClientInput) return <ForbiddenView language={language} />;
 
   return (
     <WorkspaceShell>

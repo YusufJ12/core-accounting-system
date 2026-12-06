@@ -19,7 +19,7 @@ export const statementsTaxZhGuides: Record<"/income-statement" | "/balance-sheet
     ],
     controls: [
       { name: "标准视图与12个月矩阵标签", detail: "顶部导出工具栏会自动匹配当前所处标签页，导出对应的标准利润表或12个月矩阵。" },
-      { name: "项目辅助核算筛选", detail: "单独核算某地块或项目的专项利润表，并同步带入导出的PDF与Excel文件。" },
+      { name: "不含期初余额（本期发生额）与项目筛选", detail: "默认开启不含期初余额开关以仅统计所选期间发生额，并同步应用于PDF与Excel导出。" },
     ],
     tips: [
       {

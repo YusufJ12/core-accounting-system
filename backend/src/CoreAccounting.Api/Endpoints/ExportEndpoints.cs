@@ -31,6 +31,8 @@ public static class ExportEndpoints
             ReportPosition? position,
             FiscalCategory? fiscalCategory,
             bool? hideZero,
+            bool? includeNotes,
+            bool? excludeOpeningBalance,
             string? search,
             DateOnly? fromDate,
             DateOnly? toDate,
@@ -66,6 +68,8 @@ public static class ExportEndpoints
             var isPdf = format.Equals("pdf", StringComparison.OrdinalIgnoreCase);
             var isXlsx = format.Equals("xlsx", StringComparison.OrdinalIgnoreCase);
             if (!isPdf && !isXlsx) return Results.BadRequest(new { message = "Format export harus pdf atau xlsx." });
+            var showNotes = currentUser.OriginType != UserOriginType.ExternalClient && (includeNotes ?? true);
+            var excludeOb = excludeOpeningBalance ?? true;
 
             var company = await db.Companies.AsNoTracking().FirstAsync(c => c.Id == companyId, ct);
             var sysSetting = await db.SystemSettings.AsNoTracking()
@@ -82,15 +86,15 @@ public static class ExportEndpoints
             switch (normalizedReportType)
             {
                 case "income-statement":
-                    var pl = (snap != null && fm == 1 && tm == 12 && !projectId.HasValue)
+                    var pl = (excludeOb && snap != null && fm == 1 && tm == 12 && !projectId.HasValue)
                         ? snap.IncomeStatement
-                        : await FinancialStatementCalculator.BuildIncomeStatementAsync(db, y, fm, tm, projectId, ct);
+                        : await FinancialStatementCalculator.BuildIncomeStatementAsync(db, y, fm, tm, projectId, ct, excludeOb);
                     bytes = isPdf ? PdfExportService.GenerateIncomeStatementPdf(company, pl, langMode, sysSetting)
                                   : ExcelExportService.GenerateIncomeStatementXlsx(company, pl, langMode, sysSetting);
                     break;
 
                 case "income-statement-12m":
-                    var pl12 = await FinancialStatementCalculator.BuildIncomeStatement12MonthAsync(db, y, ct);
+                    var pl12 = await FinancialStatementCalculator.BuildIncomeStatement12MonthAsync(db, y, ct, excludeOb);
                     bytes = isPdf ? VoucherAndMatrixExportService.GenerateIncomeStatement12mPdf(company, pl12, langMode, sysSetting)
                                   : VoucherAndMatrixExportService.GenerateIncomeStatement12mXlsx(company, pl12, langMode, sysSetting);
                     break;
@@ -121,7 +125,7 @@ public static class ExportEndpoints
                     break;
 
                 case "general-ledger":
-                    var gl = await FinancialReportEngine.BuildGeneralLedgerAsync(db, y, fm, tm, accountId, projectId, ct);
+                    var gl = await FinancialReportEngine.BuildGeneralLedgerAsync(db, y, fm, tm, accountId, projectId, ct, showNotes);
                     bytes = isPdf ? LedgerExportService.GenerateGeneralLedgerPdf(company, gl, langMode, sysSetting)
                                   : LedgerExportService.GenerateGeneralLedgerXlsx(company, gl, langMode, sysSetting);
                     break;
@@ -141,8 +145,8 @@ public static class ExportEndpoints
                     }
                     var jEntities = await jq.OrderBy(j => j.EntryDate).ThenBy(j => j.JournalNumber).ToListAsync(ct);
                     var jItems = jEntities.Select(JournalAccountingService.ToDto).ToList();
-                    bytes = isPdf ? VoucherAndMatrixExportService.GenerateJournalListPdf(company, jItems, y, month, langMode, sysSetting)
-                                  : LedgerExportService.GenerateJournalListXlsx(company, jItems, y, month, langMode, sysSetting);
+                    bytes = isPdf ? VoucherAndMatrixExportService.GenerateJournalListPdf(company, jItems, y, month, langMode, sysSetting, showNotes)
+                                  : LedgerExportService.GenerateJournalListXlsx(company, jItems, y, month, langMode, sysSetting, showNotes);
                     break;
 
                 case "journal-voucher":
@@ -153,7 +157,7 @@ public static class ExportEndpoints
                         .Include(j => j.Lines).ThenInclude(l => l.Project)
                         .FirstOrDefaultAsync(j => j.Id == journalId.Value, ct);
                     if (jv is null) return Results.NotFound();
-                    bytes = VoucherAndMatrixExportService.GenerateJournalVoucherPdf(company, JournalAccountingService.ToDto(jv), langMode, sysSetting);
+                    bytes = VoucherAndMatrixExportService.GenerateJournalVoucherPdf(company, JournalAccountingService.ToDto(jv), langMode, sysSetting, showNotes);
                     break;
 
                 case "coa":

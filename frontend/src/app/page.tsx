@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { WorkspaceShell } from "@/components/WorkspaceShell";
 import { AddCompanyDialog } from "@/components/AddCompanyDialog";
 import { EditCompanyDialog } from "@/components/EditCompanyDialog";
@@ -27,10 +28,18 @@ export default function WorkspaceHomePage() {
   } = useWorkspace();
   const t = getDictionary(language);
 
+  const router = useRouter();
   const isSupervisor =
     user?.originType === "InternalFirm" &&
     (user.systemRole === "FirmOwner" || user.systemRole === "FirmSupervisor");
   const isExternalClient = user?.originType === "ExternalClient";
+  const isClientInput = isExternalClient && activeCompany?.effectiveRole === "ClientInput";
+
+  useEffect(() => {
+    if (isClientInput) {
+      router.replace("/journals");
+    }
+  }, [isClientInput, router]);
 
   const [overviewTab, setOverviewTab] = useState<"companies" | "monitor">("companies");
   const [showInactive, setShowInactive] = useState(false);

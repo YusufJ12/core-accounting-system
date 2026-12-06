@@ -55,9 +55,6 @@ export function ModalShell({
     <dialog
       ref={dialogRef}
       onClose={onClose}
-      onClick={(e) => {
-        if (e.target === dialogRef.current) onClose();
-      }}
       aria-labelledby={titleId}
       className={`m-auto w-[calc(100vw-1.5rem)] ${SIZE_CLASS[size]} max-h-[90vh] rounded-md border border-[#cbd5e1] bg-white p-0 shadow-lg flex flex-col text-left`}
     >

@@ -106,7 +106,7 @@ export const coreMastersZhGuides: Record<"/" | "/tax-masters" | "/coa" | "/proje
       clientViewer: "可查阅本企业科目表并导出PDF/Excel。",
     },
     steps: [
-      { title: "初始化新企业科目表", detail: "可使用套用行业模板（服务/贸易/制造/地产）、从其他企业复制或Excel批量导入快速建账。", audience: "internal" },
+      { title: "管理与套用科目模板", detail: "点击管理科目模板可预览、编辑模板科目行、新建或复制模板，并将其套用至当前企业。", audience: "internal" },
       { title: "开立明细科目", detail: "点击新增科目，建立细分银行账户、专用费用或成本核算科目，并设定对应税务调整属性。", audience: "internal" },
       { title: "检索并钻取至总分类账", detail: "按报表归属（资产负债表/利润表）或税务属性筛选，点击任意末级科目代码即可直达该科目总账。" },
     ],

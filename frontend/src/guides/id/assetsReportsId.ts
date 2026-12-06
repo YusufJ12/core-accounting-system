@@ -89,7 +89,7 @@ export const assetsReportsIdGuides: Record<"/fixed-assets" | "/inventory-closing
     controls: [
       { name: "Filter Akun & Proyek", detail: "Mendukung tautan URL drill-down otomatis dari CoA, Neraca Lajur, Laba Rugi, Neraca, dan Rekonsiliasi Pajak." },
       { name: "Buka Semua / Tutup Semua", detail: "Membuka atau melipat seluruh kartu akun secara instan untuk memudahkan review." },
-      { name: "Export PDF / Excel Buku Besar", detail: "Mencetak Buku Besar resmi sesuai filter aktif (bulan, akun, proyek) untuk arsip atau SP2DK." },
+      { name: "Export PDF / Excel & Cetak Akun Terpisah", detail: "PDF Buku Besar otomatis memisahkan halaman per akun; klik Cetak Akun di kartu akun untuk mencetak satu akun tertentu." },
     ],
     tips: [
       {

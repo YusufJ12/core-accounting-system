@@ -6,6 +6,7 @@ import { DocumentPreviewModal } from "@/components/reports/DocumentPreviewModal"
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { AlertBanner } from "@/components/ui/AlertBanner";
 import { ModalShell } from "@/components/ui/ModalShell";
+import { ToggleSwitch } from "@/components/ui/ToggleSwitch";
 import { useToast } from "@/context/ToastContext";
 import { apiFetch } from "@/lib/api";
 import { formatIdr } from "@/lib/format";
@@ -40,6 +41,7 @@ export function JournalDetailDialog({ journal, companyId, language, isInternal, 
   const [error, setError] = useState("");
   const [confirmMode, setConfirmMode] = useState<"delete" | "reject" | null>(null);
   const [voucherOpen, setVoucherOpen] = useState(false);
+  const [includeNotes, setIncludeNotes] = useState(true);
 
   if (!journal) return null;
 
@@ -88,14 +90,24 @@ export function JournalDetailDialog({ journal, companyId, language, isInternal, 
           </span>
         }
         headerActions={
-          <button
-            type="button"
-            onClick={() => setVoucherOpen(true)}
-            className="inline-flex items-center gap-1 h-7 px-2.5 rounded border border-[#1e3a8a] text-[#1e3a8a] bg-white hover:bg-[#eff6ff] text-[11px] font-semibold"
-          >
-            <Printer className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>{t.doc.printVoucherBtn}</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            {isInternal && (
+              <ToggleSwitch
+                compact
+                checked={includeNotes}
+                onChange={setIncludeNotes}
+                label={t.rev29.includeNotesLabel}
+              />
+            )}
+            <button
+              type="button"
+              onClick={() => setVoucherOpen(true)}
+              className="inline-flex items-center gap-1 h-7 px-2.5 rounded border border-[#1e3a8a] text-[#1e3a8a] bg-white hover:bg-[#eff6ff] text-[11px] font-semibold"
+            >
+              <Printer className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>{t.doc.printVoucherBtn}</span>
+            </button>
+          </div>
         }
       >
         <div className="space-y-3">
@@ -108,7 +120,7 @@ export function JournalDetailDialog({ journal, companyId, language, isInternal, 
           </div>
 
           {isSystemGenerated && <AlertBanner tone="info">{t.ux.systemJournalLocked}</AlertBanner>}
-          {journal.reviewNote && <AlertBanner tone="warning">{journal.reviewNote}</AlertBanner>}
+          {isInternal && journal.reviewNote && <AlertBanner tone="warning">{journal.reviewNote}</AlertBanner>}
           {error && <AlertBanner tone="error">{error}</AlertBanner>}
 
           <div className="table-wrapper">
@@ -118,9 +130,9 @@ export function JournalDetailDialog({ journal, companyId, language, isInternal, 
                   <th scope="col">{t.coa.code}</th>
                   <th scope="col">{t.journals.lineAccount}</th>
                   <th scope="col">{t.journals.lineProject}</th>
-                  <th scope="col">{t.journals.lineDesc}</th>
-                  <th scope="col" className="text-right">{t.journals.debit}</th>
-                  <th scope="col" className="text-right">{t.journals.credit}</th>
+                  {isInternal && <th scope="col">{t.journals.lineDesc}</th>}
+                  <th scope="col" className="text-right whitespace-nowrap">{t.journals.debit}</th>
+                  <th scope="col" className="text-right whitespace-nowrap">{t.journals.credit}</th>
                 </tr>
               </thead>
               <tbody>
@@ -129,22 +141,24 @@ export function JournalDetailDialog({ journal, companyId, language, isInternal, 
                     <td className="font-mono-num font-semibold text-[#1e3a8a]">{l.accountCode}</td>
                     <td>{language === "zh" ? l.accountNameZh : l.accountNameId}</td>
                     <td className="font-mono-num text-[#475569]">{l.projectCode ?? "-"}</td>
-                    <td>
-                      <div>{l.description}</div>
-                      {l.fiscalOverrideCategory && (
-                        <span className="inline-block mt-0.5 px-1.5 py-0.2 rounded text-[10px] font-medium bg-amber-50 text-amber-900 border border-amber-200">
-                          {t.coa.fiscalLabels[l.fiscalOverrideCategory]}
-                        </span>
-                      )}
-                    </td>
-                    <td className="text-right font-mono-num">{l.debit > 0 ? formatIdr(l.debit) : "-"}</td>
-                    <td className="text-right font-mono-num">{l.credit > 0 ? formatIdr(l.credit) : "-"}</td>
+                    {isInternal && (
+                      <td>
+                        <div>{l.description}</div>
+                        {l.fiscalOverrideCategory && (
+                          <span className="inline-block mt-0.5 px-1.5 py-0.2 rounded text-[10px] font-medium bg-amber-50 text-amber-900 border border-amber-200">
+                            {t.coa.fiscalLabels[l.fiscalOverrideCategory]}
+                          </span>
+                        )}
+                      </td>
+                    )}
+                    <td className="text-right font-mono-num whitespace-nowrap">{l.debit > 0 ? formatIdr(l.debit) : "-"}</td>
+                    <td className="text-right font-mono-num whitespace-nowrap">{l.credit > 0 ? formatIdr(l.credit) : "-"}</td>
                   </tr>
                 ))}
                 <tr className="bg-[#f1f5f9] font-semibold">
-                  <td colSpan={4}>{t.openingBalances.totalDebit} / {t.openingBalances.totalCredit}</td>
-                  <td className="text-right font-mono-num">{formatIdr(journal.totalDebit)}</td>
-                  <td className="text-right font-mono-num">{formatIdr(journal.totalCredit)}</td>
+                  <td colSpan={isInternal ? 4 : 3}>{t.openingBalances.totalDebit} / {t.openingBalances.totalCredit}</td>
+                  <td className="text-right font-mono-num whitespace-nowrap">{formatIdr(journal.totalDebit)}</td>
+                  <td className="text-right font-mono-num whitespace-nowrap">{formatIdr(journal.totalCredit)}</td>
                 </tr>
               </tbody>
             </table>
@@ -219,7 +233,7 @@ export function JournalDetailDialog({ journal, companyId, language, isInternal, 
       <DocumentPreviewModal
         open={voucherOpen}
         companyId={companyId}
-        pdfPath={`/exports/journal-voucher/pdf?journalId=${journal.id}&year=${journal.year}&lang=${language}`}
+        pdfPath={`/exports/journal-voucher/pdf?journalId=${journal.id}&year=${journal.year}&lang=${language}&includeNotes=${isInternal ? includeNotes : false}`}
         fileName={`${journal.journalNumber}.pdf`}
         title={`${t.doc.printVoucherBtn} - ${journal.journalNumber}`}
         language={language}

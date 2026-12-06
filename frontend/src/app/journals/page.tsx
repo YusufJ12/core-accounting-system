@@ -134,6 +134,7 @@ export default function JournalsPage() {
                 status={statusFilter !== "ALL" ? statusFilter : undefined}
                 sourceType={sourceFilter !== "ALL" ? sourceFilter : undefined}
                 search={appliedSearch.trim() || undefined}
+                showNotesToggle={Boolean(isInternal)}
                 language={language}
               />
             )}

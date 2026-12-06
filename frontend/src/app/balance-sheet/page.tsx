@@ -5,6 +5,7 @@ import Link from "next/link";
 import { WorkspaceShell } from "@/components/WorkspaceShell";
 import { ReportExportToolbar } from "@/components/reports/ReportExportToolbar";
 import { AlertBanner } from "@/components/ui/AlertBanner";
+import { ForbiddenView } from "@/components/ui/ForbiddenView";
 import { apiFetch } from "@/lib/api";
 import { formatIdr } from "@/lib/format";
 import { useWorkspace } from "@/context/WorkspaceContext";
@@ -12,8 +13,9 @@ import { getDictionary } from "@/i18n";
 import type { BalanceSheetReportDto, ReportAccountLineDto } from "@/types/accounting";
 
 export default function BalanceSheetPage() {
-  const { activeCompany, activeCompanyId, fiscalYear, language } = useWorkspace();
+  const { user, activeCompany, activeCompanyId, fiscalYear, language } = useWorkspace();
   const t = getDictionary(language);
+  const isClientInput = user?.originType === "ExternalClient" && activeCompany?.effectiveRole === "ClientInput";
 
   const [asOfMonth, setAsOfMonth] = useState(12);
   const [loaded, setLoaded] = useState<{ key: string; data: BalanceSheetReportDto } | null>(null);
@@ -67,6 +69,8 @@ export default function BalanceSheetPage() {
       </tr>
     </>
   );
+
+  if (isClientInput) return <ForbiddenView language={language} />;
 
   return (
     <WorkspaceShell>

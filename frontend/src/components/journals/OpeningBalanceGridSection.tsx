@@ -167,8 +167,8 @@ export function OpeningBalanceGridSection({
                 <th scope="col">{t.coa.code}</th>
                 <th scope="col">{t.coa.nameId}</th>
                 <th scope="col">{t.coa.normalBalance}</th>
-                <th scope="col" className="text-right">{t.journals.debit}</th>
-                <th scope="col" className="text-right">{t.journals.credit}</th>
+                <th scope="col" className="min-w-[156px] w-44 text-right whitespace-nowrap">{t.journals.debit}</th>
+                <th scope="col" className="min-w-[156px] w-44 text-right whitespace-nowrap">{t.journals.credit}</th>
               </tr>
             </thead>
             <tbody>
@@ -186,27 +186,27 @@ export function OpeningBalanceGridSection({
                     <td className={rowHasDebit || rowHasCredit ? "font-medium text-[#0f172a]" : "text-[#475569]"}>
                       {r.normalBalance === "Debit" ? t.coa.debit : t.coa.credit}
                     </td>
-                    <td className="text-right">
+                    <td className="min-w-[156px] w-44 text-right whitespace-nowrap">
                       {canEdit ? (
                         <AmountInput
                           name={`debit-${r.accountCode}`}
                           ariaLabel={`${r.accountCode} Debit`}
                           value={rowEdit.debit}
                           onChange={(val) => onChangeEdit(r.accountId, "debit", val)}
-                          className="w-36 h-8 px-2 text-right font-mono-num border border-[#cbd5e1] rounded bg-white"
+                          className="w-full min-w-[140px] h-8 px-2.5 text-right font-mono-num border border-[#cbd5e1] rounded bg-white focus:border-[#1e3a8a] focus:ring-1 focus:ring-[#1e3a8a]"
                         />
                       ) : (
                         <span className="font-mono-num">{r.debit > 0 ? formatIdr(r.debit) : "-"}</span>
                       )}
                     </td>
-                    <td className="text-right">
+                    <td className="min-w-[156px] w-44 text-right whitespace-nowrap">
                       {canEdit ? (
                         <AmountInput
                           name={`credit-${r.accountCode}`}
                           ariaLabel={`${r.accountCode} Credit`}
                           value={rowEdit.credit}
                           onChange={(val) => onChangeEdit(r.accountId, "credit", val)}
-                          className="w-36 h-8 px-2 text-right font-mono-num border border-[#cbd5e1] rounded bg-white"
+                          className="w-full min-w-[140px] h-8 px-2.5 text-right font-mono-num border border-[#cbd5e1] rounded bg-white focus:border-[#1e3a8a] focus:ring-1 focus:ring-[#1e3a8a]"
                         />
                       ) : (
                         <span className="font-mono-num">{r.credit > 0 ? formatIdr(r.credit) : "-"}</span>

@@ -6,6 +6,7 @@ import { WorkspaceShell } from "@/components/WorkspaceShell";
 import { ProjectFormDialog } from "@/components/projects/ProjectFormDialog";
 import { AlertBanner } from "@/components/ui/AlertBanner";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { ForbiddenView } from "@/components/ui/ForbiddenView";
 import { useToast } from "@/context/ToastContext";
 import { apiFetch } from "@/lib/api";
 import { useWorkspace } from "@/context/WorkspaceContext";
@@ -13,10 +14,11 @@ import { getDictionary } from "@/i18n";
 import type { CompanyProjectDto } from "@/types/accounting";
 
 export default function ProjectsPage() {
-  const { user, activeCompanyId, language } = useWorkspace();
+  const { user, activeCompany, activeCompanyId, language } = useWorkspace();
   const { showToast } = useToast();
   const t = getDictionary(language);
   const isInternal = user?.originType === "InternalFirm";
+  const isClientInput = user?.originType === "ExternalClient" && activeCompany?.effectiveRole === "ClientInput";
 
   const [projects, setProjects] = useState<CompanyProjectDto[]>([]);
   const [loadedCompanyId, setLoadedCompanyId] = useState<string | null>(null);
@@ -69,6 +71,7 @@ export default function ProjectsPage() {
   }, [projects, searchTerm]);
 
   const loading = Boolean(activeCompanyId && loadedCompanyId !== activeCompanyId && !error);
+  if (isClientInput) return <ForbiddenView language={language} />;
 
   return (
     <WorkspaceShell>

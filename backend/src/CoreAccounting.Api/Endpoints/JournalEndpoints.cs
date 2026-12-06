@@ -23,6 +23,7 @@ public static class JournalEndpoints
             string? search,
             int? page,
             int? pageSize,
+            ICurrentUserService currentUser,
             CoreAccountingDbContext db,
             CancellationToken ct) =>
         {
@@ -60,28 +61,29 @@ public static class JournalEndpoints
                 .Take(safePageSize)
                 .ToListAsync(ct);
 
+            var isExternal = currentUser.OriginType == UserOriginType.ExternalClient;
             var posted = allPeriodMeta.Where(x => x.Status == JournalStatus.Posted).ToList();
             return Results.Ok(new JournalListSummaryDto(
-                items.Select(JournalAccountingService.ToDto).ToList(),
-                allPeriodMeta.Count,
-                posted.Count,
+                items.Select(x => isExternal ? JournalAccountingService.StripLineNotes(JournalAccountingService.ToDto(x)) : JournalAccountingService.ToDto(x)).ToList(),
+                allPeriodMeta.Count, posted.Count,
                 allPeriodMeta.Count(x => x.Status == JournalStatus.PendingReview),
                 allPeriodMeta.Count(x => x.Status == JournalStatus.Draft),
-                posted.Sum(x => x.TotalDebit),
-                posted.Sum(x => x.TotalCredit),
-                filteredCount,
-                safePage,
-                safePageSize));
+                posted.Sum(x => x.TotalDebit), posted.Sum(x => x.TotalCredit),
+                filteredCount, safePage, safePageSize));
         });
 
-        group.MapGet("/{id:guid}", async (Guid id, CoreAccountingDbContext db, CancellationToken ct) =>
+        group.MapGet("/{id:guid}", async (Guid id, ICurrentUserService currentUser, CoreAccountingDbContext db, CancellationToken ct) =>
         {
             var item = await db.JournalEntries
                 .Include(j => j.Lines).ThenInclude(l => l.Account)
                 .Include(j => j.Lines).ThenInclude(l => l.Project)
                 .FirstOrDefaultAsync(j => j.Id == id, ct);
 
-            return item is null ? Results.NotFound() : Results.Ok(JournalAccountingService.ToDto(item));
+            if (item is null) return Results.NotFound();
+            var dto = JournalAccountingService.ToDto(item);
+            return Results.Ok(currentUser.OriginType == UserOriginType.ExternalClient
+                ? JournalAccountingService.StripLineNotes(dto)
+                : dto);
         });
 
         group.MapPost("/", async (

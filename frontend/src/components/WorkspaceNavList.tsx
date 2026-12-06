@@ -47,19 +47,20 @@ export function WorkspaceNavList({
 }: Props) {
   const t = getDictionary(language);
   const isViewer = activeCompany?.effectiveRole === "ClientViewer";
+  const isClientInput = isExternalClient && activeCompany?.effectiveRole === "ClientInput";
   const pendingCount = activeCompany?.pendingReviewCount ?? 0;
 
   const navSections = [
     {
       title: t.navGroups.overview,
-      items: [{ href: "/", label: t.navLabels.workspace, icon: Building2, visible: true }],
+      items: [{ href: "/", label: t.navLabels.workspace, icon: Building2, visible: !isClientInput }],
     },
     {
       title: t.navGroups.masters,
       items: [
         { href: "/tax-masters", label: t.navLabels.taxMasters, icon: Landmark, visible: !isExternalClient },
-        { href: "/coa", label: t.navLabels.coa, icon: FolderTree, visible: true },
-        { href: "/projects", label: t.navLabels.projects, icon: Layers, visible: true },
+        { href: "/coa", label: t.navLabels.coa, icon: FolderTree, visible: !isClientInput },
+        { href: "/projects", label: t.navLabels.projects, icon: Layers, visible: !isClientInput },
         { href: "/opening-balances", label: t.navLabels.openingBalances, icon: ListOrdered, visible: true },
       ],
     },
@@ -67,8 +68,8 @@ export function WorkspaceNavList({
       title: t.navGroups.input,
       items: [
         { href: "/journals", label: t.navLabels.journals, icon: BookText, visible: true },
-        { href: "/worksheets", label: t.navLabels.worksheets, icon: FileSpreadsheet, visible: !isExternalClient || !isViewer },
-        { href: "/imports", label: t.navLabels.imports, icon: UploadCloud, visible: !isViewer },
+        { href: "/worksheets", label: t.navLabels.worksheets, icon: FileSpreadsheet, visible: !isExternalClient },
+        { href: "/imports", label: t.navLabels.imports, icon: UploadCloud, visible: !isExternalClient },
       ],
     },
     {
@@ -81,17 +82,17 @@ export function WorkspaceNavList({
     {
       title: t.navGroups.reports,
       items: [
-        { href: "/general-ledger", label: t.navLabels.generalLedger, icon: BookOpenCheck, visible: true },
-        { href: "/worksheet-10", label: t.navLabels.worksheet10, icon: Table2, visible: true },
-        { href: "/income-statement", label: t.navLabels.incomeStatement, icon: BarChart3, visible: true },
-        { href: "/balance-sheet", label: t.navLabels.balanceSheet, icon: Scale, visible: true },
+        { href: "/general-ledger", label: t.navLabels.generalLedger, icon: BookOpenCheck, visible: !isClientInput },
+        { href: "/worksheet-10", label: t.navLabels.worksheet10, icon: Table2, visible: !isClientInput },
+        { href: "/income-statement", label: t.navLabels.incomeStatement, icon: BarChart3, visible: !isClientInput },
+        { href: "/balance-sheet", label: t.navLabels.balanceSheet, icon: Scale, visible: !isClientInput },
       ],
     },
     {
       title: t.navGroups.taxAssets,
       items: [
         { href: "/tax-worksheets", label: t.navLabels.taxWorksheets, icon: Calculator, visible: !isExternalClient || isViewer },
-        { href: "/periods", label: t.navLabels.periods, icon: CalendarClock, visible: true },
+        { href: "/periods", label: t.navLabels.periods, icon: CalendarClock, visible: !isClientInput },
       ],
     },
     {

@@ -106,7 +106,7 @@ export const coreMastersIdGuides: Record<"/" | "/tax-masters" | "/coa" | "/proje
       clientViewer: "Dapat melihat daftar akun perusahaan dan mengekspor PDF/Excel.",
     },
     steps: [
-      { title: "Inisialisasi CoA PT Baru", detail: "Gunakan Terapkan Template Industri (Jasa/Dagang/Manufaktur/Properti), Salin dari PT Lain, atau Impor Excel CoA.", audience: "internal" },
+      { title: "Kelola & Terapkan Template CoA", detail: "Klik Kelola Template CoA untuk memilih template industri, menyesuaikan isi akun template, membuat template baru, atau menerapkan ke PT aktif.", audience: "internal" },
       { title: "Buka Akun Baru (Open Akun)", detail: "Klik Buka Akun Baru untuk menambah sub-rekening bank, biaya spesifik, atau akun HPP lengkap dengan sifat fiskalnya.", audience: "internal" },
       { title: "Cari & Telusuri ke Buku Besar", detail: "Saring berdasarkan posisi (Neraca/Laba Rugi) atau sifat fiskal, lalu klik kode akun untuk langsung membuka Buku Besar akun tersebut." },
     ],

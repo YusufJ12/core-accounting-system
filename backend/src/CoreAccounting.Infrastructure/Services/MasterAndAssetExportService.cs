@@ -121,7 +121,12 @@ public static class MasterAndAssetExportService
                     t.Header(h =>
                     {
                         string[] hdrs = [Label("Kode", "代码", lang), Label("Nama Akun", "会计科目", lang), Label("Debit", "借方", lang), Label("Kredit", "贷方", lang)];
-                        foreach (var lbl in hdrs) h.Cell().Background("#F1F5F9").BorderBottom(0.75f).BorderColor("#CBD5E1").Padding(3).Text(lbl).SemiBold();
+                        for (var hi = 0; hi < hdrs.Length; hi++)
+                        {
+                            var hc = h.Cell().Background("#F1F5F9").BorderBottom(0.75f).BorderColor("#CBD5E1").Padding(3);
+                            if (hi >= 2) hc.AlignRight().Text(hdrs[hi]).SemiBold();
+                            else hc.Text(hdrs[hi]).SemiBold();
+                        }
                     });
 
                     foreach (var row in r.Rows.Where(x => x.Debit != 0m || x.Credit != 0m))

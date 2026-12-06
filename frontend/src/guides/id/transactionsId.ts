@@ -9,7 +9,7 @@ export const transactionsIdGuides: Record<"/opening-balances" | "/worksheets" | 
     roleNotes: {
       supervisor: "Dapat menyimpan draft, memposting, mengubah, dan mengimpor Excel saldo awal.",
       staff: "Dapat menyusun draft, impor Excel, dan memposting saldo awal pada PT yang ditugaskan.",
-      clientInput: "Dapat menginput draft saldo awal; setelah berstatus Posted hanya konsultan internal yang dapat mengubahnya.",
+      clientInput: "Dapat mengisi draft maupun memperbarui saldo awal secara fleksibel kapan saja selama periode tahun buku masih terbuka.",
       clientViewer: "Mode baca saja saldo awal dan pratinjau rollover.",
     },
     steps: [
@@ -78,7 +78,7 @@ export const transactionsIdGuides: Record<"/opening-balances" | "/worksheets" | 
     roleNotes: {
       supervisor: "Akses penuh: buat, edit, hapus, Approve/Reject review klien, Reverse jurnal Posted, dan atur Override Fiskal per baris.",
       staff: "Akses penuh operasional jurnal pada PT yang ditugaskan termasuk review dan Reverse.",
-      clientInput: "Dapat membuat draft/submit jurnal (tanpa Override Fiskal) dan menghapus draft/rejected miliknya sendiri.",
+      clientInput: "Dapat membuat draft/submit jurnal (tanpa kolom catatan internal/Override Fiskal) dan menghapus draft/rejected miliknya sendiri.",
       clientViewer: "Mode baca saja daftar jurnal, detail, dan cetak Bukti Jurnal PDF.",
     },
     steps: [
@@ -90,7 +90,7 @@ export const transactionsIdGuides: Record<"/opening-balances" | "/worksheets" | 
       { name: "Simpan Draft di Modal Jurnal", detail: "Menyimpan draft tanpa memposting ke laporan keuangan.", shortcut: "Ctrl + S" },
       { name: "Posting Jurnal di Modal Jurnal", detail: "Memvalidasi keseimbangan Debit = Kredit lalu memposting/mengirim review.", shortcut: "Ctrl + Enter" },
       { name: "Tambah Baris / Auto-Balance", detail: "Tambah baris jurnal baru atau isi otomatis nominal penyeimbang pada baris terakhir.", shortcut: "Alt+N / Alt+B" },
-      { name: "Override Fiskal per Baris", detail: "Khusus internal KKP untuk menimpa sifat koreksi fiskal akun tertentu pada satu baris transaksi spesifik.", audience: "internal" },
+      { name: "Override Fiskal & Tampilkan Catatan", detail: "Khusus internal KKP: atur sifat koreksi fiskal per baris dan pilih tampil/tidaknya catatan uraian baris saat cetak PDF/Excel.", audience: "internal" },
     ],
     tips: [
       {

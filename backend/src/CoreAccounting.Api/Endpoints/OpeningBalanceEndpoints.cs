@@ -90,9 +90,6 @@ public static class OpeningBalanceEndpoints
                 .Include(j => j.Lines)
                 .FirstOrDefaultAsync(j => j.SourceType == JournalSourceType.OpeningBalance && j.Status != JournalStatus.Rejected, ct);
 
-            if (entry is { Status: JournalStatus.Posted } && currentUser.OriginType == UserOriginType.ExternalClient)
-                return Results.Forbid();
-
             var isNew = entry is null;
             var entryId = entry?.Id ?? Guid.NewGuid();
             var (err, lines, totalDebit, totalCredit) = await JournalAccountingService.BuildValidatedLinesAsync(

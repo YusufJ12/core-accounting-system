@@ -13,7 +13,7 @@ public static class VoucherAndMatrixExportService
     private static string SafeText(string? val) => ExcelExportService.SafeText(val);
 
     public static byte[] GenerateJournalListPdf(
-        Company co, IReadOnlyList<JournalEntryDto> items, int year, int? month, string lang, SystemSetting? setting = null)
+        Company co, IReadOnlyList<JournalEntryDto> items, int year, int? month, string lang, SystemSetting? setting = null, bool includeNotes = true)
     {
         var cfg = setting ?? new SystemSetting();
         var periodTag = month.HasValue ? $"{month.Value:D2}/{year}" : $"{year}";
@@ -31,7 +31,7 @@ public static class VoucherAndMatrixExportService
                 {
                     cols.ConstantColumn(72); cols.ConstantColumn(54); cols.ConstantColumn(62);
                     cols.ConstantColumn(48); cols.RelativeColumn(1.2f); cols.ConstantColumn(46);
-                    cols.RelativeColumn(1.4f); cols.ConstantColumn(78); cols.ConstantColumn(78);
+                    cols.RelativeColumn(1.4f); cols.ConstantColumn(86); cols.ConstantColumn(86);
                 });
 
                 t.Header(h =>
@@ -43,8 +43,12 @@ public static class VoucherAndMatrixExportService
                         Label("Akun", "会计科目", lang), Label("Proyek", "项目", lang),
                         Label("Uraian", "摘要", lang), Label("Debit", "借方", lang), Label("Kredit", "贷方", lang)
                     ];
-                    foreach (var lbl in hdrs)
-                        h.Cell().Background("#F1F5F9").BorderBottom(0.75f).BorderColor("#CBD5E1").Padding(3).Text(lbl).SemiBold();
+                    for (var hi = 0; hi < hdrs.Length; hi++)
+                    {
+                        var hc = h.Cell().Background("#F1F5F9").BorderBottom(0.75f).BorderColor("#CBD5E1").Padding(3);
+                        if (hi >= 7) hc.AlignRight().Text(hdrs[hi]).SemiBold();
+                        else hc.Text(hdrs[hi]).SemiBold();
+                    }
                 });
 
                 decimal totD = 0m, totC = 0m;
@@ -60,7 +64,7 @@ public static class VoucherAndMatrixExportService
                         t.Cell().BorderBottom(0.5f).BorderColor("#E2E8F0").Padding(2).Text(ExportLocalizationHelper.JournalStatusLabel(j.Status, lang));
                         t.Cell().BorderBottom(0.5f).BorderColor("#E2E8F0").Padding(2).Text($"{l.AccountCode} - {Label(l.AccountNameId, l.AccountNameZh, lang)}");
                         t.Cell().BorderBottom(0.5f).BorderColor("#E2E8F0").Padding(2).Text(l.ProjectCode ?? "-");
-                        t.Cell().BorderBottom(0.5f).BorderColor("#E2E8F0").Padding(2).Text(string.IsNullOrWhiteSpace(l.Description) ? j.Description : l.Description);
+                        t.Cell().BorderBottom(0.5f).BorderColor("#E2E8F0").Padding(2).Text(!includeNotes || string.IsNullOrWhiteSpace(l.Description) ? j.Description : l.Description);
                         t.Cell().BorderBottom(0.5f).BorderColor("#E2E8F0").Element(c => PdfExportService.CellAmt(c, l.Debit));
                         t.Cell().BorderBottom(0.5f).BorderColor("#E2E8F0").Element(c => PdfExportService.CellAmt(c, l.Credit));
                     }
@@ -74,7 +78,7 @@ public static class VoucherAndMatrixExportService
         })).GeneratePdf();
     }
 
-    public static byte[] GenerateJournalVoucherPdf(Company co, JournalEntryDto j, string lang, SystemSetting? setting = null)
+    public static byte[] GenerateJournalVoucherPdf(Company co, JournalEntryDto j, string lang, SystemSetting? setting = null, bool includeNotes = true)
     {
         var cfg = setting ?? new SystemSetting();
         var title = Label($"Bukti Jurnal Umum ({j.JournalNumber})", $"记账凭证单 ({j.JournalNumber})", lang);
@@ -106,20 +110,22 @@ public static class VoucherAndMatrixExportService
                 {
                     t.ColumnsDefinition(cols =>
                     {
-                        cols.ConstantColumn(60); cols.RelativeColumn(1.4f); cols.ConstantColumn(52);
-                        cols.RelativeColumn(1.4f); cols.ConstantColumn(88); cols.ConstantColumn(88);
+                        cols.ConstantColumn(60); cols.RelativeColumn(includeNotes ? 1.4f : 2.8f); cols.ConstantColumn(52);
+                        if (includeNotes) cols.RelativeColumn(1.4f);
+                        cols.ConstantColumn(90); cols.ConstantColumn(90);
                     });
 
                     t.Header(h =>
                     {
-                        string[] hdrs =
-                        [
-                            Label("Kode", "科目代码", lang), Label("Nama Akun", "会计科目", lang),
-                            Label("Proyek", "项目", lang), Label("Uraian Baris", "分录摘要", lang),
-                            Label("Debit", "借方", lang), Label("Kredit", "贷方", lang)
-                        ];
-                        foreach (var lbl in hdrs)
-                            h.Cell().Background("#F1F5F9").BorderBottom(0.75f).BorderColor("#CBD5E1").Padding(4).Text(lbl).SemiBold();
+                        var hdrs = new List<string> { Label("Kode", "科目代码", lang), Label("Nama Akun", "会计科目", lang), Label("Proyek", "项目", lang) };
+                        if (includeNotes) hdrs.Add(Label("Uraian Baris", "分录摘要", lang));
+                        hdrs.Add(Label("Debit", "借方", lang)); hdrs.Add(Label("Kredit", "贷方", lang));
+                        for (var i = 0; i < hdrs.Count; i++)
+                        {
+                            var cell = h.Cell().Background("#F1F5F9").BorderBottom(0.75f).BorderColor("#CBD5E1").Padding(4);
+                            if (i >= hdrs.Count - 2) cell.AlignRight().Text(hdrs[i]).SemiBold();
+                            else cell.Text(hdrs[i]).SemiBold();
+                        }
                     });
 
                     foreach (var l in j.Lines)
@@ -127,23 +133,23 @@ public static class VoucherAndMatrixExportService
                         t.Cell().BorderBottom(0.5f).BorderColor("#E2E8F0").Padding(3).Text(l.AccountCode);
                         t.Cell().BorderBottom(0.5f).BorderColor("#E2E8F0").Padding(3).Text(Label(l.AccountNameId, l.AccountNameZh, lang));
                         t.Cell().BorderBottom(0.5f).BorderColor("#E2E8F0").Padding(3).Text(l.ProjectCode ?? "-");
-                        t.Cell().BorderBottom(0.5f).BorderColor("#E2E8F0").Padding(3).Text(l.Description);
+                        if (includeNotes) t.Cell().BorderBottom(0.5f).BorderColor("#E2E8F0").Padding(3).Text(l.Description);
                         t.Cell().BorderBottom(0.5f).BorderColor("#E2E8F0").Element(c => PdfExportService.CellAmt(c, l.Debit));
                         t.Cell().BorderBottom(0.5f).BorderColor("#E2E8F0").Element(c => PdfExportService.CellAmt(c, l.Credit));
                     }
 
-                    t.Cell().ColumnSpan(4).Background("#EFF6FF").Padding(4).Text(Label("Total Debit / Kredit", "借贷合计", lang)).SemiBold();
+                    t.Cell().ColumnSpan((uint)(includeNotes ? 4 : 3)).Background("#EFF6FF").Padding(4).Text(Label("Total Debit / Kredit", "借贷合计", lang)).SemiBold();
                     t.Cell().Background("#EFF6FF").Element(c => PdfExportService.CellAmt(c, j.TotalDebit, true));
                     t.Cell().Background("#EFF6FF").Element(c => PdfExportService.CellAmt(c, j.TotalCredit, true));
                 });
 
-                if (!string.IsNullOrWhiteSpace(j.ReviewNote))
+                if (includeNotes && !string.IsNullOrWhiteSpace(j.ReviewNote))
                     col.Item().Border(0.75f).BorderColor("#F59E0B").Background("#FFFBEB").Padding(6)
                         .Text($"{Label("Catatan Review", "审核批注", lang)}: {j.ReviewNote}");
 
                 if (cfg.ShowPdfSignatureBlock)
                 {
-                    col.Item().PaddingTop(18).Row(sig =>
+                    col.Item().PaddingTop(18).ShowEntire().Row(sig =>
                     {
                         void SigBox(string roleId, string roleZh, string name)
                         {

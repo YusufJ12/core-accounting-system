@@ -111,7 +111,7 @@ public static class PdfDocumentLayout
         var coName = Label(co.Name, co.NameZh ?? string.Empty, lang);
         var firmName = Label(s.FirmNameId, s.FirmNameZh, lang);
 
-        c.PaddingTop(14).Column(col =>
+        c.PaddingTop(14).ShowEntire().Column(col =>
         {
             col.Item().AlignRight().Text(dateLine).FontSize(8f).FontColor("#475569");
             col.Item().PaddingTop(6).Row(r =>

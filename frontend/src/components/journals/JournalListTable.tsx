@@ -56,8 +56,8 @@ export function JournalListTable({
               <th scope="col">{t.journals.refNo}</th>
               <th scope="col">{t.journals.description}</th>
               <th scope="col">{t.journals.status}</th>
-              <th scope="col" className="text-right">{t.journals.debit}</th>
-              <th scope="col" className="text-right">{t.journals.credit}</th>
+              <th scope="col" className="w-36 text-right whitespace-nowrap">{t.journals.debit}</th>
+              <th scope="col" className="w-36 text-right whitespace-nowrap">{t.journals.credit}</th>
               <th scope="col">{t.periods.action}</th>
             </tr>
           </thead>
@@ -79,7 +79,7 @@ export function JournalListTable({
                     </td>
                     <td data-label={t.journals.date} className="font-mono-num">{j.entryDate}</td>
                     <td data-label={t.journals.refNo}>{j.referenceNo}</td>
-                    <td data-label={t.journals.description}>
+                    <td data-label={t.journals.description} className="max-w-xs">
                       <div className="font-medium text-[#0f172a]">{j.description}</div>
                       <div className="text-[11px] text-[#475569]">
                         {t.journals.sources[j.sourceType]} | {j.createdByName}

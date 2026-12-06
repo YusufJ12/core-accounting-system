@@ -19,7 +19,7 @@ export const statementsTaxIdGuides: Record<"/income-statement" | "/balance-sheet
     ],
     controls: [
       { name: "Tab Standar vs Matriks 12 Bulan", detail: "Toolbar Export otomatis menyesuaikan jenis dokumen PDF/Excel sesuai tab yang sedang aktif." },
-      { name: "Filter Proyek", detail: "Menyaring angka Laba Rugi khusus untuk satu kavling/proyek (tersinkron ke export PDF/Excel)." },
+      { name: "Tanpa Saldo Awal (Parsial) & Filter Proyek", detail: "Toggle Tanpa Saldo Awal (aktif default) memastikan Laba Rugi hanya menghitung mutasi periode berjalan, tersinkron ke PDF/Excel." },
     ],
     tips: [
       {

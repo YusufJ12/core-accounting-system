@@ -44,7 +44,7 @@ public static class LedgerExportService
         return ms.ToArray();
     }
 
-    public static byte[] GenerateGeneralLedgerPdf(Company co, GeneralLedgerReportDto r, string lang, SystemSetting? setting = null)
+    public static byte[] GenerateGeneralLedgerPdf(Company co, GeneralLedgerReportDto r, string lang, SystemSetting? setting = null, bool separatePagePerAccount = true)
     {
         var cfg = setting ?? new SystemSetting();
         var title = Label(
@@ -67,8 +67,12 @@ public static class LedgerExportService
                     return;
                 }
 
-                foreach (var acc in r.Accounts)
+                for (var idx = 0; idx < r.Accounts.Count; idx++)
                 {
+                    if (separatePagePerAccount && idx > 0)
+                        col.Item().PageBreak();
+
+                    var acc = r.Accounts[idx];
                     col.Item().Table(t =>
                     {
                         t.ColumnsDefinition(cols =>
@@ -78,9 +82,9 @@ public static class LedgerExportService
                             cols.ConstantColumn(72);
                             cols.ConstantColumn(55);
                             cols.RelativeColumn();
-                            cols.ConstantColumn(86);
-                            cols.ConstantColumn(86);
-                            cols.ConstantColumn(92);
+                            cols.ConstantColumn(90);
+                            cols.ConstantColumn(90);
+                            cols.ConstantColumn(96);
                         });
 
                         t.Header(h =>
@@ -97,8 +101,12 @@ public static class LedgerExportService
                                 Label("Keterangan", "摘要", lang), Label("Debit", "借方", lang),
                                 Label("Kredit", "贷方", lang), Label("Saldo", "余额", lang)
                             ];
-                            foreach (var lbl in hdrs)
-                                h.Cell().Background("#F1F5F9").BorderBottom(0.75f).BorderColor("#CBD5E1").Padding(3).Text(lbl).SemiBold();
+                            for (var hi = 0; hi < hdrs.Length; hi++)
+                            {
+                                var hc = h.Cell().Background("#F1F5F9").BorderBottom(0.75f).BorderColor("#CBD5E1").Padding(3);
+                                if (hi >= 5) hc.AlignRight().Text(hdrs[hi]).SemiBold();
+                                else hc.Text(hdrs[hi]).SemiBold();
+                            }
                         });
 
                         foreach (var m in acc.Mutations)
@@ -204,7 +212,8 @@ public static class LedgerExportService
         int year,
         int? month,
         string lang,
-        SystemSetting? setting = null)
+        SystemSetting? setting = null,
+        bool includeNotes = true)
     {
         using var wb = new XLWorkbook();
         var ws = wb.Worksheets.Add(ExportLocalizationHelper.SheetName("DaftarJurnal", "记账凭证序时账", lang));
@@ -244,7 +253,7 @@ public static class LedgerExportService
                 ws.Cell(row, 5).Value = ExcelExportService.SafeText(l.AccountCode);
                 ws.Cell(row, 6).Value = ExcelExportService.SafeText(Label(l.AccountNameId, l.AccountNameZh, lang));
                 ws.Cell(row, 7).Value = ExcelExportService.SafeText(l.ProjectCode);
-                ws.Cell(row, 8).Value = ExcelExportService.SafeText(string.IsNullOrWhiteSpace(l.Description) ? j.Description : l.Description);
+                ws.Cell(row, 8).Value = ExcelExportService.SafeText(!includeNotes || string.IsNullOrWhiteSpace(l.Description) ? j.Description : l.Description);
                 SetAmt(ws.Cell(row, 9), l.Debit);
                 SetAmt(ws.Cell(row, 10), l.Credit);
                 row++;
