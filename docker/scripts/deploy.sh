@@ -181,6 +181,7 @@ cmd_up() {
   wait_for_services
 
   docker image prune -f >/dev/null 2>&1 || true
+  docker builder prune -f --filter "until=24h" >/dev/null 2>&1 || true
   "${COMPOSE[@]}" ps
   log "Deploy selesai. Pastikan Nginx/aaPanel mem-proxy HTTPS ke 127.0.0.1:5180/api/ dan 127.0.0.1:3180/."
 }
