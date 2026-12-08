@@ -33,14 +33,26 @@ public static class UserMutationEndpoints
             if (user.Id == currentUser.UserId && !req.IsActive)
                 return Results.BadRequest(new { message = "Anda tidak dapat menonaktifkan akun Anda sendiri." });
 
-            var accessErr = await UserEndpoints.ValidateCompanyAccessesAsync(db, user.OriginType, req.CompanyAccesses, ct);
-            if (accessErr != null)
-                return Results.BadRequest(new { message = accessErr });
+            if (user.OriginType == UserOriginType.ExternalClient && req.HasAllCompaniesAccess)
+                return Results.BadRequest(new { message = "User eksternal klien tidak boleh memiliki akses semua perusahaan." });
+
+            var allCompanies = user.OriginType == UserOriginType.InternalFirm
+                && user.SystemRole == SystemRole.FirmStaff
+                && req.HasAllCompaniesAccess;
+
+            if (!allCompanies)
+            {
+                var accessErr = await UserEndpoints.ValidateCompanyAccessesAsync(db, user.OriginType, req.CompanyAccesses, ct);
+                if (accessErr != null)
+                    return Results.BadRequest(new { message = accessErr });
+            }
 
             var oldAccess = user.CompanyAccesses.Select(a => new { a.CompanyId, Role = a.CompanyRole.ToString() }).ToList();
             var oldActive = user.IsActive;
+            var oldAll = user.HasAllCompaniesAccess;
 
             user.IsActive = req.IsActive;
+            user.HasAllCompaniesAccess = allCompanies;
             if (!req.IsActive && oldActive)
             {
                 user.TokenVersion += 1;
@@ -49,34 +61,39 @@ public static class UserMutationEndpoints
             db.UserCompanyAccesses.RemoveRange(user.CompanyAccesses);
 
             var now = DateTimeOffset.UtcNow;
-            foreach (var access in req.CompanyAccesses)
+            if (!allCompanies)
             {
-                db.UserCompanyAccesses.Add(new UserCompanyAccess
+                foreach (var access in req.CompanyAccesses)
                 {
-                    Id = Guid.NewGuid(),
-                    UserId = user.Id,
-                    CompanyId = access.CompanyId,
-                    CompanyRole = access.CompanyRole,
-                    CreatedAt = now
-                });
+                    db.UserCompanyAccesses.Add(new UserCompanyAccess
+                    {
+                        Id = Guid.NewGuid(),
+                        UserId = user.Id,
+                        CompanyId = access.CompanyId,
+                        CompanyRole = access.CompanyRole,
+                        CreatedAt = now
+                    });
+                }
             }
 
-            var newAccess = req.CompanyAccesses.Select(a => new { a.CompanyId, Role = a.CompanyRole.ToString() }).ToList();
+            var newAccess = (allCompanies ? Enumerable.Empty<UserCompanyAssignmentRequest>() : req.CompanyAccesses)
+                .Select(a => new { a.CompanyId, Role = a.CompanyRole.ToString() })
+                .ToList();
             db.AuditLogs.Add(new AuditLog
             {
                 Id = Guid.NewGuid(),
-                CompanyId = req.CompanyAccesses.Count == 1 ? req.CompanyAccesses[0].CompanyId : null,
+                CompanyId = !allCompanies && req.CompanyAccesses.Count == 1 ? req.CompanyAccesses[0].CompanyId : null,
                 UserId = currentUser.UserId,
                 ActorName = currentUser.FullName,
                 ActorOrigin = currentUser.OriginType,
                 Action = "USER_ACCESS_UPDATED",
                 EntityName = "User",
                 EntityId = user.Id.ToString(),
-                Summary = $"Ubah hak akses PT pengguna {user.FullName} ({user.Email}) [Aktif: {user.IsActive}, PT: {req.CompanyAccesses.Count}]",
+                Summary = $"Ubah hak akses PT pengguna {user.FullName} ({user.Email}) [Aktif: {user.IsActive}, SemuaPT: {allCompanies}, PT: {newAccess.Count}]",
                 DetailJson = JsonSerializer.Serialize(new
                 {
-                    before = new { isActive = oldActive, accesses = oldAccess },
-                    after = new { isActive = user.IsActive, accesses = newAccess }
+                    before = new { isActive = oldActive, hasAllCompaniesAccess = oldAll, accesses = oldAccess },
+                    after = new { isActive = user.IsActive, hasAllCompaniesAccess = allCompanies, accesses = newAccess }
                 }),
                 CreatedAt = now
             });
@@ -171,10 +188,17 @@ public static class UserMutationEndpoints
                 user.TokenVersion += 1;
             }
 
+            if (user.OriginType == UserOriginType.ExternalClient && req.HasAllCompaniesAccess)
+                return Results.BadRequest(new { message = "User eksternal klien tidak boleh memiliki akses semua perusahaan." });
+
             var isSuper = user.OriginType == UserOriginType.InternalFirm
                 && user.SystemRole is SystemRole.FirmOwner or SystemRole.FirmSupervisor;
+            var allCompanies = user.OriginType == UserOriginType.InternalFirm
+                && user.SystemRole == SystemRole.FirmStaff
+                && req.HasAllCompaniesAccess;
 
-            if (isSuper)
+            user.HasAllCompaniesAccess = allCompanies;
+            if (isSuper || allCompanies)
             {
                 db.UserCompanyAccesses.RemoveRange(user.CompanyAccesses);
             }

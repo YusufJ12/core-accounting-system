@@ -9,18 +9,19 @@ namespace CoreAccounting.Infrastructure.Services;
 
 public static class JournalAccountingService
 {
+    public static Task<bool> HasAllCompaniesAccessAsync(CoreAccountingDbContext db, Guid userId, CancellationToken ct) =>
+        db.Users.AsNoTracking().AnyAsync(
+            u => u.Id == userId && u.IsActive && u.OriginType == UserOriginType.InternalFirm && u.HasAllCompaniesAccess,
+            ct);
+
     public static async Task<CompanyRole?> GetEffectiveCompanyRoleAsync(
-        CoreAccountingDbContext db,
-        Guid userId,
-        bool isInternalSupervisor,
-        Guid companyId,
-        CancellationToken ct)
+        CoreAccountingDbContext db, Guid userId, bool isInternalSupervisor, Guid companyId, CancellationToken ct)
     {
         if (isInternalSupervisor) return CompanyRole.FirmSupervisor;
-        var access = await db.UserCompanyAccesses
-            .AsNoTracking()
+        var access = await db.UserCompanyAccesses.AsNoTracking()
             .FirstOrDefaultAsync(a => a.UserId == userId && a.CompanyId == companyId, ct);
-        return access?.CompanyRole;
+        if (access is not null) return access.CompanyRole;
+        return await HasAllCompaniesAccessAsync(db, userId, ct) ? CompanyRole.FirmAccountant : null;
     }
 
     public static bool CanMutateTransactions(CompanyRole? role) =>

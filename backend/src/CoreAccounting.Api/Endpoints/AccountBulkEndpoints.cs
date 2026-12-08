@@ -103,14 +103,16 @@ internal static class AccountBulkEndpoints
 
             if (!currentUser.IsInternalSupervisor)
             {
-                var canReadSource = await db.UserCompanyAccesses
-                    .AsNoTracking()
-                    .AnyAsync(
-                        a => a.UserId == currentUser.UserId
-                            && a.CompanyId == req.SourceCompanyId
-                            && a.Company != null
-                            && a.Company.IsActive,
-                        ct);
+                var canReadSource = await JournalAccountingService.HasAllCompaniesAccessAsync(db, currentUser.UserId, ct)
+                    ? await db.Companies.AsNoTracking().AnyAsync(c => c.Id == req.SourceCompanyId && c.IsActive, ct)
+                    : await db.UserCompanyAccesses
+                        .AsNoTracking()
+                        .AnyAsync(
+                            a => a.UserId == currentUser.UserId
+                                && a.CompanyId == req.SourceCompanyId
+                                && a.Company != null
+                                && a.Company.IsActive,
+                            ct);
                 if (!canReadSource) return Results.Forbid();
             }
             else if (!await db.Companies.AsNoTracking().AnyAsync(c => c.Id == req.SourceCompanyId && c.IsActive, ct))

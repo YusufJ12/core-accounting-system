@@ -110,6 +110,7 @@ export interface UserSummaryDto {
   lastLoginAt: string | null;
   companyAccesses: CompanyAccessDto[];
   avatarDataUrl?: string | null;
+  hasAllCompaniesAccess?: boolean;
 }
 
 export interface CreateUserRequest {
@@ -122,6 +123,7 @@ export interface CreateUserRequest {
   preferredLanguage: Language;
   companyAccesses: { companyId: string; companyRole: CompanyRole }[];
   avatarDataUrl?: string | null;
+  hasAllCompaniesAccess?: boolean;
 }
 
 export interface FiscalPeriodDto {

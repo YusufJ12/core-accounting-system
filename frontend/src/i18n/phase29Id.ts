@@ -29,4 +29,8 @@ export const phase29Id = {
   tplDeleteConfirm: "Hapus template CoA kustom ini? Akun PT yang sudah ada tidak akan terhapus.",
   tplAccountType: "Tipe Akun",
   tplHeaderFlag: "Header",
+  allCompaniesToggleLabel: "Akses Semua PT (termasuk PT baru)",
+  allCompaniesToggleHint:
+    "Staf internal ini otomatis dapat mengakses seluruh perusahaan aktif sebagai Staf Akuntan tanpa hak Supervisor.",
+  allCompaniesStaffBadge: "Semua PT (Staf)",
 };

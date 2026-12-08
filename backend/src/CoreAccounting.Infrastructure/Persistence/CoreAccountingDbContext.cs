@@ -50,6 +50,7 @@ public sealed class CoreAccountingDbContext(DbContextOptions<CoreAccountingDbCon
             entity.Property(x => x.PreferredLanguage).HasColumnName("preferred_language").HasMaxLength(8).IsRequired();
             entity.Property(x => x.AvatarDataUrl).HasColumnName("avatar_data_url");
             entity.Property(x => x.IsActive).HasColumnName("is_active");
+            entity.Property(x => x.HasAllCompaniesAccess).HasColumnName("has_all_companies_access").HasDefaultValue(false);
             entity.Property(x => x.TokenVersion).HasColumnName("token_version");
             entity.Property(x => x.FailedLoginCount).HasColumnName("failed_login_count");
             entity.Property(x => x.LockoutUntil).HasColumnName("lockout_until");

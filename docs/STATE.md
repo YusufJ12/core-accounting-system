@@ -1,6 +1,6 @@
 # PROJECT STATE — CoreAccountingSystem
 
-- **Current Phase:** Fase 1–29 Completed (`Client Revision Bundle: ClientInput Scope, Flexible Opening Balances, Print Notes Toggle, Modal Backdrop Guard, Separate GL Pages, Partial P&L, DataTable Debit/Credit Polish & CoA Template Manager`)
+- **Current Phase:** Fase 1–30 Completed (`Explicit Akses Semua PT Toggle for Internal FirmStaff`)
 - **Stack:** `.NET 10 LTS` (`backend/`) + `Next.js 16 Static SPA` (`frontend/`) + `PostgreSQL 18.7` (`docker-compose.yml` / `docker-compose.prod.yml`)
 - **Local Ports:** PostgreSQL `127.0.0.1:5438` | Backend API `http://localhost:5180` | Frontend `http://localhost:3180`
 - **Completed in Fase 1:** Auth JWT, 2D RBAC (`InternalFirm` vs `ExternalClient`), `coreacc_app` RLS, Companies, Periods, Users, Audit Logs, Docker setup.
@@ -130,3 +130,7 @@
   - **DataTables & Debit/Credit Input Polish:** Widened and aligned Debit/Credit inputs and columns in `JournalLinesGrid.tsx`, `JournalListTable.tsx`, `OpeningBalanceGridSection.tsx`, and `GeneralLedgerAccountCard.tsx`.
   - **CoA Template Manager & Editor:** Added `CoaTemplateManagerDialog.tsx` and `CoaTemplateEditorDialog.tsx` wired into `coa/page.tsx` allowing selecting, previewing, customizing, duplicating, creating (including import from active company CoA), and deleting custom CoA templates.
   - **i18n, Guides & Tests:** Added `phase29Id.ts`/`phase29Zh.ts`, updated `guides/id/*` & `guides/zh/*`, and added `Phase29RevisionTests.cs`.
+- **Completed in Fase 30 (Explicit All-Companies Access Toggle for Internal `FirmStaff`):**
+  - **Schema & Auto-Migration:** Added `users.has_all_companies_access` (`User.HasAllCompaniesAccess`, `Phase30UserAllCompaniesMigrator.cs`, `RlsSchemaInitializer.cs` readiness check) defaulting `false` (fail-closed).
+  - **Backend Enforcement:** Updated `UserModels.cs`, `UserEndpoints.cs`, `UserMutationEndpoints.cs` (blocking `ExternalClient` from setting `HasAllCompaniesAccess`, clearing per-PT rows when `true`, full `AuditLog` tracking), `JournalAccountingService.HasAllCompaniesAccessAsync` + `GetEffectiveCompanyRoleAsync` (`CompanyRole.FirmAccountant`), `TenantContextMiddleware.cs`, `CompanyEndpoints.cs`, `FirmDashboardEndpoints.cs`, and `AccountBulkEndpoints.cs`.
+  - **Frontend UI & Guides:** Added `ToggleSwitch` for `FirmStaff` in `AddUserDialog.tsx` & `EditUserDialog.tsx`, added `Semua PT (Staf)` badge in `/users`, updated `phase29Id.ts`/`phase29Zh.ts` and `guides/id/adminId.ts`/`guides/zh/adminZh.ts`, and added `Phase30StaffAllCompaniesAccessTests.cs`.

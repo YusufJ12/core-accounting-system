@@ -5,6 +5,7 @@ import { Eye, EyeOff, ImagePlus, Pencil, Trash2 } from "lucide-react";
 import { ModalShell } from "@/components/ui/ModalShell";
 import { UserAvatar } from "@/components/ui/UserAvatar";
 import { AlertBanner } from "@/components/ui/AlertBanner";
+import { ToggleSwitch } from "@/components/ui/ToggleSwitch";
 import { CompanyAccessMultiSelect, type CompanyAccessItem } from "@/components/users/CompanyAccessMultiSelect";
 import { useToast } from "@/context/ToastContext";
 import { apiFetch } from "@/lib/api";
@@ -41,6 +42,7 @@ export function EditUserDialog({ targetUser, currentUserId, companies, language,
   const [newPassword, setNewPassword] = useState("");
   const [showPass, setShowPass] = useState(false);
   const [avatarDataUrl, setAvatarDataUrl] = useState<string | null>(targetUser.avatarDataUrl ?? null);
+  const [hasAllCompaniesAccess, setHasAllCompaniesAccess] = useState(Boolean(targetUser.hasAllCompaniesAccess));
   const [companyAccesses, setCompanyAccesses] = useState<CompanyAccessItem[]>(() =>
     targetUser.companyAccesses.map((a) => ({ companyId: a.companyId, companyRole: a.companyRole }))
   );
@@ -57,6 +59,7 @@ export function EditUserDialog({ targetUser, currentUserId, companies, language,
     setNewPassword("");
     setShowPass(false);
     setAvatarDataUrl(targetUser.avatarDataUrl ?? null);
+    setHasAllCompaniesAccess(Boolean(targetUser.hasAllCompaniesAccess));
     setCompanyAccesses(targetUser.companyAccesses.map((a) => ({ companyId: a.companyId, companyRole: a.companyRole })));
     setError("");
     setOpen(true);
@@ -83,6 +86,8 @@ export function EditUserDialog({ targetUser, currentUserId, companies, language,
     const nextSystemRole: SystemRole | undefined =
       isInternal && !isOwner ? internalRole : undefined;
 
+    const allCompanies = isInternal && !effectiveIsSuper && hasAllCompaniesAccess;
+
     try {
       await apiFetch(`/users/${targetUser.id}`, {
         method: "PUT",
@@ -93,7 +98,8 @@ export function EditUserDialog({ targetUser, currentUserId, companies, language,
           preferredLanguage,
           isActive,
           newPassword: newPassword.trim() || null,
-          companyAccesses: effectiveIsSuper ? [] : companyAccesses,
+          hasAllCompaniesAccess: allCompanies,
+          companyAccesses: effectiveIsSuper || allCompanies ? [] : companyAccesses,
           avatarDataUrl,
           updateAvatar: true,
           ...(nextSystemRole ? { systemRole: nextSystemRole } : {}),
@@ -209,7 +215,20 @@ export function EditUserDialog({ targetUser, currentUserId, companies, language,
           {effectiveIsSuper ? (
             <AlertBanner tone="info">{t.picker.supervisorAutoAllNote}</AlertBanner>
           ) : (
-            <CompanyAccessMultiSelect companies={companies} originType={targetUser.originType} value={companyAccesses} onChange={setCompanyAccesses} language={language} idPrefix={`eu-${targetUser.id}`} />
+            <div className="space-y-2.5">
+              {isInternal && (
+                <ToggleSwitch
+                  checked={hasAllCompaniesAccess}
+                  onChange={setHasAllCompaniesAccess}
+                  label={t.rev29.allCompaniesToggleLabel}
+                />
+              )}
+              {isInternal && hasAllCompaniesAccess ? (
+                <AlertBanner tone="info">{t.rev29.allCompaniesToggleHint}</AlertBanner>
+              ) : (
+                <CompanyAccessMultiSelect companies={companies} originType={targetUser.originType} value={companyAccesses} onChange={setCompanyAccesses} language={language} idPrefix={`eu-${targetUser.id}`} />
+              )}
+            </div>
           )}
         </form>
       </ModalShell>

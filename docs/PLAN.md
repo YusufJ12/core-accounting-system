@@ -277,5 +277,12 @@ Setiap item `[x]` menandakan selesai diimplementasikan dan terverifikasi; `[ ]` 
 
 ---
 
-## Roadmap Pasca-Audit Opsional (Fase 30)
-- [ ] **Fase 30 (`[P3]`):** Pengembangan Komersial Opsional (PSAK Cash Flow/Ekuitas/Komparatif, Multi-Currency PMA, Lampiran & Rekonsiliasi Bank, Ekspor Coretax DJP)
+## Fase 30: Toggle Eksplisit "Akses Semua PT" untuk Staf Akuntan Internal (`FirmStaff`)
+- [x] **30.1 Skema DB & Auto-Migrator (`users.has_all_companies_access`)** (`User.HasAllCompaniesAccess`, `CoreAccountingDbContext.cs`, `Phase30UserAllCompaniesMigrator.cs`, `RlsSchemaInitializer.cs` dengan default `false` / *fail-closed*)
+- [x] **30.2 DTO, Endpoint User, Middleware & Query Lintas PT** (`UserModels.cs`, `UserEndpoints.cs`, `UserMutationEndpoints.cs`, `JournalAccountingService.HasAllCompaniesAccessAsync`, `TenantContextMiddleware.cs`, `CompanyEndpoints.cs`, `FirmDashboardEndpoints.cs`, & `AccountBulkEndpoints.cs`)
+- [x] **30.3 UI ToggleSwitch, Lencana `/users`, Panduan, & Uji Integrasi** (`AddUserDialog.tsx`, `EditUserDialog.tsx`, `users/page.tsx`, `phase29Id.ts`/`phase29Zh.ts`, `adminId.ts`/`adminZh.ts`, serta `Phase30StaffAllCompaniesAccessTests.cs`)
+
+---
+
+## Roadmap Pasca-Audit Opsional (Fase 31)
+- [ ] **Fase 31 (`[P3]`):** Pengembangan Komersial Opsional (PSAK Cash Flow/Ekuitas/Komparatif, Multi-Currency PMA, Lampiran & Rekonsiliasi Bank, Ekspor Coretax DJP)

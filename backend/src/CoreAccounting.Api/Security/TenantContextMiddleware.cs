@@ -1,5 +1,7 @@
 using CoreAccounting.Application.Common.Interfaces;
+using CoreAccounting.Domain.Enums;
 using CoreAccounting.Infrastructure.Persistence;
+using CoreAccounting.Infrastructure.Services;
 using Microsoft.EntityFrameworkCore;
 
 namespace CoreAccounting.Api.Security;
@@ -65,6 +67,16 @@ public sealed class TenantContextMiddleware(RequestDelegate next)
                         && a.Company != null
                         && a.Company.IsActive,
                     context.RequestAborted);
+
+            if (!hasAccess && currentUser.OriginType == UserOriginType.InternalFirm)
+            {
+                var hasAll = await JournalAccountingService.HasAllCompaniesAccessAsync(db, currentUser.UserId, context.RequestAborted);
+                if (hasAll)
+                {
+                    hasAccess = await db.Companies.AsNoTracking()
+                        .AnyAsync(c => c.Id == companyId && c.IsActive, context.RequestAborted);
+                }
+            }
 
             if (!hasAccess)
             {

@@ -2,6 +2,7 @@ using CoreAccounting.Application.Common.Interfaces;
 using CoreAccounting.Application.Common.Models;
 using CoreAccounting.Domain.Enums;
 using CoreAccounting.Infrastructure.Persistence;
+using CoreAccounting.Infrastructure.Services;
 using Microsoft.EntityFrameworkCore;
 
 namespace CoreAccounting.Api.Endpoints;
@@ -29,11 +30,15 @@ public static class FirmDashboardEndpoints
             var companiesQuery = db.Companies.Where(c => c.IsActive).Include(c => c.FiscalPeriods).AsNoTracking();
             if (!currentUser.IsInternalSupervisor)
             {
-                var allowedIds = await db.UserCompanyAccesses
-                    .Where(a => a.UserId == currentUser.UserId)
-                    .Select(a => a.CompanyId)
-                    .ToListAsync(ct);
-                companiesQuery = companiesQuery.Where(c => allowedIds.Contains(c.Id));
+                var hasAll = await JournalAccountingService.HasAllCompaniesAccessAsync(db, currentUser.UserId, ct);
+                if (!hasAll)
+                {
+                    var allowedIds = await db.UserCompanyAccesses
+                        .Where(a => a.UserId == currentUser.UserId)
+                        .Select(a => a.CompanyId)
+                        .ToListAsync(ct);
+                    companiesQuery = companiesQuery.Where(c => allowedIds.Contains(c.Id));
+                }
             }
 
             var companies = await companiesQuery.OrderBy(c => c.Code).ToListAsync(ct);

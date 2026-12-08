@@ -29,4 +29,7 @@ export const phase29Zh = {
   tplDeleteConfirm: "确定删除此自定义科目模板吗？已应用到公司的科目不会被删除。",
   tplAccountType: "科目类型",
   tplHeaderFlag: "汇总级",
+  allCompaniesToggleLabel: "访问全部企业账套（含新增企业）",
+  allCompaniesToggleHint: "启用后该内部会计将自动拥有所有启用账套的核算权限（不含主管管理权限）。",
+  allCompaniesStaffBadge: "全部账套（会计）",
 };

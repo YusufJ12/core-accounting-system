@@ -67,6 +67,7 @@ public static class RlsSchemaInitializer
         await Phase16SchemaMigrator.EnsureColumnsAsync(db, ct);
         await Phase24TaxAndAssetSchemaMigrator.EnsureSchemaAsync(db, ct);
         await Phase22SecuritySchemaMigrator.EnsureSecuritySchemaAsync(db, ct);
+        await Phase30UserAllCompaniesMigrator.EnsureColumnsAsync(db, ct);
     }
 
     private static async Task<bool> IsSchemaReadyAsync(CoreAccountingDbContext db, CancellationToken ct)
@@ -93,6 +94,10 @@ public static class RlsSchemaInitializer
                 AND EXISTS (
                     SELECT 1 FROM information_schema.columns
                     WHERE table_schema = 'public' AND table_name = 'tax_loss_carryforwards' AND column_name = 'is_auto_generated'
+                )
+                AND EXISTS (
+                    SELECT 1 FROM information_schema.columns
+                    WHERE table_schema = 'public' AND table_name = 'users' AND column_name = 'has_all_companies_access'
                 )
                 AND (
                     SELECT COUNT(*) FROM pg_class c

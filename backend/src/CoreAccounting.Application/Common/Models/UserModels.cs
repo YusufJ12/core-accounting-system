@@ -18,7 +18,8 @@ public sealed record UserSummaryDto(
     DateTimeOffset? LastLoginAt,
     IReadOnlyList<CompanyAccessDto> CompanyAccesses,
     string? AvatarDataUrl = null,
-    string Username = ""
+    string Username = "",
+    bool HasAllCompaniesAccess = false
 );
 
 public sealed record CreateUserRequest(
@@ -30,12 +31,14 @@ public sealed record CreateUserRequest(
     string PreferredLanguage,
     IReadOnlyList<UserCompanyAssignmentRequest> CompanyAccesses,
     string? AvatarDataUrl = null,
-    string? Username = null
+    string? Username = null,
+    bool HasAllCompaniesAccess = false
 );
 
 public sealed record UpdateUserAccessRequest(
     bool IsActive,
-    IReadOnlyList<UserCompanyAssignmentRequest> CompanyAccesses
+    IReadOnlyList<UserCompanyAssignmentRequest> CompanyAccesses,
+    bool HasAllCompaniesAccess = false
 );
 
 public sealed record UpdateUserMasterRequest(
@@ -48,5 +51,6 @@ public sealed record UpdateUserMasterRequest(
     string? AvatarDataUrl = null,
     bool UpdateAvatar = false,
     string? Username = null,
-    SystemRole? SystemRole = null
+    SystemRole? SystemRole = null,
+    bool HasAllCompaniesAccess = false
 );

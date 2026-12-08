@@ -166,6 +166,10 @@ export default function UsersPage() {
                           <td data-label={t.users.accessList}>
                             {isSuper ? (
                               <span className="text-[#0f766e] font-medium">{t.users.allCompanies}</span>
+                            ) : u.originType === "InternalFirm" && u.hasAllCompaniesAccess ? (
+                              <span className="px-2 py-0.5 rounded bg-teal-50 border border-teal-200 text-[#0f766e] text-[11px] font-medium">
+                                {t.rev29.allCompaniesStaffBadge}
+                              </span>
                             ) : (
                               <div className="flex flex-wrap gap-1">
                                 {u.companyAccesses.map((a) => (

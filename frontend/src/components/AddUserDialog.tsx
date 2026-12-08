@@ -5,6 +5,7 @@ import { Eye, EyeOff, ImagePlus, Plus, Trash2 } from "lucide-react";
 import { ModalShell } from "@/components/ui/ModalShell";
 import { UserAvatar } from "@/components/ui/UserAvatar";
 import { AlertBanner } from "@/components/ui/AlertBanner";
+import { ToggleSwitch } from "@/components/ui/ToggleSwitch";
 import { CompanyAccessMultiSelect, type CompanyAccessItem } from "@/components/users/CompanyAccessMultiSelect";
 import { useToast } from "@/context/ToastContext";
 import { apiFetch } from "@/lib/api";
@@ -40,6 +41,7 @@ export function AddUserDialog({ language, companies, onCreated }: Props) {
   const [originType, setOriginType] = useState<UserOriginType>("ExternalClient");
   const [internalRole, setInternalRole] = useState<"FirmStaff" | "FirmSupervisor">("FirmStaff");
   const [preferredLanguage, setPreferredLanguage] = useState<Language>("id");
+  const [hasAllCompaniesAccess, setHasAllCompaniesAccess] = useState(false);
   const [companyAccesses, setCompanyAccesses] = useState<CompanyAccessItem[]>(() =>
     companies[0] ? [{ companyId: companies[0].id, companyRole: "ClientInput" }] : []
   );
@@ -61,6 +63,7 @@ export function AddUserDialog({ language, companies, onCreated }: Props) {
     setOriginType(nextOrigin);
     if (nextOrigin === "ExternalClient") {
       setInternalRole("FirmStaff");
+      setHasAllCompaniesAccess(false);
       setCompanyAccesses((prev) => prev.map((x) => ({ ...x, companyRole: "ClientInput" })));
     } else {
       setCompanyAccesses((prev) => prev.map((x) => ({ ...x, companyRole: "FirmAccountant" })));
@@ -87,6 +90,7 @@ export function AddUserDialog({ language, companies, onCreated }: Props) {
     setError("");
 
     const systemRole: SystemRole = originType === "ExternalClient" ? "ClientUser" : internalRole;
+    const allCompanies = originType === "InternalFirm" && !isSupervisorAssign && hasAllCompaniesAccess;
     const payload: CreateUserRequest = {
       username: username.trim().toLowerCase(),
       email,
@@ -95,7 +99,8 @@ export function AddUserDialog({ language, companies, onCreated }: Props) {
       originType,
       systemRole,
       preferredLanguage,
-      companyAccesses: isSupervisorAssign ? [] : companyAccesses,
+      hasAllCompaniesAccess: allCompanies,
+      companyAccesses: isSupervisorAssign || allCompanies ? [] : companyAccesses,
       avatarDataUrl,
     };
 
@@ -112,6 +117,7 @@ export function AddUserDialog({ language, companies, onCreated }: Props) {
       setAvatarDataUrl(null);
       setOriginType("ExternalClient");
       setInternalRole("FirmStaff");
+      setHasAllCompaniesAccess(false);
       setCompanyAccesses(companies[0] ? [{ companyId: companies[0].id, companyRole: "ClientInput" }] : []);
       setOpen(false);
     } catch (err) {
@@ -249,7 +255,20 @@ export function AddUserDialog({ language, companies, onCreated }: Props) {
           {isSupervisorAssign ? (
             <AlertBanner tone="info">{t.picker.supervisorAutoAllNote}</AlertBanner>
           ) : (
-            <CompanyAccessMultiSelect companies={companies} originType={originType} value={companyAccesses} onChange={setCompanyAccesses} language={language} idPrefix="u-add-comp" />
+            <div className="space-y-2.5">
+              {originType === "InternalFirm" && (
+                <ToggleSwitch
+                  checked={hasAllCompaniesAccess}
+                  onChange={setHasAllCompaniesAccess}
+                  label={t.rev29.allCompaniesToggleLabel}
+                />
+              )}
+              {originType === "InternalFirm" && hasAllCompaniesAccess ? (
+                <AlertBanner tone="info">{t.rev29.allCompaniesToggleHint}</AlertBanner>
+              ) : (
+                <CompanyAccessMultiSelect companies={companies} originType={originType} value={companyAccesses} onChange={setCompanyAccesses} language={language} idPrefix="u-add-comp" />
+              )}
+            </div>
           )}
         </form>
       </ModalShell>

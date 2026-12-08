@@ -4,6 +4,7 @@ using CoreAccounting.Application.Common.Models;
 using CoreAccounting.Domain.Entities;
 using CoreAccounting.Domain.Enums;
 using CoreAccounting.Infrastructure.Persistence;
+using CoreAccounting.Infrastructure.Services;
 using Microsoft.EntityFrameworkCore;
 
 namespace CoreAccounting.Api.Endpoints;
@@ -28,12 +29,18 @@ public static class CompanyEndpoints
                 IQueryable<Company> query = showInactive ? db.Companies : db.Companies.Where(c => c.IsActive);
                 Dictionary<Guid, CompanyRole> roleMap = new();
 
+                var hasAllCompanies = false;
                 if (!currentUser.IsInternalSupervisor)
                 {
                     var accesses = await db.UserCompanyAccesses.Where(a => a.UserId == currentUser.UserId).ToListAsync(ct);
                     roleMap = accesses.ToDictionary(a => a.CompanyId, a => a.CompanyRole);
-                    var allowedIds = roleMap.Keys.ToList();
-                    query = query.Where(c => allowedIds.Contains(c.Id));
+                    hasAllCompanies = currentUser.OriginType == UserOriginType.InternalFirm
+                        && await JournalAccountingService.HasAllCompaniesAccessAsync(db, currentUser.UserId, ct);
+                    if (!hasAllCompanies)
+                    {
+                        var allowedIds = roleMap.Keys.ToList();
+                        query = query.Where(c => allowedIds.Contains(c.Id));
+                    }
                 }
 
                 var companies = await query.OrderBy(c => c.Code).Include(c => c.FiscalPeriods).ToListAsync(ct);
@@ -61,7 +68,9 @@ public static class CompanyEndpoints
 
                 var result = companies.Select(c =>
                 {
-                    var effectiveRole = currentUser.IsInternalSupervisor ? CompanyRole.FirmSupervisor : roleMap[c.Id];
+                    var effectiveRole = currentUser.IsInternalSupervisor
+                        ? CompanyRole.FirmSupervisor
+                        : (roleMap.TryGetValue(c.Id, out var r) ? r : CompanyRole.FirmAccountant);
                     var openCount = c.FiscalPeriods.Count(p => p.Status == FiscalPeriodStatus.Open);
                     var lockedCount = c.FiscalPeriods.Count(p => p.Status == FiscalPeriodStatus.Locked);
                     accountCounts.TryGetValue(c.Id, out var accCount);

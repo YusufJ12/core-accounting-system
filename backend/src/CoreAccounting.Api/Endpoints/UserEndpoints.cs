@@ -49,7 +49,8 @@ public static class UserEndpoints
                         a.CompanyRole))
                     .ToList(),
                 u.AvatarDataUrl,
-                string.IsNullOrWhiteSpace(u.Username) ? UsernameValidation.DeriveFromEmail(u.Email) : u.Username
+                string.IsNullOrWhiteSpace(u.Username) ? UsernameValidation.DeriveFromEmail(u.Email) : u.Username,
+                u.HasAllCompaniesAccess
             )).ToList();
 
             return Results.Ok(result);
@@ -102,12 +103,22 @@ public static class UserEndpoints
             if (req.OriginType == UserOriginType.InternalFirm && req.SystemRole == SystemRole.ClientUser)
                 return Results.BadRequest(new { message = "User internal KKP tidak boleh memakai SystemRole ClientUser." });
 
+            if (req.OriginType == UserOriginType.ExternalClient && req.HasAllCompaniesAccess)
+                return Results.BadRequest(new { message = "User eksternal klien tidak boleh memiliki akses semua perusahaan." });
+
             if (!AvatarValidation.TryNormalize(req.AvatarDataUrl, out var normalizedAvatar, out var avatarErr))
                 return Results.BadRequest(new { message = avatarErr });
 
-            var accessErr = await ValidateCompanyAccessesAsync(db, req.OriginType, req.CompanyAccesses, ct);
-            if (accessErr != null)
-                return Results.BadRequest(new { message = accessErr });
+            var allCompanies = req.OriginType == UserOriginType.InternalFirm
+                && req.SystemRole == SystemRole.FirmStaff
+                && req.HasAllCompaniesAccess;
+
+            if (!allCompanies)
+            {
+                var accessErr = await ValidateCompanyAccessesAsync(db, req.OriginType, req.CompanyAccesses, ct);
+                if (accessErr != null)
+                    return Results.BadRequest(new { message = accessErr });
+            }
 
             var now = DateTimeOffset.UtcNow;
             var user = new User
@@ -122,20 +133,24 @@ public static class UserEndpoints
                 PreferredLanguage = req.PreferredLanguage == "zh" ? "zh" : "id",
                 AvatarDataUrl = normalizedAvatar,
                 IsActive = true,
+                HasAllCompaniesAccess = allCompanies,
                 TokenVersion = 1,
                 CreatedAt = now
             };
 
-            foreach (var access in req.CompanyAccesses)
+            if (!allCompanies)
             {
-                user.CompanyAccesses.Add(new UserCompanyAccess
+                foreach (var access in req.CompanyAccesses)
                 {
-                    Id = Guid.NewGuid(),
-                    UserId = user.Id,
-                    CompanyId = access.CompanyId,
-                    CompanyRole = access.CompanyRole,
-                    CreatedAt = now
-                });
+                    user.CompanyAccesses.Add(new UserCompanyAccess
+                    {
+                        Id = Guid.NewGuid(),
+                        UserId = user.Id,
+                        CompanyId = access.CompanyId,
+                        CompanyRole = access.CompanyRole,
+                        CreatedAt = now
+                    });
+                }
             }
 
             db.Users.Add(user);
@@ -163,7 +178,7 @@ public static class UserEndpoints
 
             return Results.Created($"/api/users/{user.Id}", new UserSummaryDto(
                 user.Id, user.Email, user.FullName, user.OriginType, user.SystemRole,
-                user.PreferredLanguage, user.IsActive, user.LastLoginAt, savedAccesses, user.AvatarDataUrl, user.Username));
+                user.PreferredLanguage, user.IsActive, user.LastLoginAt, savedAccesses, user.AvatarDataUrl, user.Username, user.HasAllCompaniesAccess));
         });
 
         group.MapUserMutationEndpoints();

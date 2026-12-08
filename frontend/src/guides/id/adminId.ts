@@ -14,7 +14,7 @@ export const adminIdGuides: Record<"/users" | "/audit-logs" | "/settings", PageG
     },
     steps: [
       { title: "Tambah Pengguna Baru", detail: "Klik Tambah Pengguna Baru, pilih kategori Internal Konsultan atau Eksternal Klien, isi username/email/kata sandi (min. 8 karakter), dan pilih bahasa default." },
-      { title: "Atur Penugasan Perusahaan (Multi-PT)", detail: "Untuk Staf Akuntan atau Klien, pilih satu atau lebih PT beserta perannya pada tiap PT (Supervisor otomatis mengakses seluruh PT)." },
+      { title: "Atur Penugasan Perusahaan (Multi-PT)", detail: "Untuk Staf Akuntan atau Klien, pilih satu atau lebih PT beserta perannya pada tiap PT. Khusus Staf Akuntan internal, tersedia toggle Akses Semua PT (termasuk PT baru) tanpa hak Supervisor." },
       { title: "Edit atau Nonaktifkan Akun", detail: "Gunakan tombol Edit untuk mempromosikan peran, mengganti foto/sandi, atau menonaktifkan akun staf yang sudah resign (sesi JWT langsung dicabut)." },
     ],
     controls: [

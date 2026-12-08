@@ -14,6 +14,7 @@ public sealed class User
     public string PreferredLanguage { get; set; } = "id";
     public string? AvatarDataUrl { get; set; }
     public bool IsActive { get; set; } = true;
+    public bool HasAllCompaniesAccess { get; set; }
     public int TokenVersion { get; set; } = 1;
     public int FailedLoginCount { get; set; }
     public DateTimeOffset? LockoutUntil { get; set; }
