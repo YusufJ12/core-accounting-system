@@ -15,7 +15,7 @@ interface Props {
   onLogout: () => void;
 }
 
-export function UserProfileMenu({ user, language, isSupervisor, isExternalClient, onLogout }: Props) {
+export function UserProfileMenu({ user, language, isSupervisor, onLogout }: Props) {
   const router = useRouter();
   const t = getDictionary(language);
   const triggerId = useId();
@@ -173,7 +173,7 @@ export function UserProfileMenu({ user, language, isSupervisor, isExternalClient
               <span>{t.shell.editProfileMenu}</span>
             </button>
 
-            {!isExternalClient && (
+            {isSupervisor && (
               <>
                 <button
                   type="button"

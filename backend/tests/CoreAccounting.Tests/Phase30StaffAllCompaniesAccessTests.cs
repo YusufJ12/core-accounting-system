@@ -85,6 +85,7 @@ public class Phase30StaffAllCompaniesAccessTests(WebApplicationFactory<Program> 
 
             // Supervisor-only endpoints remain forbidden for FirmStaff
             Assert.Equal(HttpStatusCode.Forbidden, (await staff.GetAsync("/api/users")).StatusCode);
+            Assert.Equal(HttpStatusCode.Forbidden, (await staff.GetAsync("/api/system-settings")).StatusCode);
             Assert.Equal(HttpStatusCode.Forbidden, (await staff.PostAsJsonAsync("/api/companies", new CreateCompanyRequest(
                 "NOPE", "PT Nope", "不可", "01.000.000.0-000.000", IndustryType.Trading, true, TaxRegime.GeneralArt17, null, true, new DateOnly(2026, 1, 1), "Jakarta"))).StatusCode);
 

@@ -112,7 +112,7 @@ public static class SystemSettingsEndpoints
             CancellationToken ct) =>
         {
             if (!currentUser.IsAuthenticated) return Results.Unauthorized();
-            if (currentUser.OriginType == UserOriginType.ExternalClient) return Results.Forbid();
+            if (!currentUser.IsInternalSupervisor) return Results.Forbid();
 
             tenantContext.SetBypassRls(true);
             var s = await GetOrCreateSingletonAsync(db, ct);

@@ -39,8 +39,7 @@ export default function SettingsPage() {
   const isSupervisor =
     user?.originType === "InternalFirm" &&
     (user.systemRole === "FirmOwner" || user.systemRole === "FirmSupervisor");
-  const isExternalClient = user?.originType === "ExternalClient";
-  const activeTab: SettingsTabKey = isExternalClient ? "profile" : rawTab;
+  const activeTab: SettingsTabKey = isSupervisor ? rawTab : "profile";
 
   const [masterSettings, setMasterSettings] = useState<SystemSettingsDto | null>(null);
   const tablistRef = useRef<HTMLDivElement>(null);
@@ -49,7 +48,7 @@ export default function SettingsPage() {
   const firmPanelRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (!user || isExternalClient) return;
+    if (!user || !isSupervisor) return;
     let active = true;
     apiFetch<SystemSettingsDto>("/system-settings")
       .then((res) => {
@@ -61,7 +60,7 @@ export default function SettingsPage() {
     return () => {
       active = false;
     };
-  }, [user, isExternalClient]);
+  }, [user, isSupervisor]);
 
   const selectTab = useCallback((next: SettingsTabKey, focusBtn = false) => {
     if (typeof window !== "undefined") {
@@ -95,7 +94,7 @@ export default function SettingsPage() {
 
   const handleTabKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     if (typeof HTMLElement !== "undefined" && "focusGroup" in HTMLElement.prototype) return;
-    const keys: SettingsTabKey[] = isExternalClient ? ["profile"] : ["profile", "branding", "firmFooter"];
+    const keys: SettingsTabKey[] = isSupervisor ? ["profile", "branding", "firmFooter"] : ["profile"];
     const idx = keys.indexOf(activeTab);
     if (idx === -1) return;
 
@@ -150,7 +149,7 @@ export default function SettingsPage() {
             {t.settings.tabProfile}
           </button>
 
-          {!isExternalClient && (
+          {isSupervisor && (
             <>
               <button
                 type="button"
@@ -207,7 +206,7 @@ export default function SettingsPage() {
             )}
           </div>
 
-          {!isExternalClient && (
+          {isSupervisor && (
             <>
               <div
                 ref={brandingPanelRef}

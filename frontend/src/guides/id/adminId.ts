@@ -72,7 +72,7 @@ export const adminIdGuides: Record<"/users" | "/audit-logs" | "/settings", PageG
       "Mengubah profil, @username, foto, dan kata sandi akun Anda sendiri, serta (khusus Supervisor) mengatur identitas aplikasi white-label, logo/favicon, batas sesi idle, dan kop surat serta penandatangan resmi laporan PDF/Excel.",
     roleNotes: {
       supervisor: "Akses penuh seluruh 3 tab: Profil Akun, Identitas Aplikasi & Sesi, serta Profil KKP & Dokumen PDF.",
-      staff: "Dapat mengubah Profil & Kata Sandi sendiri, dan melihat pengaturan aplikasi/KKP (baca saja).",
+      staff: "Dapat mengubah Profil, @username, foto, bahasa default, dan Kata Sandi akun sendiri (tab aplikasi/KKP khusus Supervisor).",
       clientInput: "Dapat mengubah Profil, @username, foto, bahasa default, dan Kata Sandi akun sendiri.",
       clientViewer: "Dapat mengubah Profil, @username, foto, bahasa default, dan Kata Sandi akun sendiri.",
     },
