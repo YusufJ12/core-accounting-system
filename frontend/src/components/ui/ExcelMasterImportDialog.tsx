@@ -34,6 +34,11 @@ export function ExcelMasterImportDialog({
 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [partialResult, setPartialResult] = useState<{
+    createdCount: number;
+    updatedCount: number;
+    errors: string[];
+  } | null>(null);
 
   if (!open) return null;
 
@@ -52,13 +57,31 @@ export function ExcelMasterImportDialog({
     if (!file) return;
     setBusy(true);
     setError("");
+    setPartialResult(null);
     try {
       const form = new FormData();
       form.append("file", file);
-      await apiFetch(uploadPath, { method: "POST", companyId, body: form });
+      const res = await apiFetch<{
+        createdCount?: number;
+        updatedCount?: number;
+        errors?: string[];
+      } | null>(uploadPath, { method: "POST", companyId, body: form });
       if (fileRef.current) fileRef.current.value = "";
-      showToast(t.doc.importSuccess);
       await onImported();
+      const errs = res?.errors ?? [];
+      if (errs.length > 0) {
+        setPartialResult({
+          createdCount: res?.createdCount ?? 0,
+          updatedCount: res?.updatedCount ?? 0,
+          errors: errs,
+        });
+        return;
+      }
+      const summary =
+        res && (res.createdCount !== undefined || res.updatedCount !== undefined)
+          ? `${t.doc.importSuccess} (${t.rev29.importCreatedLabel}: ${res.createdCount ?? 0}, ${t.rev29.importUpdatedLabel}: ${res.updatedCount ?? 0})`
+          : t.doc.importSuccess;
+      showToast(summary);
       onClose();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Error");
@@ -106,6 +129,20 @@ export function ExcelMasterImportDialog({
         </div>
 
         {error && <AlertBanner tone="error">{error}</AlertBanner>}
+        {partialResult && (
+          <AlertBanner tone="warning">
+            <div className="space-y-1.5">
+              <div className="font-semibold">
+                {t.rev29.importPartialErrorTitle} ({t.rev29.importCreatedLabel}: {partialResult.createdCount}, {t.rev29.importUpdatedLabel}: {partialResult.updatedCount})
+              </div>
+              <ul className="list-disc pl-4 space-y-0.5 max-h-40 overflow-y-auto text-[11px]">
+                {partialResult.errors.map((errMsg, idx) => (
+                  <li key={idx}>{errMsg}</li>
+                ))}
+              </ul>
+            </div>
+          </AlertBanner>
+        )}
 
         <div>
           <label htmlFor="master-xlsx-input" className="block font-medium text-[#334155] mb-1">

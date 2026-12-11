@@ -23,24 +23,43 @@ public static class TaxAndWorksheetExportService
         ws.Cell(1, 1).Value = ExcelExportService.CompanyHeader(co, lang);
         ws.Cell(1, 1).Style.Font.Bold = true;
         ws.Cell(2, 1).Value = Label($"Neraca Lajur 10 Kolom ({r.FromMonth:D2}-{r.ToMonth:D2}/{r.Year})", $"十栏工作底稿 ({r.Year}年 {r.FromMonth}-{r.ToMonth}月)", lang);
-        ws.SheetView.FreezeRows(4);
+        ws.SheetView.FreezeRows(5);
 
-        string[] hdrs =
+        ws.Cell(4, 1).Value = Label("Kode", "代码", lang);
+        ws.Range(4, 1, 5, 1).Merge();
+        ws.Cell(4, 2).Value = Label("Nama Akun", "会计科目", lang);
+        ws.Range(4, 2, 5, 2).Merge();
+
+        string[] groupHdrs =
         [
-            Label("Kode", "代码", lang), Label("Akun", "会计科目", lang),
-            Label("Awal D", "期初借方", lang), Label("Awal K", "期初贷方", lang),
-            Label("Mutasi D", "本期借方", lang), Label("Mutasi K", "本期贷方", lang),
-            Label("Akhir D", "期末借方", lang), Label("Akhir K", "期末贷方", lang),
-            Label("LR D", "损益借方", lang), Label("LR K", "损益贷方", lang),
-            Label("Neraca D", "资负借方", lang), Label("Neraca K", "资负贷方", lang)
+            Label("Saldo Awal", "期初余额", lang),
+            Label("Mutasi Periode", "本期发生额", lang),
+            Label("Saldo Akhir", "期末余额", lang),
+            Label("Laba Rugi", "利润表", lang),
+            Label("Neraca", "资产负债表", lang)
         ];
-        for (var i = 0; i < hdrs.Length; i++) ws.Cell(4, i + 1).Value = hdrs[i];
-        ws.Range(4, 1, 4, 12).Style.Font.Bold = true;
-        ws.Range(4, 1, 4, 12).Style.Fill.BackgroundColor = XLColor.FromHtml("#F1F5F9");
+        for (var g = 0; g < groupHdrs.Length; g++)
+        {
+            var colStart = 3 + g * 2;
+            ws.Cell(4, colStart).Value = groupHdrs[g];
+            ws.Range(4, colStart, 4, colStart + 1).Merge();
+            ws.Cell(5, colStart).Value = Label("Debit", "借方", lang);
+            ws.Cell(5, colStart + 1).Value = Label("Kredit", "贷方", lang);
+        }
+
+        var hdrRange = ws.Range(4, 1, 5, 12);
+        hdrRange.Style.Font.Bold = true;
+        hdrRange.Style.Fill.BackgroundColor = XLColor.FromHtml("#F1F5F9");
+        hdrRange.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+        hdrRange.Style.Alignment.Vertical = XLAlignmentVerticalValues.Center;
+        hdrRange.Style.Border.OutsideBorder = XLBorderStyleValues.Thin;
+        hdrRange.Style.Border.InsideBorder = XLBorderStyleValues.Thin;
+        hdrRange.Style.Border.OutsideBorderColor = XLColor.FromHtml("#CBD5E1");
+        hdrRange.Style.Border.InsideBorderColor = XLColor.FromHtml("#CBD5E1");
 
         var rows = hideZero ? r.Rows.Where(IsNonZeroRow).ToList() : r.Rows;
-        var row = 5;
-        var start = 5;
+        var row = 6;
+        var start = 6;
         foreach (var x in rows)
         {
             ws.Cell(row, 1).Value = SafeText(x.AccountCode);
@@ -97,8 +116,8 @@ public static class TaxAndWorksheetExportService
         return Document.Create(doc => doc.Page(page =>
         {
             page.Size(PageSizes.A4.Landscape());
-            page.Margin(18);
-            page.DefaultTextStyle(PdfDocumentLayout.BaseStyle(7f));
+            page.Margin(14);
+            page.DefaultTextStyle(PdfDocumentLayout.BaseStyle(6.4f));
             page.Header().Element(c => PdfDocumentLayout.HeaderBlock(c, co, cfg, title, cfg.DefaultCurrencyCode, lang));
             page.Content().PaddingTop(6).Column(col =>
             {
@@ -106,24 +125,35 @@ public static class TaxAndWorksheetExportService
                 {
                     t.ColumnsDefinition(cols =>
                     {
-                        cols.ConstantColumn(42);
-                        cols.RelativeColumn(1.4f);
+                        cols.ConstantColumn(36);
+                        cols.RelativeColumn(1.25f);
                         for (var i = 0; i < 10; i++) cols.RelativeColumn(1f);
                     });
 
                     t.Header(h =>
                     {
-                        string[] hdrs =
+                        static IContainer HdrCell(IContainer c) =>
+                            c.Background("#F1F5F9").Border(0.5f).BorderColor("#CBD5E1").Padding(2).AlignMiddle();
+
+                        h.Cell().RowSpan(2).Element(HdrCell).Text(Label("Kode", "代码", lang)).SemiBold();
+                        h.Cell().RowSpan(2).Element(HdrCell).Text(Label("Nama Akun", "会计科目", lang)).SemiBold();
+
+                        string[] groupHdrs =
                         [
-                            Label("Kode", "代码", lang), Label("Akun", "科目", lang),
-                            Label("Aw D", "期初借", lang), Label("Aw K", "期初贷", lang),
-                            Label("Mut D", "本期借", lang), Label("Mut K", "本期贷", lang),
-                            Label("Ak D", "期末借", lang), Label("Ak K", "期末贷", lang),
-                            Label("LR D", "损益借", lang), Label("LR K", "损益贷", lang),
-                            Label("Ner D", "资负借", lang), Label("Ner K", "资负贷", lang)
+                            Label("Saldo Awal", "期初余额", lang),
+                            Label("Mutasi Periode", "本期发生额", lang),
+                            Label("Saldo Akhir", "期末余额", lang),
+                            Label("Laba Rugi", "利润表", lang),
+                            Label("Neraca", "资产负债表", lang)
                         ];
-                        foreach (var lbl in hdrs)
-                            h.Cell().Background("#F1F5F9").BorderBottom(1).BorderColor("#CBD5E1").Padding(2).Text(lbl).SemiBold();
+                        foreach (var g in groupHdrs)
+                            h.Cell().ColumnSpan(2).Element(HdrCell).AlignCenter().Text(g).SemiBold();
+
+                        for (var g = 0; g < 5; g++)
+                        {
+                            h.Cell().Element(HdrCell).AlignRight().Text(Label("Debit", "借方", lang)).SemiBold();
+                            h.Cell().Element(HdrCell).AlignRight().Text(Label("Kredit", "贷方", lang)).SemiBold();
+                        }
                     });
 
                     foreach (var row in displayRows)

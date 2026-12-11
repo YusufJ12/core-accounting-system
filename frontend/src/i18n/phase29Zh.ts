@@ -32,4 +32,15 @@ export const phase29Zh = {
   allCompaniesToggleLabel: "访问全部企业账套（含新增企业）",
   allCompaniesToggleHint: "启用后该内部会计将自动拥有所有启用账套的核算权限（不含主管管理权限）。",
   allCompaniesStaffBadge: "全部账套（会计）",
+  autoFillZhBtn: "自动填充",
+  nameZhAutoHint: "选填，点击自动填充使用 AI 翻译",
+  optionalTag: "（选填）",
+  journalProjectOptionalNote:
+    "“项目代码”为选填字段，如凭证不涉及特定项目可直接留空。",
+  importCreatedLabel: "新增",
+  importUpdatedLabel: "更新",
+  importPartialErrorTitle: "部分行导入失败",
+  translatingZh: "正在翻译...",
+  aiTranslatedTag: "AI",
+  aiTranslateFailed: "AI 翻译失败，您仍可手动填写或留空。",
 };

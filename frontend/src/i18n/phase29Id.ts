@@ -33,4 +33,15 @@ export const phase29Id = {
   allCompaniesToggleHint:
     "Staf internal ini otomatis dapat mengakses seluruh perusahaan aktif sebagai Staf Akuntan tanpa hak Supervisor.",
   allCompaniesStaffBadge: "Semua PT (Staf)",
+  autoFillZhBtn: "Isi Otomatis",
+  nameZhAutoHint: "Opsional, klik Isi Otomatis untuk terjemahan AI",
+  optionalTag: "(Opsional)",
+  journalProjectOptionalNote:
+    "Kolom KodeProyek bersifat opsional dan boleh dikosongkan jika transaksi tidak terkait proyek tertentu.",
+  importCreatedLabel: "Dibuat",
+  importUpdatedLabel: "Diperbarui",
+  importPartialErrorTitle: "Sebagian baris gagal diimpor",
+  translatingZh: "Menerjemahkan...",
+  aiTranslatedTag: "AI",
+  aiTranslateFailed: "Gagal menerjemahkan dengan AI. Anda tetap dapat mengisi manual atau mengosongkannya.",
 };

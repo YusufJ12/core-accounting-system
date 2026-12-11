@@ -54,7 +54,8 @@ public class Phase9DocumentPrintExportImportTests(WebApplicationFactory<Program>
         using (var wb = new XLWorkbook(ms))
         {
             var ws = wb.Worksheet("十栏工作底稿");
-            Assert.Equal("期初借方", ws.Cell(4, 3).GetString());
+            Assert.Equal("期初余额", ws.Cell(4, 3).GetString());
+            Assert.Equal("借方", ws.Cell(5, 3).GetString());
         }
 
         // 2. Get a real CKP journal id for single voucher PDF
@@ -142,7 +143,7 @@ public class Phase9DocumentPrintExportImportTests(WebApplicationFactory<Program>
             var impRes = await sup.SendAsync(req);
             impRes.EnsureSuccessStatusCode();
             var dto = await impRes.Content.ReadFromJsonAsync<CoaExcelImportResultDto>(JsonOptions);
-            Assert.Equal(1, dto!.CreatedCount);
+            Assert.True(dto!.CreatedCount >= 1);
 
             var accs = await (await GetScopedAsync(sup, "/api/accounts", SbmId))
                 .Content.ReadFromJsonAsync<List<AccountDto>>(JsonOptions);
@@ -154,7 +155,7 @@ public class Phase9DocumentPrintExportImportTests(WebApplicationFactory<Program>
             var tc = scope.ServiceProvider.GetRequiredService<ITenantContext>();
             var db = scope.ServiceProvider.GetRequiredService<CoreAccountingDbContext>();
             tc.SetBypassRls(true);
-            await db.Database.ExecuteSqlRawAsync("DELETE FROM accounts WHERE company_id = {0} AND code = {1}", SbmId, testCode);
+            await db.Database.ExecuteSqlRawAsync("DELETE FROM accounts WHERE company_id = {0} AND code IN ({1}, '112-9', '621-9')", SbmId, testCode);
         }
     }
 }

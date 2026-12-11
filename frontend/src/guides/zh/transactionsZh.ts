@@ -123,7 +123,7 @@ export const transactionsZhGuides: Record<"/opening-balances" | "/worksheets" | 
     },
     steps: [
       { title: "下载当前企业专属模板", detail: "点击下载 XLSX 或 CSV 模板。模板会自动填入当前企业真实科目示例，并附带科目与项目参考工作表。" },
-      { title: "按格式整理批量交易数据", detail: "在模板中填入业务流水，确保同一参考号（Reference No）分组内所有分录的借方合计等于贷方合计。" },
+      { title: "按格式整理批量交易数据", detail: "在模板中填入业务流水。项目代码（KodeProyek）为选填字段可留空，并确保同一参考号（Reference No）分组内借方合计等于贷方合计。" },
       { title: "上传并跟踪导入结果", detail: "选择文件后点击开始导入，后台自动异步处理；若存在错误行，可展开查看全部行级错误提示以便修正重传。" },
     ],
     controls: [

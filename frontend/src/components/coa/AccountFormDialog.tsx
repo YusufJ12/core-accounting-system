@@ -6,6 +6,8 @@ import { ModalShell } from "@/components/ui/ModalShell";
 import { AlertBanner } from "@/components/ui/AlertBanner";
 import { SearchableSelect } from "@/components/ui/SearchableSelect";
 import { apiFetch } from "@/lib/api";
+import { useAutoTranslateZh } from "@/components/coa/useAutoTranslateZh";
+import { AccountNameZhField } from "@/components/coa/AccountNameZhField";
 import { getDictionary } from "@/i18n";
 import type {
   AccountDto,
@@ -71,6 +73,14 @@ export function AccountFormDialog({
     () => sptMappings.map((s) => ({ value: s.id, label: language === "zh" ? s.nameZh : s.nameId, searchText: `${s.nameId} ${s.nameZh}` })),
     [sptMappings, language]
   );
+
+  const { translating, aiFilled, aiError, clearAiState, triggerAiTranslate } = useAutoTranslateZh({
+    companyId,
+    nameId,
+    accountTypeId,
+    fallbackError: t.rev29.aiTranslateFailed,
+    onApplyZh: setNameZh,
+  });
 
   const handleTypeChange = (nextTypeId: string) => {
     setAccountTypeId(nextTypeId);
@@ -179,10 +189,14 @@ export function AccountFormDialog({
             <label htmlFor="acc-name-id" className="block font-medium text-[#334155] mb-1">{t.coa.nameId} *</label>
             <input id="acc-name-id" required value={nameId} onChange={(e) => setNameId(e.target.value)} className="w-full h-9 px-2.5 border border-[#cbd5e1] rounded-md" />
           </div>
-          <div>
-            <label htmlFor="acc-name-zh" className="block font-medium text-[#334155] mb-1">{t.coa.nameZh} *</label>
-            <input id="acc-name-zh" required value={nameZh} onChange={(e) => setNameZh(e.target.value)} className="w-full h-9 px-2.5 border border-[#cbd5e1] rounded-md" />
-          </div>
+          <AccountNameZhField
+            label={t.coa.nameZh} optionalTag={t.rev29.optionalTag} aiTag={t.rev29.aiTranslatedTag}
+            autoFillLabel={t.rev29.autoFillZhBtn} translatingLabel={t.rev29.translatingZh}
+            placeholder={t.rev29.nameZhAutoHint} nameId={nameId} value={nameZh}
+            translating={translating} showAiBadge={aiFilled} errorText={aiError}
+            onChange={(val) => { setNameZh(val); clearAiState(); }}
+            onAutoFill={() => void triggerAiTranslate()}
+          />
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

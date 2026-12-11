@@ -107,11 +107,11 @@ export const coreMastersZhGuides: Record<"/" | "/tax-masters" | "/coa" | "/proje
     },
     steps: [
       { title: "管理与套用科目模板", detail: "点击管理科目模板可预览、编辑模板科目行、新建或复制模板，并将其套用至当前企业。", audience: "internal" },
-      { title: "开立明细科目", detail: "点击新增科目，建立细分银行账户、专用费用或成本核算科目，并设定对应税务调整属性。", audience: "internal" },
+      { title: "开立明细科目", detail: "点击新增科目，建立细分银行账户、专用费用或成本核算科目。中文名称为选填项，可点击自动填充按钮按需调用 AI 翻译，并设定对应税务调整属性。", audience: "internal" },
       { title: "检索并钻取至总分类账", detail: "按报表归属（资产负债表/利润表）或税务属性筛选，点击任意末级科目代码即可直达该科目总账。" },
     ],
     controls: [
-      { name: "Excel导入科目表", detail: "先下载带有效科目类型参考表的官方模板，填妥后上传即可批量建立明细科目。", audience: "internal" },
+      { name: "Excel导入科目表", detail: "下载带有效科目类型下拉选项的官方模板，支持标准代码及印尼语/英语常用别名匹配，上传后会汇总成功数量并逐行提示错误。", audience: "internal" },
       { name: "科目税务属性", detail: "决定汇算清缴时的自动纳税调整规则（调增100%、调增50%、最终税、免税或正常税前扣除）。" },
       { name: "导出 PDF / Excel / 打印预览", detail: "按当前页面筛选条件与界面语言生成官方版科目表。" },
     ],

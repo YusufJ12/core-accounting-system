@@ -54,6 +54,10 @@ public sealed record CopyCoaFromCompanyRequest(Guid SourceCompanyId);
 
 public sealed record CoaBulkResultDto(int AddedCount, int SkippedCount);
 
+public sealed record SuggestAccountNameZhRequest(string NameId, Guid? AccountTypeId);
+
+public sealed record SuggestAccountNameZhResponse(string NameZh, string Source);
+
 public sealed record CompanyProjectDto(
     Guid Id,
     Guid CompanyId,

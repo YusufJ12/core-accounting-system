@@ -284,5 +284,13 @@ Setiap item `[x]` menandakan selesai diimplementasikan dan terverifikasi; `[ ]` 
 
 ---
 
-## Roadmap Pasca-Audit Opsional (Fase 31)
-- [ ] **Fase 31 (`[P3]`):** Pengembangan Komersial Opsional (PSAK Cash Flow/Ekuitas/Komparatif, Multi-Currency PMA, Lampiran & Rekonsiliasi Bank, Ekspor Coretax DJP)
+## Fase 31: Revisi Klien (Auto-Mandarin CoA, Header Neraca Lajur 2-Baris, Opsional `KodeProyek`, & Fix Import CoA Excel)
+- [x] **31.1 Terjemahan Mandarin CoA (`Nama Akun (中文)`) On-Demand Full Gemini AI** (`DotEnvLoader.cs` + `.env` / `docker-compose.prod.yml` / `deploy.sh`, `GeminiAccountTranslationService.cs`, `POST /api/accounts/suggest-zh`, `useAutoTranslateZh.ts`, `AccountNameZhField.tsx`, & `AccountFormDialog.tsx`: hapus `required`, terjemahan AI dipanggil **hanya saat tombol *Isi Otomatis* diklik** agar pemakaian token terkontrol)
+- [x] **31.2 Header Bertingkat 2-Baris Neraca Lajur 10 Kolom (PDF & Excel)** (`TaxAndWorksheetExportService.cs`: grup *Saldo Awal*, *Mutasi Periode*, *Saldo Akhir*, *Laba Rugi*, *Neraca* masing-masing menaungi sub-kolom `Debit` | `Kredit`)
+- [x] **31.3 Klarifikasi `KodeProyek (Opsional)` pada Template & UI Import Jurnal** (`MasterExcelImportService.cs`, `imports/page.tsx`, `transactionsId.ts`/`transactionsZh.ts`)
+- [x] **31.4 Perbaikan Import Excel CoA (`CoaImportHelper.cs` & Dialog Error Reporting)** (`CoaImportHelper.cs`, `MasterExcelImportExecutionService.cs`, dropdown validasi ClosedXML pada `MasterExcelImportService.cs`, `ExcelMasterImportDialog.tsx` agar tidak menutup diam-diam bila ada error baris, serta `Phase31CoaImportAndWorksheetTests.cs`)
+
+---
+
+## Roadmap Pasca-Audit Opsional (Fase 32)
+- [ ] **Fase 32 (`[P3]`):** Pengembangan Komersial Opsional (PSAK Cash Flow/Ekuitas/Komparatif, Multi-Currency PMA, Lampiran & Rekonsiliasi Bank, Ekspor Coretax DJP)

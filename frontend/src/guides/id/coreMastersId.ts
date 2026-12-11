@@ -107,11 +107,11 @@ export const coreMastersIdGuides: Record<"/" | "/tax-masters" | "/coa" | "/proje
     },
     steps: [
       { title: "Kelola & Terapkan Template CoA", detail: "Klik Kelola Template CoA untuk memilih template industri, menyesuaikan isi akun template, membuat template baru, atau menerapkan ke PT aktif.", audience: "internal" },
-      { title: "Buka Akun Baru (Open Akun)", detail: "Klik Buka Akun Baru untuk menambah sub-rekening bank, biaya spesifik, atau akun HPP lengkap dengan sifat fiskalnya.", audience: "internal" },
+      { title: "Buka Akun Baru (Open Akun)", detail: "Klik Buka Akun Baru untuk menambah sub-rekening bank, biaya spesifik, atau akun HPP. Nama Mandarin (中文) bersifat opsional dan dapat diisi otomatis via AI dengan menekan tombol Isi Otomatis.", audience: "internal" },
       { title: "Cari & Telusuri ke Buku Besar", detail: "Saring berdasarkan posisi (Neraca/Laba Rugi) atau sifat fiskal, lalu klik kode akun untuk langsung membuka Buku Besar akun tersebut." },
     ],
     controls: [
-      { name: "Import Excel CoA", detail: "Unduh template Excel berisikan daftar tipe akun valid lalu unggah untuk menambah banyak akun sekaligus.", audience: "internal" },
+      { name: "Import Excel CoA", detail: "Unduh template Excel berisikan dropdown tipe akun valid lalu unggah untuk menambah banyak akun sekaligus; tipe akun mengenali kode maupun istilah Indonesia/Inggris dan menampilkan rincian baris jika ada error.", audience: "internal" },
       { name: "Sifat Fiskal Akun", detail: "Menentukan koreksi otomatis di Rekonsiliasi Fiskal (+100%, +50%, PPh Final, Bukan Objek Pajak, atau Normal)." },
       { name: "Export PDF / Excel / Lihat Cetak", detail: "Mencetak daftar akun sesuai filter layar dan bahasa aktif." },
     ],

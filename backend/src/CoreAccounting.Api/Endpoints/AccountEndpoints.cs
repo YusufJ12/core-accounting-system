@@ -1,6 +1,7 @@
 using CoreAccounting.Application.Common.Interfaces;
 using CoreAccounting.Application.Common.Models;
 using CoreAccounting.Domain.Entities;
+using CoreAccounting.Domain.Enums;
 using CoreAccounting.Infrastructure.Persistence;
 using CoreAccounting.Infrastructure.Services;
 using Microsoft.EntityFrameworkCore;
@@ -194,6 +195,31 @@ public static class AccountEndpoints
             await db.SaveChangesAsync(ct);
             return Results.NoContent();
         });
+
+        group.MapPost("/suggest-zh", async (
+            SuggestAccountNameZhRequest req,
+            ICurrentUserService currentUser,
+            CoreAccountingDbContext db,
+            IAccountTranslationService translator,
+            CancellationToken ct) =>
+        {
+            if (currentUser.OriginType != UserOriginType.InternalFirm)
+                return Results.Forbid();
+
+            var nameId = (req.NameId ?? string.Empty).Trim();
+            if (string.IsNullOrWhiteSpace(nameId))
+                return Results.Ok(new SuggestAccountNameZhResponse(string.Empty, "fallback"));
+
+            AccountType? accType = null;
+            if (req.AccountTypeId.HasValue)
+                accType = await db.AccountTypes.AsNoTracking().FirstOrDefaultAsync(t => t.Id == req.AccountTypeId.Value, ct);
+
+            var res = await translator.TranslateSingleAsync(nameId, accType?.NameId, accType?.NameZh, ct);
+            if (!res.Success)
+                return Results.Json(new { message = res.ErrorMessage ?? "Gagal menerjemahkan dengan AI." }, statusCode: StatusCodes.Status503ServiceUnavailable);
+
+            return Results.Ok(new SuggestAccountNameZhResponse(res.NameZh, "ai"));
+        }).RequireRateLimiting("public-read");
 
         group.MapAccountBulkEndpoints();
     }

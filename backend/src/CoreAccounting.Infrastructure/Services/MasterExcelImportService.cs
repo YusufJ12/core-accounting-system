@@ -49,11 +49,11 @@ public static class MasterExcelImportService
         var (dCode, cCode, projCode, _, _) = await LoadSampleContextAsync(db, ct);
         var dateStr = $"{year}-02-05";
         var hdr = lang.Equals("zh", StringComparison.OrdinalIgnoreCase)
-            ? "日期,参考号,摘要,科目代码,项目代码,借方,贷方"
-            : "Tanggal,NoRef,Keterangan,KodeAkun,KodeProyek,Debit,Kredit";
+            ? "日期,参考号,摘要,科目代码,项目代码(可选),借方,贷方"
+            : "Tanggal,NoRef,Keterangan,KodeAkun,KodeProyek (Opsional),Debit,Kredit";
         var descD = L("Penerimaan Kas/Bank", "收款入账", lang);
         var descC = L("Pendapatan Usaha", "营业收入", lang);
-        var csv = $"{hdr}\n{dateStr},REF-001,{descD},{dCode},{projCode},1000000,0\n{dateStr},REF-001,{descC},{cCode},{projCode},0,1000000\n";
+        var csv = $"{hdr}\n{dateStr},REF-001,{descD},{dCode},{projCode},1000000,0\n{dateStr},REF-001,{descC},{cCode},,0,1000000\n";
         return Encoding.UTF8.GetBytes(csv);
     }
 
@@ -65,8 +65,8 @@ public static class MasterExcelImportService
         using var wb = new XLWorkbook();
         var ws = wb.Worksheets.Add("IMPORT_JURNAL");
         string[] headers = lang.Equals("zh", StringComparison.OrdinalIgnoreCase)
-            ? ["日期", "参考号", "摘要", "科目代码", "项目代码", "借方", "贷方"]
-            : ["Tanggal", "NoRef", "Keterangan", "KodeAkun", "KodeProyek", "Debit", "Kredit"];
+            ? ["日期", "参考号", "摘要", "科目代码", "项目代码(可选)", "借方", "贷方"]
+            : ["Tanggal", "NoRef", "Keterangan", "KodeAkun", "KodeProyek (Opsional)", "Debit", "Kredit"];
 
         for (var i = 0; i < headers.Length; i++)
         {
@@ -87,7 +87,7 @@ public static class MasterExcelImportService
         ws.Cell(3, 2).Value = "REF-001";
         ws.Cell(3, 3).Value = L("Pendapatan Usaha", "营业收入", lang);
         ws.Cell(3, 4).Value = cCode;
-        ws.Cell(3, 5).Value = projCode;
+        ws.Cell(3, 5).Value = "";
         ws.Cell(3, 6).Value = 0m;
         ws.Cell(3, 7).Value = 1000000m;
 
@@ -96,7 +96,7 @@ public static class MasterExcelImportService
         refSheet.Cell(1, 2).Value = L("Nama (ID)", "印尼语名称", lang);
         refSheet.Cell(1, 3).Value = L("Nama (中文)", "中文名称", lang);
         refSheet.Cell(1, 4).Value = L("Saldo Normal", "余额方向", lang);
-        refSheet.Cell(1, 6).Value = L("Kode Proyek", "项目代码", lang);
+        refSheet.Cell(1, 6).Value = L("Kode Proyek (Opsional)", "项目代码(可选)", lang);
         refSheet.Cell(1, 7).Value = L("Nama Proyek", "项目名称", lang);
         refSheet.Range(1, 1, 1, 7).Style.Font.Bold = true;
 
@@ -124,8 +124,8 @@ public static class MasterExcelImportService
         using var wb = new XLWorkbook();
         var ws = wb.Worksheets.Add("IMPORT_COA");
         string[] hdrs = lang.Equals("zh", StringComparison.OrdinalIgnoreCase)
-            ? ["科目代码", "上级代码", "印尼语名称", "中文名称", "类别代码", "余额方向(Debit/Credit)", "标题科目(Y/N)", "税务分类"]
-            : ["KodeAkun", "KodeInduk", "NamaId", "NamaZh", "KodeTipeAkun", "SaldoNormal(Debit/Credit)", "Header(Y/N)", "KategoriFiskal"];
+            ? ["科目代码", "上级代码", "印尼语名称", "中文名称(可选)", "类别代码", "余额方向(Debit/Credit)", "标题科目(Y/N)", "税务分类"]
+            : ["KodeAkun", "KodeInduk", "NamaId", "NamaZh (Opsional)", "KodeTipeAkun", "SaldoNormal(Debit/Credit)", "Header(Y/N)", "KategoriFiskal"];
         for (var i = 0; i < hdrs.Length; i++)
         {
             ws.Cell(1, i + 1).Value = hdrs[i];
@@ -135,13 +135,32 @@ public static class MasterExcelImportService
         ws.Cell(2, 1).Value = "111-9";
         ws.Cell(2, 2).Value = "";
         ws.Cell(2, 3).Value = "Kas Kecil Operasional";
-        ws.Cell(2, 4).Value = "备用金";
+        ws.Cell(2, 4).Value = "日常备用金";
         ws.Cell(2, 5).Value = types.FirstOrDefault(t => t.Code == "CASH")?.Code ?? types.FirstOrDefault()?.Code ?? "CASH";
         ws.Cell(2, 6).Value = "Debit";
         ws.Cell(2, 7).Value = "N";
         ws.Cell(2, 8).Value = nameof(FiscalCategory.DeductibleNormal);
 
-        var refWs = wb.Worksheets.Add(L("Referensi_TipeAkun", "科目类别参考", lang));
+        ws.Cell(3, 1).Value = "112-9";
+        ws.Cell(3, 2).Value = "";
+        ws.Cell(3, 3).Value = "Bank Operasional";
+        ws.Cell(3, 4).Value = "";
+        ws.Cell(3, 5).Value = types.FirstOrDefault(t => t.Code == "BANK")?.Code ?? "BANK";
+        ws.Cell(3, 6).Value = "Debit";
+        ws.Cell(3, 7).Value = "N";
+        ws.Cell(3, 8).Value = nameof(FiscalCategory.DeductibleNormal);
+
+        ws.Cell(4, 1).Value = "621-9";
+        ws.Cell(4, 2).Value = "";
+        ws.Cell(4, 3).Value = "Beban Operasional Lainnya";
+        ws.Cell(4, 4).Value = "";
+        ws.Cell(4, 5).Value = types.FirstOrDefault(t => t.Code == "GA_EXP")?.Code ?? "GA_EXP";
+        ws.Cell(4, 6).Value = "Debit";
+        ws.Cell(4, 7).Value = "N";
+        ws.Cell(4, 8).Value = nameof(FiscalCategory.DeductibleNormal);
+
+        var refSheetName = L("Referensi_TipeAkun", "科目类别参考", lang);
+        var refWs = wb.Worksheets.Add(refSheetName);
         refWs.Cell(1, 1).Value = "KodeTipeAkun";
         refWs.Cell(1, 2).Value = "Nama ID";
         refWs.Cell(1, 3).Value = "Nama 中文";
@@ -157,6 +176,13 @@ public static class MasterExcelImportService
         }
         var fCats = Enum.GetNames<FiscalCategory>();
         for (var i = 0; i < fCats.Length; i++) refWs.Cell(i + 2, 6).Value = fCats[i];
+
+        var lastTypeRow = Math.Max(2, types.Count + 1);
+        var lastFiscRow = Math.Max(2, fCats.Length + 1);
+        ws.Range(2, 5, 500, 5).CreateDataValidation().List(refWs.Range(2, 1, lastTypeRow, 1));
+        ws.Range(2, 6, 500, 6).CreateDataValidation().List("\"Debit,Credit\"", true);
+        ws.Range(2, 7, 500, 7).CreateDataValidation().List("\"N,Y\"", true);
+        ws.Range(2, 8, 500, 8).CreateDataValidation().List(refWs.Range(2, 6, lastFiscRow, 6));
 
         return ExcelExportService.ToBytes(wb);
     }

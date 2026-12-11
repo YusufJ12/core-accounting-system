@@ -123,7 +123,7 @@ export const transactionsIdGuides: Record<"/opening-balances" | "/worksheets" | 
     },
     steps: [
       { title: "Unduh Template Kontekstual PT Aktif", detail: "Klik Unduh Template XLSX atau CSV. Template otomatis memakai kode akun nyata PT aktif beserta Sheet Referensi Akun & Proyek." },
-      { title: "Lengkapi Data Transaksi", detail: "Isi baris jurnal sesuai format template. Pastikan setiap kelompok No. Referensi memiliki total Debit = Kredit." },
+      { title: "Lengkapi Data Transaksi", detail: "Isi baris jurnal sesuai format template. Kolom KodeProyek bersifat opsional (boleh dikosongkan), dan pastikan setiap kelompok No. Referensi memiliki total Debit = Kredit." },
       { title: "Unggah & Pantau Progres", detail: "Pilih file lalu klik Mulai Import. Progres berjalan otomatis di latar belakang; jika ada baris bermasalah, klik Lihat Semua Error untuk memperbaikinya." },
     ],
     controls: [

@@ -143,6 +143,8 @@ export default function ImportsPage() {
           </button>
         </form>
 
+        <AlertBanner tone="info">{t.rev29.journalProjectOptionalNote}</AlertBanner>
+
         {statusAnnouncement && (
           <AlertBanner tone="info">
             <span className="inline-flex flex-wrap items-center gap-2">

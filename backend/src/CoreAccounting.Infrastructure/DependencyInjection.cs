@@ -31,6 +31,7 @@ public static class DependencyInjection
         services.AddSingleton<IPasswordHasher, BcryptPasswordHasher>();
         services.AddSingleton<IUserSessionCache, InMemoryUserSessionCache>();
         services.AddSingleton<IJournalImportQueue, JournalImportQueue>();
+        services.AddSingleton<IAccountTranslationService, GeminiAccountTranslationService>();
         services.AddHostedService<JournalImportBackgroundWorker>();
 
         return services;

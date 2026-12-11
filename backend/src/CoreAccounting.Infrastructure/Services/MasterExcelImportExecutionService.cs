@@ -31,7 +31,8 @@ public static class MasterExcelImportExecutionService
             if (lastRow - 1 > JournalImportFileParser.MaxImportRows)
                 return ($"Jumlah baris melebihi batas maksimum {JournalImportFileParser.MaxImportRows:N0} baris.", null);
 
-            var types = await db.AccountTypes.ToDictionaryAsync(t => t.Code.ToUpperInvariant(), t => t, ct);
+            var allTypes = await db.AccountTypes.ToListAsync(ct);
+            var types = allTypes.ToDictionary(t => t.Code.ToUpperInvariant(), t => t);
             var existing = await db.Accounts.ToDictionaryAsync(a => a.Code.ToUpperInvariant(), a => a, ct);
 
             var errors = new List<string>();
@@ -45,7 +46,7 @@ public static class MasterExcelImportExecutionService
                 var parentCode = ws.Cell(r, 2).GetValue<string>().Trim();
                 var nameId = ws.Cell(r, 3).GetValue<string>().Trim();
                 var nameZh = ws.Cell(r, 4).GetValue<string>().Trim();
-                var typeCode = ws.Cell(r, 5).GetValue<string>().Trim().ToUpperInvariant();
+                var typeInput = ws.Cell(r, 5).GetValue<string>().Trim();
                 var normStr = ws.Cell(r, 6).GetValue<string>().Trim();
                 var hdrStr = ws.Cell(r, 7).GetValue<string>().Trim();
                 var fiscStr = ws.Cell(r, 8).GetValue<string>().Trim();
@@ -56,20 +57,22 @@ public static class MasterExcelImportExecutionService
                     errors.Add($"Baris {r}: KodeAkun dan NamaId wajib diisi.");
                     continue;
                 }
-                if (!types.TryGetValue(typeCode, out var accType))
+                var accType = CoaImportHelper.ResolveAccountType(typeInput, types, allTypes);
+                if (accType is null)
                 {
-                    errors.Add($"Baris {r}: KodeTipeAkun '{typeCode}' tidak ditemukan.");
+                    errors.Add($"Baris {r}: KodeTipeAkun '{typeInput}' tidak dikenali (gunakan kode seperti CASH, BANK, AR, INV, FA, AP, EQUITY, REV, COGS, GA_EXP).");
                     continue;
                 }
 
-                var norm = Enum.TryParse<NormalBalance>(normStr, true, out var nb) ? nb : accType.NormalBalance;
+                var norm = CoaImportHelper.ParseNormalBalance(normStr, accType.NormalBalance);
                 var isHeader = hdrStr.Equals("Y", StringComparison.OrdinalIgnoreCase) || hdrStr.Equals("TRUE", StringComparison.OrdinalIgnoreCase);
                 var fisc = Enum.TryParse<FiscalCategory>(fiscStr, true, out var fc) ? fc : accType.DefaultFiscalCategory;
+                var resolvedNameZh = string.IsNullOrWhiteSpace(nameZh) ? CoaImportHelper.SuggestNameZh(nameId, accType) : nameZh;
 
                 if (existing.TryGetValue(code.ToUpperInvariant(), out var acc))
                 {
                     acc.NameId = nameId;
-                    acc.NameZh = string.IsNullOrWhiteSpace(nameZh) ? nameId : nameZh;
+                    acc.NameZh = resolvedNameZh;
                     acc.AccountTypeId = accType.Id;
                     acc.NormalBalance = norm;
                     acc.IsHeader = isHeader;
@@ -84,7 +87,7 @@ public static class MasterExcelImportExecutionService
                         CompanyId = companyId,
                         Code = code,
                         NameId = nameId,
-                        NameZh = string.IsNullOrWhiteSpace(nameZh) ? nameId : nameZh,
+                        NameZh = resolvedNameZh,
                         AccountTypeId = accType.Id,
                         NormalBalance = norm,
                         IsHeader = isHeader,
