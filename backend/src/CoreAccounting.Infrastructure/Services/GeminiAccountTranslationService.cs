@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using CoreAccounting.Application.Common.Interfaces;
@@ -12,15 +13,19 @@ public sealed class GeminiAccountTranslationService(
     ILogger<GeminiAccountTranslationService> logger) : IAccountTranslationService
 {
     private const int MaxCacheEntries = 2000;
-    private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(8) };
+    private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(15) };
     private readonly ConcurrentDictionary<string, string> _cache = new(StringComparer.OrdinalIgnoreCase);
 
-    public static string BuildEndpointUrl(string apiKey, string model)
+    public static string BuildGeminiApiUrl(string model)
     {
         var safeModel = string.IsNullOrWhiteSpace(model) ? "gemini-2.5-flash-lite" : model.Trim();
-        return apiKey.StartsWith("AQ.", StringComparison.Ordinal)
-            ? $"https://aiplatform.googleapis.com/v1/publishers/google/models/{safeModel}:generateContent"
-            : $"https://generativelanguage.googleapis.com/v1beta/models/{safeModel}:generateContent";
+        return $"https://generativelanguage.googleapis.com/v1beta/models/{safeModel}:generateContent";
+    }
+
+    public static string BuildVertexExpressUrl(string model)
+    {
+        var safeModel = string.IsNullOrWhiteSpace(model) ? "gemini-2.5-flash-lite" : model.Trim();
+        return $"https://aiplatform.googleapis.com/v1/publishers/google/models/{safeModel}:generateContent";
     }
 
     public async Task<AccountTranslateResult> TranslateSingleAsync(
@@ -69,9 +74,30 @@ public sealed class GeminiAccountTranslationService(
 
     private async Task<string?> CallGeminiAsync(string apiKey, string model, string prompt, CancellationToken ct)
     {
+        var customBase = config["Ai:BaseUrl"];
+        var primaryUrl = !string.IsNullOrWhiteSpace(customBase) ? customBase.Trim() : BuildGeminiApiUrl(model);
+
+        var (text, status) = await SendGenerateContentAsync(primaryUrl, apiKey, prompt, ct);
+        if (!string.IsNullOrWhiteSpace(text))
+            return text;
+
+        if (string.IsNullOrWhiteSpace(customBase) &&
+            apiKey.StartsWith("AQ.", StringComparison.Ordinal) &&
+            status is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden or HttpStatusCode.NotFound)
+        {
+            var (vertexText, _) = await SendGenerateContentAsync(BuildVertexExpressUrl(model), apiKey, prompt, ct);
+            return vertexText;
+        }
+
+        return null;
+    }
+
+    private async Task<(string? Text, HttpStatusCode? Status)> SendGenerateContentAsync(
+        string url, string apiKey, string prompt, CancellationToken ct)
+    {
         try
         {
-            using var req = new HttpRequestMessage(HttpMethod.Post, BuildEndpointUrl(apiKey, model));
+            using var req = new HttpRequestMessage(HttpMethod.Post, url);
             req.Headers.TryAddWithoutValidation("x-goog-api-key", apiKey);
             req.Content = JsonContent.Create(new
             {
@@ -82,8 +108,11 @@ public sealed class GeminiAccountTranslationService(
             using var resp = await Http.SendAsync(req, ct);
             if (!resp.IsSuccessStatusCode)
             {
-                logger.LogWarning("Gemini translation request returned HTTP {StatusCode}.", (int)resp.StatusCode);
-                return null;
+                var errBody = await resp.Content.ReadAsStringAsync(ct);
+                var snippet = errBody.Length > 300 ? errBody[..300] : errBody;
+                logger.LogWarning("Gemini translation request to {Host} returned HTTP {StatusCode}: {Body}",
+                    new Uri(url).Host, (int)resp.StatusCode, snippet);
+                return (null, resp.StatusCode);
             }
 
             await using var stream = await resp.Content.ReadAsStreamAsync(ct);
@@ -93,12 +122,23 @@ public sealed class GeminiAccountTranslationService(
                 var first = cands[0];
                 if (first.TryGetProperty("content", out var content) &&
                     content.TryGetProperty("parts", out var parts) &&
-                    parts.GetArrayLength() > 0 &&
-                    parts[0].TryGetProperty("text", out var txt))
+                    parts.GetArrayLength() > 0)
                 {
-                    return txt.GetString();
+                    string? fallbackText = null;
+                    foreach (var part in parts.EnumerateArray())
+                    {
+                        if (!part.TryGetProperty("text", out var txt)) continue;
+                        var val = txt.GetString();
+                        if (string.IsNullOrWhiteSpace(val)) continue;
+                        var isThought = part.TryGetProperty("thought", out var th) && th.ValueKind == JsonValueKind.True;
+                        if (!isThought) return (val, resp.StatusCode);
+                        fallbackText = val;
+                    }
+                    return (fallbackText, resp.StatusCode);
                 }
             }
+
+            return (null, resp.StatusCode);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -106,10 +146,9 @@ public sealed class GeminiAccountTranslationService(
         }
         catch (Exception ex)
         {
-            logger.LogWarning(ex, "Gemini translation request failed.");
+            logger.LogWarning(ex, "Gemini translation request to {Host} failed.", new Uri(url).Host);
+            return (null, null);
         }
-
-        return null;
     }
 
     private void StoreCache(string key, string value)
