@@ -18,13 +18,13 @@ public sealed class GeminiAccountTranslationService(
 
     public static string BuildGeminiApiUrl(string model)
     {
-        var safeModel = string.IsNullOrWhiteSpace(model) ? "gemini-2.5-flash-lite" : model.Trim();
+        var safeModel = string.IsNullOrWhiteSpace(model) ? "gemini-3.5-flash-lite" : model.Trim();
         return $"https://generativelanguage.googleapis.com/v1beta/models/{safeModel}:generateContent";
     }
 
     public static string BuildVertexExpressUrl(string model)
     {
-        var safeModel = string.IsNullOrWhiteSpace(model) ? "gemini-2.5-flash-lite" : model.Trim();
+        var safeModel = string.IsNullOrWhiteSpace(model) ? "gemini-3.5-flash-lite" : model.Trim();
         return $"https://aiplatform.googleapis.com/v1/publishers/google/models/{safeModel}:generateContent";
     }
 
@@ -70,7 +70,7 @@ public sealed class GeminiAccountTranslationService(
         config["Ai:ApiKey"] ?? config["GEMINI_API_KEY"] ?? Environment.GetEnvironmentVariable("GEMINI_API_KEY");
 
     private string ResolveModel() =>
-        config["Ai:Model"] ?? config["GEMINI_MODEL"] ?? Environment.GetEnvironmentVariable("GEMINI_MODEL") ?? "gemini-2.5-flash-lite";
+        config["Ai:Model"] ?? config["GEMINI_MODEL"] ?? Environment.GetEnvironmentVariable("GEMINI_MODEL") ?? "gemini-3.5-flash-lite";
 
     private async Task<string?> CallGeminiAsync(string apiKey, string model, string prompt, CancellationToken ct)
     {

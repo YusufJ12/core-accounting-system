@@ -157,11 +157,11 @@ public class Phase31CoaImportAndWorksheetTests(WebApplicationFactory<Program> fa
     public async Task GeminiAccountTranslation_BuildsCorrectEndpointsAndSuggestsZh()
     {
         Assert.Equal(
-            "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent",
-            GeminiAccountTranslationService.BuildGeminiApiUrl("gemini-2.5-flash-lite"));
+            "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
+            GeminiAccountTranslationService.BuildGeminiApiUrl("gemini-3.5-flash-lite"));
         Assert.Equal(
-            "https://aiplatform.googleapis.com/v1/publishers/google/models/gemini-2.5-flash-lite:generateContent",
-            GeminiAccountTranslationService.BuildVertexExpressUrl("gemini-2.5-flash-lite"));
+            "https://aiplatform.googleapis.com/v1/publishers/google/models/gemini-3.5-flash-lite:generateContent",
+            GeminiAccountTranslationService.BuildVertexExpressUrl("gemini-3.5-flash-lite"));
 
         var client = await CreateSupervisorClientAsync();
         var res = await client.PostAsJsonAsync("/api/accounts/suggest-zh", new SuggestAccountNameZhRequest("Iuran Lingkungan Kompleks", null));

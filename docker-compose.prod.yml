@@ -55,7 +55,7 @@ services:
       Seed__AdminFullName: ${SEED_ADMIN_NAME:-Administrator Utama KKP}
       Seed__AdminPassword: ${SEED_ADMIN_PASSWORD:?Set SEED_ADMIN_PASSWORD (min 8 chars) in .env}
       Ai__ApiKey: ${GEMINI_API_KEY:-}
-      Ai__Model: ${GEMINI_MODEL:-gemini-2.5-flash-lite}
+      Ai__Model: ${GEMINI_MODEL:-gemini-3.5-flash-lite}
     ports:
       - "127.0.0.1:5180:8080"
     networks:
